@@ -3,7 +3,8 @@
 import { useState } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, Plus } from "lucide-react"
+import { Button } from "../../../../../react/ui/button"
 import { Badge } from "../../../../../react/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../../../react/ui/card"
 import { Skeleton } from "../../../../../react/ui/skeleton"
@@ -14,20 +15,30 @@ import { IntegrationStatusDot } from "../../../../../react/central/IntegrationBa
 import { IntegrationTestDialog } from "../../../../../react/central/IntegrationTestDialog"
 import { useIntegrations } from "../../../../../react/hooks/useIntegrations"
 import { useIntegrationStatusLive } from "../../../../../react/hooks/useIntegrationStatusLive"
+import { useAiCustomProvidersRealtime } from "../hooks/useAiCustomProviders"
+import { CustomProviderDialog } from "./custom/CustomProviderDialog"
 
-/** Provedores de IA integrados: status, teste de conexão e acesso à página de cada um. */
+/** Provedores de IA integrados (fixos e customizados): status, teste de conexão, acesso à página de cada um e "Adicionar provedor customizado". */
 export function AiProvidersTab() {
     const registry = useIntegrationsRegistry()
     const { data = [], isLoading, isError, refetch } = useIntegrations()
     const providers = data.filter((integration) => integration.parent === "ai")
     const [testing, setTesting] = useState<string | null>(null)
+    const [adding, setAdding] = useState(false)
     useIntegrationStatusLive(providers.map((provider) => provider.id))
+    useAiCustomProvidersRealtime()
 
     return (
         <Card>
-            <CardHeader>
-                <CardTitle className="text-base">Provedores</CardTitle>
-                <CardDescription>Configure cada provedor na própria página. As features escolhem entre os provedores conectados.</CardDescription>
+            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+                <div className="space-y-1.5">
+                    <CardTitle className="text-base">Provedores</CardTitle>
+                    <CardDescription>Configure cada provedor na própria página. As features escolhem entre os provedores conectados.</CardDescription>
+                </div>
+                <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={() => setAdding(true)}>
+                    <Plus className="h-4 w-4" aria-hidden />
+                    Adicionar provedor customizado
+                </Button>
             </CardHeader>
             <CardContent className="p-0">
                 {isLoading ? (
@@ -65,6 +76,7 @@ export function AiProvidersTab() {
                 )}
             </CardContent>
             <IntegrationTestDialog integrationId={testing} onOpenChange={(open) => !open && setTesting(null)} />
+            <CustomProviderDialog target={null} open={adding} onOpenChange={setAdding} />
         </Card>
     )
 }

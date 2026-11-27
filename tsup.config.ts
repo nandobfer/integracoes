@@ -27,7 +27,7 @@ const serverEntries = {
     "internal-api/index": "src/integrations/internal-api/index.ts",
     "internal-api/server": "src/integrations/internal-api/server.ts",
     "ia/index": "src/integrations/ia/index.ts",
-    "ia/server": "src/integrations/ia/server/index.ts",
+    "ia/server": "src/integrations/ia/server.ts",
 }
 
 const clientEntries = {
@@ -35,7 +35,7 @@ const clientEntries = {
     "pusher/react": "src/integrations/pusher/react.ts",
     "crons/react": "src/integrations/crons/react.tsx",
     "internal-api/react": "src/integrations/internal-api/react.tsx",
-    "ia/react": "src/integrations/ia/react/index.ts",
+    "ia/react": "src/integrations/ia/react.tsx",
 }
 
 export default defineConfig([

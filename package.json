@@ -18,6 +18,116 @@
             "import": "./dist/index.js",
             "default": "./dist/index.js"
         },
+        "./server": {
+            "types": "./dist/server/index.d.ts",
+            "import": "./dist/server/index.js",
+            "default": "./dist/server/index.js"
+        },
+        "./mongoose": {
+            "types": "./dist/mongoose/index.d.ts",
+            "import": "./dist/mongoose/index.js",
+            "default": "./dist/mongoose/index.js"
+        },
+        "./testing": {
+            "types": "./dist/testing/index.d.ts",
+            "import": "./dist/testing/index.js",
+            "default": "./dist/testing/index.js"
+        },
+        "./react": {
+            "types": "./dist/react/index.d.ts",
+            "import": "./dist/react/index.js",
+            "default": "./dist/react/index.js"
+        },
+        "./pusher": {
+            "types": "./dist/pusher/index.d.ts",
+            "import": "./dist/pusher/index.js",
+            "default": "./dist/pusher/index.js"
+        },
+        "./pusher/server": {
+            "types": "./dist/pusher/server.d.ts",
+            "import": "./dist/pusher/server.js",
+            "default": "./dist/pusher/server.js"
+        },
+        "./pusher/react": {
+            "types": "./dist/pusher/react.d.ts",
+            "import": "./dist/pusher/react.js",
+            "default": "./dist/pusher/react.js"
+        },
+        "./smtp": {
+            "types": "./dist/smtp/index.d.ts",
+            "import": "./dist/smtp/index.js",
+            "default": "./dist/smtp/index.js"
+        },
+        "./smtp/server": {
+            "types": "./dist/smtp/server.d.ts",
+            "import": "./dist/smtp/server.js",
+            "default": "./dist/smtp/server.js"
+        },
+        "./storage-s3": {
+            "types": "./dist/storage-s3/index.d.ts",
+            "import": "./dist/storage-s3/index.js",
+            "default": "./dist/storage-s3/index.js"
+        },
+        "./storage-s3/server": {
+            "types": "./dist/storage-s3/server.d.ts",
+            "import": "./dist/storage-s3/server.js",
+            "default": "./dist/storage-s3/server.js"
+        },
+        "./github": {
+            "types": "./dist/github/index.d.ts",
+            "import": "./dist/github/index.js",
+            "default": "./dist/github/index.js"
+        },
+        "./github/server": {
+            "types": "./dist/github/server.d.ts",
+            "import": "./dist/github/server.js",
+            "default": "./dist/github/server.js"
+        },
+        "./crons": {
+            "types": "./dist/crons/index.d.ts",
+            "import": "./dist/crons/index.js",
+            "default": "./dist/crons/index.js"
+        },
+        "./crons/server": {
+            "types": "./dist/crons/server.d.ts",
+            "import": "./dist/crons/server.js",
+            "default": "./dist/crons/server.js"
+        },
+        "./crons/react": {
+            "types": "./dist/crons/react.d.ts",
+            "import": "./dist/crons/react.js",
+            "default": "./dist/crons/react.js"
+        },
+        "./internal-api": {
+            "types": "./dist/internal-api/index.d.ts",
+            "import": "./dist/internal-api/index.js",
+            "default": "./dist/internal-api/index.js"
+        },
+        "./internal-api/server": {
+            "types": "./dist/internal-api/server.d.ts",
+            "import": "./dist/internal-api/server.js",
+            "default": "./dist/internal-api/server.js"
+        },
+        "./internal-api/react": {
+            "types": "./dist/internal-api/react.d.ts",
+            "import": "./dist/internal-api/react.js",
+            "default": "./dist/internal-api/react.js"
+        },
+        "./ia": {
+            "types": "./dist/ia/index.d.ts",
+            "import": "./dist/ia/index.js",
+            "default": "./dist/ia/index.js"
+        },
+        "./ia/server": {
+            "types": "./dist/ia/server.d.ts",
+            "import": "./dist/ia/server.js",
+            "default": "./dist/ia/server.js"
+        },
+        "./ia/react": {
+            "types": "./dist/ia/react.d.ts",
+            "import": "./dist/ia/react.js",
+            "default": "./dist/ia/react.js"
+        },
         "./package.json": "./package.json"
     },
     "files": [
@@ -49,7 +159,6 @@
         "@eslint/js": "^9.39.5",
         "@hookform/resolvers": "^5.9.2",
         "@opencode/client": "2.0.24",
-        "@radix-ui/react-dropdown-menu": "^2.2.1",
         "@tanstack/react-query": "^5.108.4",
         "@tanstack/react-virtual": "^3.14.28",
         "@testing-library/dom": "^10.4.2",
@@ -89,6 +198,7 @@
     "dependencies": {
         "@radix-ui/react-alert-dialog": "^1.2.1",
         "@radix-ui/react-dialog": "^1.3.1",
+        "@radix-ui/react-dropdown-menu": "^2.2.1",
         "@radix-ui/react-label": "^2.1.17",
         "@radix-ui/react-popover": "^1.3.1",
         "@radix-ui/react-select": "^2.4.1",
@@ -97,5 +207,140 @@
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "tailwind-merge": "^3.7.1"
+    },
+    "peerDependencies": {
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0",
+        "zod": "^4.0.0",
+        "next": ">=16.4.5",
+        "mongoose": ">=9.13.1",
+        "@tanstack/react-query": ">=5.108.4",
+        "@tanstack/react-virtual": ">=3.14.28",
+        "framer-motion": ">=12.43.0",
+        "sonner": ">=2.0.8",
+        "lucide-react": ">=0.563.0",
+        "date-fns": ">=4.4.0",
+        "react-day-picker": ">=10.0.2",
+        "react-hook-form": ">=7.92.0",
+        "@hookform/resolvers": ">=5.9.2",
+        "fuse.js": ">=7.5.0",
+        "recharts": ">=3.11.1",
+        "@dnd-kit/core": ">=6.3.1",
+        "@dnd-kit/sortable": ">=10.0.0",
+        "@dnd-kit/utilities": ">=3.2.2",
+        "@xterm/xterm": ">=6.0.0",
+        "@xterm/addon-fit": ">=0.11.0",
+        "@xterm/addon-search": ">=0.16.0",
+        "pusher": ">=5.3.4",
+        "pusher-js": ">=8.6.0",
+        "nodemailer": ">=7.0.13",
+        "@aws-sdk/client-s3": ">=3.1178.0",
+        "@aws-sdk/s3-request-presigner": ">=3.1178.0",
+        "ai": ">=7.0.133",
+        "@ai-sdk/anthropic": ">=4.0.82",
+        "@ai-sdk/deepseek": ">=3.0.67",
+        "@ai-sdk/google": ">=4.0.92",
+        "@ai-sdk/openai": ">=4.0.96",
+        "@ai-sdk/openai-compatible": ">=3.0.71",
+        "ai-sdk-provider-opencode-sdk": ">=5.0.1",
+        "@opencode/client": ">=2.0.24"
+    },
+    "peerDependenciesMeta": {
+        "next": {
+            "optional": true
+        },
+        "mongoose": {
+            "optional": true
+        },
+        "@tanstack/react-query": {
+            "optional": true
+        },
+        "@tanstack/react-virtual": {
+            "optional": true
+        },
+        "framer-motion": {
+            "optional": true
+        },
+        "sonner": {
+            "optional": true
+        },
+        "lucide-react": {
+            "optional": true
+        },
+        "date-fns": {
+            "optional": true
+        },
+        "react-day-picker": {
+            "optional": true
+        },
+        "react-hook-form": {
+            "optional": true
+        },
+        "@hookform/resolvers": {
+            "optional": true
+        },
+        "fuse.js": {
+            "optional": true
+        },
+        "recharts": {
+            "optional": true
+        },
+        "@dnd-kit/core": {
+            "optional": true
+        },
+        "@dnd-kit/sortable": {
+            "optional": true
+        },
+        "@dnd-kit/utilities": {
+            "optional": true
+        },
+        "@xterm/xterm": {
+            "optional": true
+        },
+        "@xterm/addon-fit": {
+            "optional": true
+        },
+        "@xterm/addon-search": {
+            "optional": true
+        },
+        "pusher": {
+            "optional": true
+        },
+        "pusher-js": {
+            "optional": true
+        },
+        "nodemailer": {
+            "optional": true
+        },
+        "@aws-sdk/client-s3": {
+            "optional": true
+        },
+        "@aws-sdk/s3-request-presigner": {
+            "optional": true
+        },
+        "ai": {
+            "optional": true
+        },
+        "@ai-sdk/anthropic": {
+            "optional": true
+        },
+        "@ai-sdk/deepseek": {
+            "optional": true
+        },
+        "@ai-sdk/google": {
+            "optional": true
+        },
+        "@ai-sdk/openai": {
+            "optional": true
+        },
+        "@ai-sdk/openai-compatible": {
+            "optional": true
+        },
+        "ai-sdk-provider-opencode-sdk": {
+            "optional": true
+        },
+        "@opencode/client": {
+            "optional": true
+        }
     }
 }

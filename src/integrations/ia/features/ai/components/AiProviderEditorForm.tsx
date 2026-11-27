@@ -5,7 +5,7 @@ import { motion } from "framer-motion"
 import { BarChart3, Cpu, Settings2, type LucideIcon } from "lucide-react"
 import { isCardManagedField, type PublicFieldValue } from "../../../../../index"
 import type { IntegrationEditorFormProps } from "../../../../../react/adapter"
-import { aiProviderOfIntegration, type AiProviderId } from "../../../ai/providers"
+import { aiProviderOfIntegration, isCustomAiProviderId, type AiProviderId } from "../../../ai/providers"
 import { DetailActions } from "../../../../../react/central/detail/DetailActions"
 import { DetailHeader } from "../../../../../react/central/detail/DetailHeader"
 import { GeneralCard } from "../../../../../react/central/detail/GeneralCard"
@@ -23,6 +23,7 @@ import { CommandCodeUsageTab } from "./CommandCodeUsageTab"
 import { OpencodeGoUsageTab } from "./OpencodeGoUsageTab"
 import { OpencodeUsageCard } from "./OpencodeUsageCard"
 import { ProviderUsageCard } from "./ProviderUsageCard"
+import { CustomProviderCard } from "./custom/CustomProviderCard"
 
 /** Aba extra da página de um provedor, declarada pelo app (ex.: Controles e Contas do OpenCode no Opex). */
 export interface AiProviderExtraTab {
@@ -36,7 +37,7 @@ export interface AiProviderExtraTab {
 
 export interface AiProviderPageOptions {
     /** Abas extras por provedor. */
-    providerTabs?: Partial<Record<AiProviderId, readonly AiProviderExtraTab[]>>
+    providerTabs?: Partial<Record<Exclude<AiProviderId, `custom-${string}`>, readonly AiProviderExtraTab[]>>
 }
 
 const CONFIG_TAB: IntegrationTabDef<string> = { id: "configuracao", label: "Configuração", icon: Settings2 }
@@ -52,7 +53,7 @@ const USAGE_TAB: IntegrationTabDef<string> = { id: "consumo", label: "Consumo", 
  */
 export function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, providerTabs = {} }: IntegrationEditorFormProps & AiProviderPageOptions) {
     const provider = aiProviderOfIntegration(def.id)
-    const extras = useMemo(() => (provider ? (providerTabs[provider.id] ?? []) : []), [provider, providerTabs])
+    const extras = useMemo(() => (provider && !isCustomAiProviderId(provider.id) ? (providerTabs[provider.id] ?? []) : []), [provider, providerTabs])
     const tabs = useMemo<IntegrationTabDef<string>[]>(() => {
         if (!provider) return [CONFIG_TAB]
         const before = extras.filter((tab) => tab.position === "beforeModels").map(({ id, label, icon }) => ({ id, label, icon }))
@@ -87,6 +88,7 @@ export function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pendin
                 {tab === "configuracao" && (
                     <>
                         <GeneralCard draft={draft} setDraft={setDraft} />
+                        {provider && isCustomAiProviderId(provider.id) && <CustomProviderCard providerId={provider.id} />}
                         {keyRingProvider && provider && <ApiKeysCard provider={keyRingProvider} providerName={provider.name} />}
                         {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} />}
                         {regularFields.length > 0 && <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} />}

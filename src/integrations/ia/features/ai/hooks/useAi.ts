@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { integrationsApi, unwrapApi, apiErrorMessage } from "../../../../../react/runtime"
 import type { ApiResponse } from "../../../../../core/api-types"
-import { AI_PROVIDERS, type AiProviderId, type AiProviderStatusDto } from "../../../ai/providers"
+import { AI_PROVIDERS, customAiProviderId, customSlugOfIntegration, type AiProviderId, type AiProviderStatusDto } from "../../../ai/providers"
 import type { IntegrationListItemDto } from "../../../../../core/dto"
 import { useIntegrations } from "../../../../../react/hooks/useIntegrations"
 import type { AiAgentDto, AiModelDto, AiSkillDto } from "../../../ai/providers"
@@ -18,17 +18,22 @@ const get = async <T,>(path: string) => unwrapApi((await integrationsApi().get<A
 /** Situação dos provedores de texto, derivada da lista de integrações (status ao vivo). Com
  * `includeAll`, inclui também o JEV (decisão estruturada) — usado pela feature "Tags de tarefas". */
 export function toProviderStatuses(integrations: readonly IntegrationListItemDto[], includeAll = false): AiProviderStatusDto[] {
-    return AI_PROVIDERS.filter((provider) => includeAll || provider.supportsTextGeneration).map((provider) => {
-        const item = integrations.find((integration) => integration.id === provider.integrationId)
+    const status = (item: IntegrationListItemDto | undefined) => {
         const configured = item?.configured === true
-        return {
-            id: provider.id,
-            integrationId: provider.integrationId,
-            name: provider.name,
-            configured,
-            connected: configured && (item?.health.status === "ok" || item?.health.status === "warn"),
-        }
+        return { configured, connected: configured && (item?.health.status === "ok" || item?.health.status === "warn") }
+    }
+    const fixed = AI_PROVIDERS.filter((provider) => includeAll || provider.supportsTextGeneration).map((provider) => ({
+        id: provider.id,
+        integrationId: provider.integrationId,
+        name: provider.name,
+        ...status(integrations.find((integration) => integration.id === provider.integrationId)),
+    }))
+    // Provedores customizados OpenAI compatible: entram em todo seletor de provedor de texto.
+    const custom = integrations.flatMap((item) => {
+        const slug = customSlugOfIntegration(item.id)
+        return slug ? [{ id: customAiProviderId(slug), integrationId: item.id, name: item.name, ...status(item) }] : []
     })
+    return [...fixed, ...custom]
 }
 
 export function useAiProviderStatuses(includeAll = false) {

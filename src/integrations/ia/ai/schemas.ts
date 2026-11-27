@@ -1,13 +1,16 @@
 import { z } from "zod"
-import { AI_PROVIDER_IDS, AI_TEXT_PROVIDER_IDS, isCustomAiProviderId, type AiProviderId, type AiTextProviderId } from "./providers"
+import { AI_PROVIDER_IDS, AI_TEXT_PROVIDER_IDS, type AiProviderId, type AiTextProviderId } from "./providers"
+
+/** `custom-<slug>` de um provedor customizado (string com padrão: vira `pattern` no JSON Schema das ferramentas). */
+const customProviderIdSchema = z.string().regex(/^custom-[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/, "Provedor de IA inválido") as unknown as z.ZodType<`custom-${string}`>
 
 /** Id de provedor de IA (fixo ou `custom-<slug>`), para os schemas das features e dos agentes. */
-export const aiProviderIdSchema = z.custom<AiProviderId>((value) => typeof value === "string" && ((AI_PROVIDER_IDS as readonly string[]).includes(value) || isCustomAiProviderId(value)), { message: "Provedor de IA inválido" })
+export const aiProviderIdSchema: z.ZodType<AiProviderId> = z.union([z.enum(AI_PROVIDER_IDS), customProviderIdSchema])
 
 /** Provedor que gera texto (fixos de texto ou customizado). */
-export const aiTextProviderIdSchema = z.custom<AiTextProviderId>((value) => typeof value === "string" && ((AI_TEXT_PROVIDER_IDS as readonly string[]).includes(value) || isCustomAiProviderId(value)), { message: "Provedor de IA inválido" })
+export const aiTextProviderIdSchema: z.ZodType<AiTextProviderId> = z.union([z.enum(AI_TEXT_PROVIDER_IDS), customProviderIdSchema])
 
 /** Provedor permitido de uma lista fixa (ex.: `OPEX_PROVIDER_IDS`) ou customizado. */
-export function aiProviderIdIn<const T extends readonly AiProviderId[]>(allowed: T) {
-    return z.custom<T[number] | `custom-${string}`>((value) => typeof value === "string" && ((allowed as readonly string[]).includes(value) || isCustomAiProviderId(value)), { message: "Provedor de IA inválido" })
+export function aiProviderIdIn<const T extends readonly [AiProviderId, ...AiProviderId[]]>(allowed: T): z.ZodType<T[number] | `custom-${string}`> {
+    return z.union([z.enum(allowed), customProviderIdSchema])
 }

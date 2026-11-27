@@ -64,7 +64,7 @@ export async function runIntegrationTest(id: string, options: RunOptions): Promi
     emit("info", options.source === "manual" ? "Iniciando teste de conexão" : "Verificação periódica de status")
     for (;;) {
         try {
-            const outcome = await tester({ emit, signal })
+            const outcome = await tester({ id, emit, signal })
             const warn = typeof outcome !== "string"
             const message = warn ? outcome.message : outcome
             result = { ok: true, warn, latencyMs: Date.now() - startedAt, message }

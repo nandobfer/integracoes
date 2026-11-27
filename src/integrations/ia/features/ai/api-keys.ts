@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { AiProviderId } from "../../ai/providers"
+import { isCustomAiProviderId, type AiCustomProviderId, type AiProviderId } from "../../ai/providers"
 import type { AiKeyBilling } from "../ai-billing/schemas"
 
 /**
@@ -10,27 +10,18 @@ import type { AiKeyBilling } from "../ai-billing/schemas"
 
 /** Provedores com chaveiro: todos os de API key (OpenCode Go desde a OPE-156); o OpenCode no host usa a senha do `opencode serve` e fica fora. */
 export const AI_API_KEY_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev"] as const satisfies readonly AiProviderId[]
-export type AiApiKeyProviderId = (typeof AI_API_KEY_PROVIDER_IDS)[number]
+/** Os provedores customizados também usam o chaveiro. */
+export type AiApiKeyProviderId = (typeof AI_API_KEY_PROVIDER_IDS)[number] | AiCustomProviderId
 
 export function isAiApiKeyProviderId(value: string): value is AiApiKeyProviderId {
-    return (AI_API_KEY_PROVIDER_IDS as readonly string[]).includes(value)
+    return (AI_API_KEY_PROVIDER_IDS as readonly string[]).includes(value) || isCustomAiProviderId(value)
 }
-
-/**
- * Provedores que alimentam o Engramind (Redator/embedding): ele aceita uma chave só e recebe a principal.
- * O JEV não gera texto; o Go e o Command Code não são fonte do Redator nem do embedding.
- */
-export const AI_API_KEY_ENGRAMIND_PROVIDERS = ["gemini", "anthropic", "openai", "deepseek"] as const satisfies readonly AiApiKeyProviderId[]
 
 /** Provedores com plano de cobrança na chave (OPE-203): os que geram texto (o JEV fica fora). */
 export const AI_BILLING_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"] as const satisfies readonly AiApiKeyProviderId[]
 
 export function hasKeyBilling(provider: AiApiKeyProviderId): boolean {
-    return (AI_BILLING_PROVIDER_IDS as readonly string[]).includes(provider)
-}
-
-export function feedsEngramind(provider: AiApiKeyProviderId): boolean {
-    return (AI_API_KEY_ENGRAMIND_PROVIDERS as readonly string[]).includes(provider)
+    return (AI_BILLING_PROVIDER_IDS as readonly string[]).includes(provider) || isCustomAiProviderId(provider)
 }
 
 export const AI_API_KEY_NAME_MAX = 60

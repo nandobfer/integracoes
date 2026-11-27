@@ -1,6 +1,6 @@
 "use client"
 
-import { aiAppName } from "../../../../config"
+import { aiAppName, aiKeyRingNote } from "../../../../config"
 import { useState } from "react"
 import { AnimatePresence } from "framer-motion"
 import { Info, KeyRound, Plus } from "lucide-react"
@@ -11,7 +11,7 @@ import { Skeleton } from "../../../../../../react/ui/skeleton"
 import { EmptyState } from "../../../../../../react/feedback/EmptyState"
 import { ErrorState } from "../../../../../../react/feedback/ErrorState"
 import { apiErrorMessage } from "../../../../../../react/runtime"
-import { feedsEngramind, hasKeyBilling, type AiApiKeyDto, type AiApiKeyProviderId } from "../../api-keys"
+import { hasKeyBilling, type AiApiKeyDto, type AiApiKeyProviderId } from "../../api-keys"
 import { useAiApiKeys, useAiApiKeysRealtime } from "../../hooks/useAiApiKeys"
 import { ApiKeyBillingDialog } from "./ApiKeyBillingDialog"
 import { ApiKeyFormDialog } from "./ApiKeyFormDialog"
@@ -40,9 +40,10 @@ export function ApiKeysCard({ provider, providerName }: { provider: AiApiKeyProv
                     <CardDescription>
                         Cadastre várias chaves com nome e clique para pôr ou tirar cada uma de uso. Com mais de uma em uso, o {aiAppName()} reveza as chaves a cada geração e, se uma falhar (recusada, sem saldo ou no limite), tenta a próxima. O segredo nunca é exibido.
                     </CardDescription>
-                    {feedsEngramind(provider) ? (
-                        <p className="flex items-start gap-1.5 text-xs text-muted-foreground" data-slot="engramind-note">
-                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />O Engramind aceita uma só chave: ele recebe a chave principal.
+                    {aiKeyRingNote(provider) ? (
+                        <p className="flex items-start gap-1.5 text-xs text-muted-foreground" data-slot="key-ring-note">
+                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                            {aiKeyRingNote(provider)}
                         </p>
                     ) : null}
                 </div>

@@ -10,14 +10,14 @@ import { listJevModels } from "./jev"
 import { listOpenaiEmbeddingModels, listOpenaiModels } from "./openai"
 import { listOpencodeGoModels } from "./opencode-go"
 import { listOpencodeAgents, listOpencodeModels, listOpencodeSkills } from "./opencode"
-import { AI_PROVIDERS, getAiProvider, type AiAgentDto, type AiModelDto, type AiSkillDto, type AiProviderId, type AiProviderStatusDto } from "./providers"
+import { AI_PROVIDERS, getAiProvider, isCustomAiProviderId, listAiProviders, type AiBuiltinProviderId, type AiAgentDto, type AiModelDto, type AiSkillDto, type AiProviderId, type AiProviderStatusDto } from "./providers"
 
 /**
  * Catálogo dos provedores de IA (SOMENTE servidor): situação de cada provedor e modelos/agentes
  * disponíveis, com cache curto por configuração (`version` da integração).
  */
 
-const MODEL_LISTERS: Record<AiProviderId, (signal?: AbortSignal) => Promise<AiModelDto[]>> = {
+const MODEL_LISTERS: Record<AiBuiltinProviderId, (signal?: AbortSignal) => Promise<AiModelDto[]>> = {
     opencode: listOpencodeModels,
     gemini: listGeminiModels,
     anthropic: listAnthropicModels,
@@ -55,11 +55,15 @@ export function clearAiCatalogCache(): void {
     cache.clear()
 }
 
+/** Situação dos provedores fixos e dos customizados. */
 export async function getAiProviderStatuses(): Promise<AiProviderStatusDto[]> {
     await dbConnect()
-    const statuses = (await IntegrationStatus.find({ integrationId: { $in: AI_PROVIDERS.map((p) => p.integrationId) } }).lean()) as IIntegrationStatus[]
+    const { listCustomProviders } = await import("../custom/server")
+    await listCustomProviders()
+    const providers = listAiProviders()
+    const statuses = (await IntegrationStatus.find({ integrationId: { $in: providers.map((p) => p.integrationId) } }).lean()) as IIntegrationStatus[]
     return Promise.all(
-        AI_PROVIDERS.map(async (provider) => {
+        providers.map(async (provider) => {
             const resolved = await getIntegration(provider.integrationId)
             const configured = isIntegrationConfigured(await requireDefinition(provider.integrationId), resolved)
             const status = statuses.find((item) => item.integrationId === provider.integrationId)?.status
@@ -80,6 +84,11 @@ export async function listAiModels(providerId: AiProviderId, options: { fresh?: 
         const lister = EMBEDDING_MODEL_LISTERS[providerId]
         if (!lister) return []
         return cached(`models:embedding:${providerId}:${version}`, () => lister(options.signal), options.fresh === true)
+    }
+    if (isCustomAiProviderId(providerId)) {
+        const { listCustomModels, getCustomProvider } = await import("../custom/server")
+        const custom = await getCustomProvider(providerId.slice("custom-".length))
+        return cached(`models:${providerId}:${version}:${custom?.updatedAt ?? ""}`, () => listCustomModels(providerId, options.signal), options.fresh === true)
     }
     return cached(`models:${providerId}:${version}`, () => MODEL_LISTERS[providerId](options.signal), options.fresh === true)
 }

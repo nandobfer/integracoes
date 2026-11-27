@@ -3,6 +3,8 @@ import type { IntegrationLogLevel } from "../core/log-format"
 export type TestEmit = (level: IntegrationLogLevel, message: string) => void
 
 export interface TesterContext {
+    /** Id da integração testada (adaptadores por `kind` atendem várias). */
+    id: string
     emit: TestEmit
     signal: AbortSignal
 }

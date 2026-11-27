@@ -2,7 +2,7 @@ import { aiAppName } from "../config"
 import type { LanguageModel, streamText } from "ai"
 import { randomUUID } from "node:crypto"
 import { loggerFor } from "../../../server/services"
-import { getAiProvider, isAiReasoningLevel, type AiProviderId } from "./providers"
+import { getAiProvider, isAiReasoningLevel, isCustomAiProviderId, type AiProviderId } from "./providers"
 import { AiProviderError } from "./errors"
 import { opencodeGoStatusMessage } from "./opencode-go-errors"
 import { commandCodeStatusMessage } from "./command-code-errors"
@@ -147,6 +147,21 @@ export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "
         }
     }
     if (request.provider === "jev") throw new AiProviderError("O JEV decide de forma estruturada e não gera texto")
+    if (isCustomAiProviderId(request.provider)) {
+        // Provedor customizado OpenAI compatible: chaveiro opcional e custo pelo preço manual do modelo.
+        const { createCustomModel, customManualModel, meterCustomModel } = await import("../custom/server")
+        const { model, currentKeyId } = await createCustomModel(request.provider, request.model)
+        const metered = await meterCustomModel(model, await customManualModel(request.provider, request.model))
+        return {
+            model: metered.model,
+            get apiKeyId() {
+                return currentKeyId()
+            },
+            reasoning: request.variant && isAiReasoningLevel(request.variant) ? request.variant : undefined,
+            takeStepCost: () => metered.take(),
+            dispose: noDispose,
+        }
+    }
     const { provider, currentKeyId } = await DIRECT_PROVIDERS[request.provider]()
     return {
         model: provider(request.model),

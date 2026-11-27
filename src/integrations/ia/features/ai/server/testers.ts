@@ -11,7 +11,7 @@ import { listJevModels } from "../../../ai/jev"
 import { getOpencodeInfo } from "../../../ai/opencode"
 import { verifyOpencodeGoKey } from "../../../ai/opencode-go"
 import { listOpenaiModels } from "../../../ai/openai"
-import { AI_PROVIDERS, getAiProvider } from "../../../ai/providers"
+import { AI_PROVIDERS, getAiProvider, isCustomAiProviderId } from "../../../ai/providers"
 import { describeFetchError, fail, stepSignal, warnResult, type IntegrationTester, type TestEmit } from "../../../../../server/tester"
 import type { AiApiKeyProviderId } from "../api-keys"
 
@@ -22,7 +22,7 @@ function failFrom(error: unknown): never {
 }
 
 /** Conferência de UMA chave, sem rodízio (lista os modelos com ela; no Go, a conferência sem gerar). */
-const KEY_CHECKS: Record<AiApiKeyProviderId, (signal: AbortSignal | undefined, key: AiProviderKey) => Promise<unknown>> = {
+const KEY_CHECKS: Record<Exclude<AiApiKeyProviderId, `custom-${string}`>, (signal: AbortSignal | undefined, key: AiProviderKey) => Promise<unknown>> = {
     gemini: listGeminiModels,
     anthropic: listAnthropicModels,
     openai: listOpenaiModels,
@@ -43,7 +43,12 @@ export async function checkEachKey(provider: AiApiKeyProviderId, emit: TestEmit,
     for (const key of pool) {
         emit("step", `Conferindo a chave “${key.name}”`)
         try {
-            await KEY_CHECKS[provider](stepSignal(signal, 20_000), key)
+            if (isCustomAiProviderId(provider)) {
+                const { listCustomModels } = await import("../../../custom/server")
+                await listCustomModels(provider, stepSignal(signal, 20_000), key)
+            } else {
+                await KEY_CHECKS[provider](stepSignal(signal, 20_000), key)
+            }
             emit("success", `Chave “${key.name}” aceita`)
         } catch (error) {
             const message = error instanceof AiProviderError ? error.message : describeFetchError(error)

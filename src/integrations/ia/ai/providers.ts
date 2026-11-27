@@ -6,11 +6,33 @@
 import type { IntegrationId } from "../../../core/definition"
 
 export const AI_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev"] as const
-export type AiProviderId = (typeof AI_PROVIDER_IDS)[number]
+/** Provedores fixos da biblioteca. */
+export type AiBuiltinProviderId = (typeof AI_PROVIDER_IDS)[number]
+/** Provedor customizado (OpenAI compatible) criado pela tela: `custom-<slug>`. */
+export type AiCustomProviderId = `custom-${string}`
+export type AiProviderId = AiBuiltinProviderId | AiCustomProviderId
 
-/** Provedores que geram texto (ex.: "Resumos de tarefas" e "Tags de tarefas"). */
+/** Provedores fixos que geram texto (ex.: "Resumos de tarefas" e "Tags de tarefas"); os customizados também geram. */
 export const AI_TEXT_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"] as const
-export type AiTextProviderId = (typeof AI_TEXT_PROVIDER_IDS)[number]
+export type AiTextProviderId = (typeof AI_TEXT_PROVIDER_IDS)[number] | AiCustomProviderId
+
+export const AI_CUSTOM_PROVIDER_PREFIX = "custom-"
+export const AI_CUSTOM_INTEGRATION_PREFIX = "ai_custom_"
+export const AI_CUSTOM_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
+
+export function isCustomAiProviderId(value: string): value is AiCustomProviderId {
+    return value.startsWith(AI_CUSTOM_PROVIDER_PREFIX) && AI_CUSTOM_SLUG_PATTERN.test(value.slice(AI_CUSTOM_PROVIDER_PREFIX.length))
+}
+
+export const customAiProviderId = (slug: string): AiCustomProviderId => `${AI_CUSTOM_PROVIDER_PREFIX}${slug}`
+export const customAiIntegrationId = (slug: string): string => `${AI_CUSTOM_INTEGRATION_PREFIX}${slug}`
+export const customSlugOf = (id: AiCustomProviderId): string => id.slice(AI_CUSTOM_PROVIDER_PREFIX.length)
+
+export function customSlugOfIntegration(integrationId: string): string | null {
+    if (!integrationId.startsWith(AI_CUSTOM_INTEGRATION_PREFIX)) return null
+    const slug = integrationId.slice(AI_CUSTOM_INTEGRATION_PREFIX.length)
+    return AI_CUSTOM_SLUG_PATTERN.test(slug) ? slug : null
+}
 
 export interface AiProviderDef {
     readonly id: AiProviderId
@@ -39,20 +61,56 @@ export const AI_PROVIDERS: readonly AiProviderDef[] = [
     { id: "jev", integrationId: "ai_jev", name: "JEV", supportsTextGeneration: false, supportsSampling: false, supportsAgent: false, variantLabel: "Variante" },
 ]
 
+/**
+ * Provedores customizados conhecidos neste processo/navegador (nome exibido). O servidor preenche ao
+ * carregar `ai_custom_providers`; o navegador, ao ler a lista. Sem registro, o nome é o slug.
+ */
+const knownCustomNames = new Map<string, string>()
+
+export function setKnownCustomAiProviders(list: readonly { slug: string; name: string }[]): void {
+    knownCustomNames.clear()
+    for (const item of list) knownCustomNames.set(item.slug, item.name)
+}
+
+export function knownCustomAiProviders(): AiProviderDef[] {
+    return [...knownCustomNames.keys()].map((slug) => customProviderDef(customAiProviderId(slug)))
+}
+
+function customProviderDef(id: AiCustomProviderId): AiProviderDef {
+    const slug = customSlugOf(id)
+    return {
+        id,
+        integrationId: customAiIntegrationId(slug),
+        name: knownCustomNames.get(slug) ?? slug,
+        supportsTextGeneration: true,
+        supportsSampling: true,
+        supportsAgent: false,
+        variantLabel: "Esforço de raciocínio",
+    }
+}
+
 export function getAiProvider(id: AiProviderId): AiProviderDef {
+    if (isCustomAiProviderId(id)) return customProviderDef(id)
     return AI_PROVIDERS.find((provider) => provider.id === id)!
 }
 
+/** Provedores fixos e os customizados conhecidos, nesta ordem. */
+export function listAiProviders(): AiProviderDef[] {
+    return [...AI_PROVIDERS, ...knownCustomAiProviders()]
+}
+
 export function isAiProviderId(value: string): value is AiProviderId {
-    return (AI_PROVIDER_IDS as readonly string[]).includes(value)
+    return (AI_PROVIDER_IDS as readonly string[]).includes(value) || isCustomAiProviderId(value)
 }
 
 /** Provedor de texto? As features de texto só aceitam estes (o JEV fica de fora). */
 export function isAiTextProviderId(value: string): value is AiTextProviderId {
-    return (AI_TEXT_PROVIDER_IDS as readonly string[]).includes(value)
+    return (AI_TEXT_PROVIDER_IDS as readonly string[]).includes(value) || isCustomAiProviderId(value)
 }
 
 export function aiProviderOfIntegration(integrationId: IntegrationId): AiProviderDef | undefined {
+    const slug = customSlugOfIntegration(integrationId)
+    if (slug) return customProviderDef(customAiProviderId(slug))
     return AI_PROVIDERS.find((provider) => provider.integrationId === integrationId)
 }
 

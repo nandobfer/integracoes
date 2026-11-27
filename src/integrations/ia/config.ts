@@ -13,11 +13,20 @@ export interface IaConfig {
     appName?: string
     /** Rótulo de cada origem de consumo (`origin` gravado no consumo → texto da tabela "Recurso"). */
     originLabels?: Record<string, string>
+    /** Aviso extra no card "Chaves de API" de um provedor (ex.: "O Engramind recebe a chave principal"). */
+    keyRingNotes?: Record<string, string>
+}
+
+const keyRingNotes: Record<string, string> = {}
+
+export function aiKeyRingNote(provider: string): string | undefined {
+    return keyRingNotes[provider]
 }
 
 export function configureIa(config: IaConfig): void {
     if (config.appName) appName = config.appName
     if (config.originLabels) Object.assign(AI_CONSUMPTION_ORIGIN_LABELS, config.originLabels)
+    if (config.keyRingNotes) Object.assign(keyRingNotes, config.keyRingNotes)
 }
 
 export function aiAppName(): string {

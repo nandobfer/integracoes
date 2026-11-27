@@ -102,13 +102,15 @@ export function createIntegrationRegistry(options: { integrations: readonly Inte
             }
             return null
         },
-        cronJobs: () => active.flatMap((def) => def.cronJobs ?? []),
+        cronJobs() {
+            // A primeira declaração de cada rotina vale (o app pode fixar a ordem declarando a lista inteira em Crons).
+            const seenJobs = new Set<string>()
+            return active.flatMap((def) => def.cronJobs ?? []).filter((item) => (seenJobs.has(item.job.id) ? false : (seenJobs.add(item.job.id), true)))
+        },
         cronJobCapabilities(jobId) {
-            for (const def of active) {
-                const found = def.cronJobs?.find((item) => item.job.id === jobId)
-                if (found) return found.capabilities ?? {}
-            }
-            return {}
+            const declarations = active.flatMap((def) => def.cronJobs ?? []).filter((item) => item.job.id === jobId)
+            // Capacidades de todas as declarações da rotina, combinadas.
+            return Object.assign({}, ...declarations.map((item) => item.capabilities ?? {}))
         },
         withDynamic(extra) {
             if (extra.length === 0) return registry

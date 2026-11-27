@@ -5,7 +5,7 @@ import { aiProviderIdIn, aiProviderIdSchema, aiTextProviderIdSchema } from "../.
 import { toProviderStatuses } from "../../src/integrations/ia/features/ai/hooks/useAi"
 
 const health = { status: "ok", checkedAt: null, latencyMs: null, message: null } as const
-const item = (id: string, name: string, configured = true): IntegrationListItemDto => ({ id, name, description: name, environment: "externo", debugMode: false, health, path: `/integracoes/${id}`, configured }) as IntegrationListItemDto
+const item = (id: string, name: string, configured = true): IntegrationListItemDto => ({ id, name, description: name, environment: "externo", debugMode: false, health, path: `/integracoes/${id}`, configured }) as unknown as IntegrationListItemDto
 
 describe("provedor customizado nos seletores", () => {
     it("entra na lista de provedores de texto com o nome cadastrado, depois dos fixos", () => {

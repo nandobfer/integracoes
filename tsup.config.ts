@@ -7,7 +7,7 @@ import pkg from "./package.json"
  * bundle.
  */
 
-const external = [...Object.keys((pkg as { peerDependencies?: Record<string, string> }).peerDependencies ?? {}), /^node:/, /^@ai-sdk\//, /^@aws-sdk\//, /^@radix-ui\//, /^@xterm\//, "react/jsx-runtime", /^next\//]
+const external = [...Object.keys((pkg as { peerDependencies?: Record<string, string> }).peerDependencies ?? {}), /^node:/, /^@ai-sdk\//, /^@aws-sdk\//, /^@radix-ui\//, /^@xterm\//, "react/jsx-runtime", /^next(\/|$)/]
 
 const serverEntries = {
     index: "src/index.ts",

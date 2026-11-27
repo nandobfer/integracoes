@@ -14,7 +14,7 @@ import {
   isRealtimeAvailable,
   useIntegrationName,
   usePortalContainer
-} from "./chunk-RVUDUPPV.js";
+} from "./chunk-CRBQ7IY3.js";
 import {
   INTEGRATION_STATUS_EVENT,
   integrationDebugChannel

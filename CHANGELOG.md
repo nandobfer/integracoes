@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Imports `next/link.js` e `next/navigation.js`: o `dist` resolve no Node ESM (Vitest dos apps) sem inline.
+- Entradas React sem treeshake: o `"use client"` fica no topo de cada arquivo do cliente.
+
 ## 0.1.0
 
 - Primeira versão, extraída da central de Integrações do Opex (OPE-212).

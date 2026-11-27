@@ -21,7 +21,7 @@ import {
   intervalUnitOf,
   runNowBlockReason,
   switchScheduleType
-} from "../chunk-LCNAR6O3.js";
+} from "../chunk-345BUOIX.js";
 import {
   Badge,
   Dialog,
@@ -40,7 +40,7 @@ import {
   parseNdjsonChunk,
   useIntegrationStatusLive,
   useIntegrationTestStream
-} from "../chunk-FYXP5QSD.js";
+} from "../chunk-DXJVSQHT.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -132,7 +132,7 @@ import {
   useRunCronJob,
   useUpdateIntegration,
   validateSchedule
-} from "../chunk-RVUDUPPV.js";
+} from "../chunk-CRBQ7IY3.js";
 import {
   INTEGRATION_DEBUG_EVENT,
   defineIntegrationClient,
@@ -2059,7 +2059,7 @@ function IntegrationDetailPage({ id }) {
 }
 
 // src/react/central/IntegrationList.tsx
-import Link from "next/link";
+import Link from "next/link.js";
 import { motion as motion11 } from "framer-motion";
 import { ChevronRight as ChevronRight3 } from "lucide-react";
 

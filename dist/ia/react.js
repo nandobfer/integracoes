@@ -12,7 +12,7 @@ import {
   Skeleton,
   TableAction,
   useIntegrationStatusLive
-} from "../chunk-FYXP5QSD.js";
+} from "../chunk-DXJVSQHT.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,7 +70,7 @@ import {
   useIntegrations,
   useIntegrationsRegistry,
   usePortalContainer
-} from "../chunk-RVUDUPPV.js";
+} from "../chunk-CRBQ7IY3.js";
 import {
   defineIntegrationClient
 } from "../chunk-YPY36ZQM.js";
@@ -82,7 +82,7 @@ import { BrainCircuit } from "lucide-react";
 
 // src/integrations/ia/features/ai/components/AiProvidersTab.tsx
 import { useState } from "react";
-import Link from "next/link";
+import Link from "next/link.js";
 import { motion as motion3 } from "framer-motion";
 import { ChevronRight, Plus as Plus2 } from "lucide-react";
 
@@ -2147,7 +2147,7 @@ function JevUsageCard() {
 }
 
 // src/integrations/ia/features/command-code-usage/components/CommandCodeSubscriptionCard.tsx
-import Link2 from "next/link";
+import Link2 from "next/link.js";
 import { AnimatePresence as AnimatePresence6, motion as motion15, useReducedMotion as useReducedMotion8 } from "framer-motion";
 import { CircleOff, Gauge, KeyRound as KeyRound3, TriangleAlert } from "lucide-react";
 
@@ -3050,7 +3050,7 @@ function CommandCodeUsageTab() {
 }
 
 // src/integrations/ia/features/opencode-quota/components/go/OpencodeGoSubscriptionCard.tsx
-import Link3 from "next/link";
+import Link3 from "next/link.js";
 import { AnimatePresence as AnimatePresence8, motion as motion17, useReducedMotion as useReducedMotion10 } from "framer-motion";
 import { Gauge as Gauge2, KeyRound as KeyRound4, TriangleAlert as TriangleAlert2 } from "lucide-react";
 
@@ -3276,7 +3276,7 @@ function OpencodeUsageCard() {
 
 // src/integrations/ia/features/ai/components/custom/CustomProviderCard.tsx
 import { useState as useState12 } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "next/navigation.js";
 import { Loader2 as Loader26, Pencil as Pencil2, Plug, Trash2 as Trash23 } from "lucide-react";
 import { jsx as jsx50, jsxs as jsxs43 } from "react/jsx-runtime";
 function CustomProviderCard({ providerId }) {

@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "next/link.js"
 import { motion } from "framer-motion"
 import { ChevronRight } from "lucide-react"
 import { CadastroHeader } from "../list/CadastroHeader"

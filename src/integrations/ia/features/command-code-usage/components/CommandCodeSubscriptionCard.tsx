@@ -1,7 +1,7 @@
 "use client"
 
 import { aiAppName } from "../../../config"
-import Link from "next/link"
+import Link from "next/link.js"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { CircleOff, Gauge, KeyRound, TriangleAlert } from "lucide-react"
 import { EmptyState } from "../../../../../react/feedback/EmptyState"

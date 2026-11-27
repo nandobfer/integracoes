@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
+import Link from "next/link.js"
 import { motion } from "framer-motion"
 import { ChevronRight, Plus } from "lucide-react"
 import { Button } from "../../../../../react/ui/button"

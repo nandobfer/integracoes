@@ -609,7 +609,7 @@ function DebugToggleButton() {
 }
 
 // src/react/central/detail/DetailHeader.tsx
-import Link from "next/link";
+import Link from "next/link.js";
 import { AnimatePresence as AnimatePresence2, motion as motion3 } from "framer-motion";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { Fragment, jsx as jsx10, jsxs as jsxs5 } from "react/jsx-runtime";

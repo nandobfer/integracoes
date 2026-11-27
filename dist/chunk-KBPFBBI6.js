@@ -1,4 +1,4 @@
-import { nextIntegrationsHandlers, handleIntegrationsRequest } from './chunk-6YS54TIC.js';
+import { nextIntegrationsHandlers, handleIntegrationsRequest } from './chunk-EOY573Z7.js';
 import { getIntegrationConfig, getIntegration } from './chunk-62TZ7HHC.js';
 import { setRuntime } from './chunk-2TOXMUPB.js';
 

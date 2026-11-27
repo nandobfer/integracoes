@@ -1,6 +1,7 @@
+import "../helpers/opex-runtime"
 import { describe, expect, it } from 'vitest'
-import { formatLogLine, formatLogTimestamp, MASK, maskSensitive } from '../../src/core/log-format'
-import { chunkForPusher } from '../../src/server/debug'
+import { formatLogLine, formatLogTimestamp, MASK, maskSensitive } from '@nandobfer/integracoes/modules/core/log-format'
+import { chunkForPusher } from '@nandobfer/integracoes/modules/server/debug'
 
 describe('maskSensitive (issue #604)', () => {
   it('mascara chaves sensíveis em qualquer profundidade', () => {

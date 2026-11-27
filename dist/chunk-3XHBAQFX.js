@@ -1,4 +1,4 @@
-import { INTEGRATION_AUDIT_ENTITY } from './chunk-OIBOZQOC.js';
+import { INTEGRATION_AUDIT_ENTITY } from './chunk-65ML55RK.js';
 import { resolveExplorerTarget } from './chunk-VX7R3AIB.js';
 import { loadOpenApiSpec } from './chunk-TWNKD5KK.js';
 import { fetchWithTimeout, isTimeoutError, readLimitedText } from './chunk-MKP27QKB.js';

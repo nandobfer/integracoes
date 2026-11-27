@@ -44,3 +44,4 @@ describe("adaptador do app", () => {
         await expect(testExemplo({ id: "exemplo", emit: vi.fn(), signal: new AbortController().signal })).rejects.toThrow("Informe a URL base e o token")
     })
 })
+

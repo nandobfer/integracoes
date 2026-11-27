@@ -1,9 +1,36 @@
+import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
 
+const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url))
+const compat = (path: string) => fileURLToPath(new URL(`./__tests__/compat/${path}`, import.meta.url))
+
+/**
+ * Os testes rodam contra as FONTES. Os aliases abaixo valem só aqui:
+ * - `@nandobfer/integracoes[/subpath]` e `@nandobfer/integracoes/modules/*` → `src/` (os testes portados
+ *   do Opex importam a biblioteca como o app importa);
+ * - `@/lib/*` do Opex → pontes em `__tests__/compat/` (banco, auditoria, eventos, logger, cliente HTTP e
+ *   realtime), ligadas ao runtime de teste por `__tests__/helpers/opex-runtime.ts`.
+ */
 export default defineConfig({
+    resolve: {
+        alias: [
+            { find: /^@nandobfer\/integracoes\/modules\/(.*)$/, replacement: src("$1") },
+            { find: /^@nandobfer\/integracoes\/(pusher|smtp|storage-s3|github|crons|internal-api|ia)$/, replacement: src("integrations/$1/index.ts") },
+            { find: /^@nandobfer\/integracoes\/(pusher|smtp|storage-s3|github|crons|internal-api|ia)\/(server|react)$/, replacement: src("integrations/$1/$2") },
+            { find: /^@nandobfer\/integracoes\/(server|mongoose|react|testing)$/, replacement: src("$1/index.ts") },
+            { find: /^@nandobfer\/integracoes$/, replacement: src("index.ts") },
+            { find: /^@\/lib\/db$/, replacement: compat("db.ts") },
+            { find: /^@\/lib\/audit\/record$/, replacement: compat("audit.ts") },
+            { find: /^@\/lib\/pusher\/channels$/, replacement: compat("channels.ts") },
+            { find: /^@\/lib\/logger$/, replacement: compat("logger.ts") },
+            { find: /^@\/lib\/api$/, replacement: compat("api.ts") },
+            { find: /^@\/lib\/pusher\/client$/, replacement: compat("pusher-client.ts") },
+        ],
+    },
     test: {
         include: ["__tests__/**/*.test.{ts,tsx}"],
         environment: "node",
+        globals: true,
         maxWorkers: "100%",
         setupFiles: ["__tests__/setup.ts"],
     },

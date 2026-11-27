@@ -23,6 +23,15 @@ async function cronStates() {
   return (await import('./modules/mongoose/core-models.js')).CronJobState;
 }
 var internalRunners = /* @__PURE__ */ new Map();
+function runnerFor(id) {
+  const registered = internalRunners.get(id);
+  if (registered) return registered;
+  for (const adapter of runtime().adapters) {
+    const runner = adapter.jobs?.[id];
+    if (runner) return runner;
+  }
+  return void 0;
+}
 function registerInternalJob(id, runner) {
   internalRunners.set(id, runner);
 }
@@ -47,7 +56,7 @@ async function runHttpJob(job, cronSecret) {
 }
 async function executeJob(job, cronSecret) {
   if (job.kind === "internal") {
-    const runner = internalRunners.get(job.id);
+    const runner = runnerFor(job.id);
     if (!runner) throw new Error(`Rotina interna "${job.id}" n\xE3o registrada`);
     return await runner(job) ?? "OK";
   }

@@ -58,6 +58,17 @@ export type { InternalJobRunner }
 
 const internalRunners = new Map<string, InternalJobRunner>()
 
+/** Executor da rotina: o registrado à mão ou o declarado pelos adaptadores (vale em qualquer bundle do app). */
+function runnerFor(id: string): InternalJobRunner | undefined {
+    const registered = internalRunners.get(id)
+    if (registered) return registered
+    for (const adapter of runtime().adapters) {
+        const runner = adapter.jobs?.[id]
+        if (runner) return runner
+    }
+    return undefined
+}
+
 /** Registra (ou troca) o executor de uma rotina interna. Os adaptadores declaram os seus em `jobs`. */
 export function registerInternalJob(id: string, runner: InternalJobRunner): void {
     internalRunners.set(id, runner)
@@ -87,7 +98,7 @@ async function runHttpJob(job: CronJobConfig, cronSecret: string | undefined): P
 
 async function executeJob(job: CronJobConfig, cronSecret: string | undefined): Promise<string> {
     if (job.kind === "internal") {
-        const runner = internalRunners.get(job.id)
+        const runner = runnerFor(job.id)
         if (!runner) throw new Error(`Rotina interna "${job.id}" não registrada`)
         return (await runner(job)) ?? "OK"
     }

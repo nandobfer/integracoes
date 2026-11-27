@@ -11,9 +11,23 @@
         "esModuleInterop": true,
         "skipLibCheck": true,
         "resolveJsonModule": true,
-        "declaration": true,
+        "declaration": false,
         "noEmit": true,
-        "types": ["node"]
+        "types": ["node", "vitest/globals"],
+        "paths": {
+            "@nandobfer/integracoes": ["./src/index.ts"],
+            "@nandobfer/integracoes/modules/*": ["./src/*"],
+            "@nandobfer/integracoes/server": ["./src/server/index.ts"],
+            "@nandobfer/integracoes/mongoose": ["./src/mongoose/index.ts"],
+            "@nandobfer/integracoes/react": ["./src/react/index.ts"],
+            "@nandobfer/integracoes/testing": ["./src/testing/index.ts"],
+            "@/lib/db": ["./__tests__/compat/db.ts"],
+            "@/lib/audit/record": ["./__tests__/compat/audit.ts"],
+            "@/lib/pusher/channels": ["./__tests__/compat/channels.ts"],
+            "@/lib/logger": ["./__tests__/compat/logger.ts"],
+            "@/lib/api": ["./__tests__/compat/api.ts"],
+            "@/lib/pusher/client": ["./__tests__/compat/pusher-client.ts"]
+        }
     },
     "include": ["src", "__tests__", "tsup.config.ts", "vitest.config.ts"]
 }

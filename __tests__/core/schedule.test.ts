@@ -1,5 +1,6 @@
+import "../helpers/opex-runtime"
 import { describe, expect, it } from 'vitest'
-import { describeSchedule, nextRunAt, scheduleSignature, validateSchedule } from '../../src/core/schedule'
+import { describeSchedule, nextRunAt, scheduleSignature, validateSchedule } from '@nandobfer/integracoes/modules/core/schedule'
 
 /** Brasília = UTC-3 (sem horário de verão). */
 const brt = (iso: string) => new Date(`${iso}-03:00`)

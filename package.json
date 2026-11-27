@@ -1,0 +1,95 @@
+{
+    "name": "@nandobfer/integracoes",
+    "version": "0.1.0",
+    "description": "Central de integrações para apps Next.js: contrato de adaptador, configuração com segredos cifrados, teste de conexão, debug em tempo real, auditoria, agendador e as integrações comuns (Pusher, SMTP, Storage S3, GitHub, Crons, API interna e Inteligência Artificial).",
+    "license": "MIT",
+    "repository": "github:nandobfer/integracoes",
+    "homepage": "https://github.com/nandobfer/integracoes#readme",
+    "type": "module",
+    "sideEffects": [
+        "*.css"
+    ],
+    "packageManager": "pnpm@11.8.0",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "CHANGELOG.md",
+        "LICENSE"
+    ],
+    "engines": {
+        "node": ">=20"
+    },
+    "scripts": {
+        "build": "tsup",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "vitest run"
+    },
+    "devDependencies": {
+        "@ai-sdk/anthropic": "4.0.82",
+        "@ai-sdk/deepseek": "3.0.67",
+        "@ai-sdk/google": "4.0.92",
+        "@ai-sdk/openai": "4.0.96",
+        "@ai-sdk/openai-compatible": "3.0.71",
+        "@aws-sdk/client-s3": "^3.1178.0",
+        "@aws-sdk/s3-request-presigner": "^3.1178.0",
+        "@eslint/js": "^9.39.5",
+        "@hookform/resolvers": "^5.9.2",
+        "@tanstack/react-query": "^5.108.4",
+        "@tanstack/react-virtual": "^3.14.28",
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/react": "^16.3.3",
+        "@types/node": "^22.20.7",
+        "@types/nodemailer": "^7.0.12",
+        "@types/react": "^19.3.3",
+        "@types/react-dom": "^19.3.0",
+        "@xterm/addon-fit": "^0.11.0",
+        "@xterm/addon-search": "^0.16.0",
+        "@xterm/xterm": "^6.0.0",
+        "ai": "7.0.133",
+        "ai-sdk-provider-opencode-sdk": "^5.0.1",
+        "date-fns": "^4.4.0",
+        "eslint": "^9.39.5",
+        "framer-motion": "^12.43.0",
+        "fuse.js": "^7.5.0",
+        "happy-dom": "^21.0.4",
+        "lucide-react": "^0.563.0",
+        "mongoose": "^9.13.1",
+        "next": "16.4.5",
+        "nodemailer": "^7.0.13",
+        "pusher": "^5.3.4",
+        "pusher-js": "^8.6.0",
+        "react": "19.2.3",
+        "react-day-picker": "^10.0.2",
+        "react-dom": "19.2.3",
+        "react-hook-form": "^7.92.0",
+        "sonner": "^2.0.8",
+        "tsup": "^8.5.1",
+        "typescript": "^5.9.3",
+        "typescript-eslint": "^8.74.0",
+        "vitest": "^5.1.2",
+        "zod": "^4.6.7"
+    },
+    "dependencies": {
+        "@radix-ui/react-alert-dialog": "^1.2.1",
+        "@radix-ui/react-dialog": "^1.3.1",
+        "@radix-ui/react-label": "^2.1.17",
+        "@radix-ui/react-popover": "^1.3.1",
+        "@radix-ui/react-select": "^2.4.1",
+        "@radix-ui/react-slot": "^1.5.0",
+        "@radix-ui/react-tooltip": "^1.4.1",
+        "class-variance-authority": "^0.7.1",
+        "clsx": "^2.1.1",
+        "tailwind-merge": "^3.7.1"
+    }
+}

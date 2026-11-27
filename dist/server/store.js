@@ -1,3 +1,4 @@
+import { coreModels } from "./core-models.js";
 import { runtime } from "./runtime.js";
 /**
  * Leitura das configurações gravadas, com cache por processo. Quem salva invalida o cache da própria
@@ -11,7 +12,7 @@ async function fetchAll() {
     if (deps.loadConfigs)
         return deps.loadConfigs();
     await deps.connect();
-    const { Integration } = await import("../mongoose/core-models.js");
+    const { Integration } = await coreModels();
     const docs = (await Integration.find({}).lean());
     return new Map(docs.map((doc) => [doc.integrationId, doc]));
 }

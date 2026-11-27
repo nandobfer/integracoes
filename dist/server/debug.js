@@ -1,3 +1,4 @@
+import { coreModels } from "./core-models.js";
 import { hostname } from "os";
 import { integrationDebugChannel, INTEGRATION_DEBUG_EVENT } from "../core/definition.js";
 import { formatLogLine, maskSensitive } from "../core/log-format.js";
@@ -87,7 +88,7 @@ function enqueueForPusher(id, line) {
 async function persist(line) {
     try {
         await runtime().connect();
-        const { IntegrationLog } = await import("../mongoose/core-models.js");
+        const { IntegrationLog } = await coreModels();
         await IntegrationLog.create({ ...line, ts: new Date(line.ts) });
     }
     catch (error) {

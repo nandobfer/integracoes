@@ -9,7 +9,7 @@ import { buildIntegrationUpdateSchema } from "../../../core/schemas.js";
 import { integrationErrorMessage, useUpdateIntegration } from "../../hooks/useIntegrations.js";
 import { useScrollViewportHeight } from "../../hooks/useScrollViewportHeight.js";
 import { useMediaQuery } from "../../hooks/useMediaQuery.js";
-import { useClientAdapter } from "../../provider.js";
+import { clientDefinition, useClientAdapter, useIntegrationsRegistry } from "../../provider.js";
 import { buildIntegrationPatch, draftFrom } from "./draft.js";
 import { EditorForm } from "./EditorForm.js";
 import { ExplorerPane } from "./ExplorerPane.js";
@@ -18,8 +18,10 @@ import { DEBUG_DIALOG_MEDIA_QUERY, IntegrationDebugToggleProvider } from "./debu
 import { LogsPanel } from "./LogsPanel.js";
 import { useLogsMaximized } from "./useLogsMaximized.js";
 export function IntegrationEditor({ id, data }) {
-    // A definição vem da API: vale também para as integrações criadas em tempo de execução.
-    const def = data.definition;
+    // A definição vem da API (vale também para as integrações criadas em tempo de execução); sem ela,
+    // a do registro do app.
+    const registry = useIntegrationsRegistry();
+    const def = (data.definition ?? registry.get(id) ?? clientDefinition(id));
     const Editor = useClientAdapter(def)?.editor ?? EditorForm;
     const mutation = useUpdateIntegration(id);
     const [draft, setDraft] = useState(() => draftFrom(data));

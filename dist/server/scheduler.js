@@ -1,3 +1,4 @@
+import { coreModels } from "./core-models.js";
 import { isSecondsSchedule, nextRunAt, scheduleSignature, validateSchedule } from "../core/schedule.js";
 import { CRONS_INTEGRATION_ID, getIntegrationConfig, getInternalBaseUrl } from "./config.js";
 import { integrationDebug } from "./debug.js";
@@ -37,7 +38,7 @@ const logger = {
 const cronsConfig = () => getIntegrationConfig(CRONS_INTEGRATION_ID);
 async function cronStates() {
     await runtime().connect();
-    return (await import("../mongoose/core-models.js")).CronJobState;
+    return (await coreModels()).CronJobState;
 }
 const internalRunners = new Map();
 /** Executor da rotina: o registrado à mão ou o declarado pelos adaptadores (vale em qualquer bundle do app). */

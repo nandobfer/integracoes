@@ -1,6 +1,6 @@
 "use client"
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { apiErrorMessage, integrationsApi, isRealtimeAvailable } from "../runtime"
 import { clientDefinition, rememberDefinition } from "../provider"
 import type { IntegrationId } from "../../index"
@@ -74,6 +74,16 @@ export function useIntegration(id: IntegrationId) {
         refetchInterval: (query) => (query.state.data?.cronStates ? Math.min(30_000, statusPollInterval()) : statusPollInterval()),
         refetchIntervalInBackground: false,
         refetchOnWindowFocus: true,
+    })
+}
+
+/** Detalhe de várias integrações (mesma consulta e cache de `useIntegration`), na ordem dos ids. */
+export function useIntegrationDetails(ids: readonly IntegrationId[]) {
+    return useQueries({
+        queries: ids.map((id) => ({
+            queryKey: integrationDetailKey(id),
+            queryFn: async () => (await integrationsApi().get<{ data: IntegrationDetailDto }>(`/integrations/${id}`)).data.data,
+        })),
     })
 }
 

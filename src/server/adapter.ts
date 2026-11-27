@@ -56,6 +56,8 @@ export interface IntegrationServerAdapter<Values = Record<string, unknown>> {
     readonly routes?: readonly IntegrationRoute[]
     /** Integrações-filhas criadas em tempo de execução (ex.: provedores customizados). */
     dynamicChildren?(): Promise<IntegrationDefinition[]>
+    /** Ids que os filhos dinâmicos podem ter (ex.: `/^ai_custom_/`): um id fora do padrão nem consulta a lista. */
+    dynamicIdPattern?: RegExp
 }
 
 export function defineIntegrationServer<Values = Record<string, unknown>>(adapter: IntegrationServerAdapter<Values>): IntegrationServerAdapter<Values> {

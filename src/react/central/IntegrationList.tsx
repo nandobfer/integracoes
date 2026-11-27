@@ -24,7 +24,8 @@ export { DEBUG_DISABLED_REASON } from "./IntegrationRowActions"
 export function IntegrationList() {
     const { integrations, isLoading, isError } = useTopLevelIntegrations()
     // Integrações futuras: só a linha informativa, sem status, teste, debug nem edição.
-    const inDevelopment = useIntegrationsRegistry().inDevelopment()
+    const registry = useIntegrationsRegistry()
+    const inDevelopment = registry.inDevelopment()
     const dialogs = useIntegrationActionDialogs()
 
     return (
@@ -54,7 +55,7 @@ export function IntegrationList() {
                                 className="flex items-center gap-3 py-3 transition-colors hover:bg-muted/50"
                             >
                                 <IntegrationStatusDot health={integration.health} />
-                                <Link href={integration.path} className="group flex min-w-0 flex-1 items-center gap-3">
+                                <Link href={integration.path || registry.path(integration.id)} className="group flex min-w-0 flex-1 items-center gap-3">
                                     <span className="min-w-0 flex-1">
                                         <span className="flex flex-wrap items-center gap-2 font-medium">
                                             {integration.name}

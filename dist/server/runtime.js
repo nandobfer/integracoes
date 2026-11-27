@@ -3,7 +3,10 @@
  * `instrumentation`), e todas precisam ver o mesmo runtime configurado uma vez por processo.
  */
 const RUNTIME_KEY = Symbol.for("@nandobfer/integracoes/server-runtime");
+/** Marca de que o servidor da central foi carregado no processo (o setup de testes do app usa para ligar o runtime só quando preciso). */
+const LOADED_KEY = Symbol.for("@nandobfer/integracoes/server-loaded");
 const store = globalThis;
+store[LOADED_KEY] = true;
 export function setRuntime(deps) {
     store[RUNTIME_KEY] = deps;
 }

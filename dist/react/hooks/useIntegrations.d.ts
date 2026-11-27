@@ -19,6 +19,8 @@ export declare function integrationErrorMessage(error: unknown, fallback: string
 export declare function applyIntegrationHealth(queryClient: QueryClient, id: IntegrationId, patch: Partial<IntegrationHealthDto>): void;
 export declare function useIntegrations(): import("@tanstack/react-query").UseQueryResult<IntegrationListItemDto[], Error>;
 export declare function useIntegration(id: IntegrationId): import("@tanstack/react-query").UseQueryResult<IntegrationDetailDto, Error>;
+/** Detalhe de várias integrações (mesma consulta e cache de `useIntegration`), na ordem dos ids. */
+export declare function useIntegrationDetails(ids: readonly IntegrationId[]): import("@tanstack/react-query").UseQueryResult<IntegrationDetailDto, Error>[];
 export declare function useUpdateIntegration(id: IntegrationId): import("@tanstack/react-query").UseMutationResult<IntegrationDetailDto, Error, IntegrationUpdateInput, unknown>;
 export interface CronJobRunResult {
     ok: boolean;

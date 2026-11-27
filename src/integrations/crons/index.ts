@@ -27,6 +27,9 @@ export const HEALTH_CHECK_JOB: CronJobDeclaration = {
  */
 export function cronsIntegration(options: { cronSecretDescription?: string; internalBaseUrlPlaceholder?: string; jobs?: readonly CronJobDeclaration[] } & Partial<Omit<IntegrationDefinition, "id">> = {}): IntegrationDefinition {
     const { cronSecretDescription = "Bearer exigido pelas rotas HTTP das rotinas", internalBaseUrlPlaceholder = "http://127.0.0.1:3000", jobs = [], ...overrides } = options
+    // A verificação de status vem primeiro (ou onde o app a puser na lista); um id não se repete.
+    const declared = [HEALTH_CHECK_JOB, ...jobs].filter((declaration, index, all) => all.findIndex((other) => other.job.id === declaration.job.id) === index)
+    if (jobs.some((declaration) => declaration.job.id === HEALTH_CHECK_JOB.job.id)) declared.splice(0, declared.length, ...jobs)
     return defineIntegration({
         id: CRONS_ID,
         name: "Crons",
@@ -42,10 +45,10 @@ export function cronsIntegration(options: { cronSecretDescription?: string; inte
                 kind: "url",
                 placeholder: internalBaseUrlPlaceholder,
             },
-            { key: "jobs", label: "Rotinas", kind: "cron-jobs" },
+            { key: "jobs", label: "Rotinas", kind: "cron-jobs", defaultValue: declared.map((declaration) => declaration.job) },
         ],
         secretFields: [{ key: "cronSecret", label: "Cron secret", description: cronSecretDescription, env: ["CRON_SECRET"], required: true }],
-        cronJobs: [HEALTH_CHECK_JOB, ...jobs],
+        cronJobs: declared,
         ...overrides,
     })
 }

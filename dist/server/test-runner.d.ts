@@ -30,5 +30,5 @@ export declare function runIntegrationTest(id: string, options: RunOptions): Pro
  * Health check periódico: todas as integrações (menos as desativadas), em paralelo limitado. Uma
  * falha é repetida uma vez antes de gravar o status vermelho (falha passageira não bloqueia nada).
  */
-export declare function runAllIntegrationHealthChecks(concurrency?: number): Promise<Record<string, IntegrationTestResult>>;
+export declare function runAllIntegrationHealthChecks(concurrency?: number, options?: Pick<RunOptions, "testers">): Promise<Record<string, IntegrationTestResult>>;
 export {};

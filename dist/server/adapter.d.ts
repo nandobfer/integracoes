@@ -49,6 +49,8 @@ export interface IntegrationServerAdapter<Values = Record<string, unknown>> {
     readonly routes?: readonly IntegrationRoute[];
     /** Integrações-filhas criadas em tempo de execução (ex.: provedores customizados). */
     dynamicChildren?(): Promise<IntegrationDefinition[]>;
+    /** Ids que os filhos dinâmicos podem ter (ex.: `/^ai_custom_/`): um id fora do padrão nem consulta a lista. */
+    dynamicIdPattern?: RegExp;
 }
 export declare function defineIntegrationServer<Values = Record<string, unknown>>(adapter: IntegrationServerAdapter<Values>): IntegrationServerAdapter<Values>;
 /** Acrescenta rotas, rotinas e ganchos a um adaptador existente (ex.: abas do GitHub no Opex), sem copiá-lo. */

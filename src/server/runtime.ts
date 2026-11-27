@@ -89,7 +89,11 @@ export interface IntegrationsServerDeps {
  * `instrumentation`), e todas precisam ver o mesmo runtime configurado uma vez por processo.
  */
 const RUNTIME_KEY = Symbol.for("@nandobfer/integracoes/server-runtime")
-const store = globalThis as typeof globalThis & { [RUNTIME_KEY]?: IntegrationsServerDeps | null }
+/** Marca de que o servidor da central foi carregado no processo (o setup de testes do app usa para ligar o runtime só quando preciso). */
+const LOADED_KEY = Symbol.for("@nandobfer/integracoes/server-loaded")
+const store = globalThis as typeof globalThis & { [RUNTIME_KEY]?: IntegrationsServerDeps | null; [LOADED_KEY]?: boolean }
+
+store[LOADED_KEY] = true
 
 export function setRuntime(deps: IntegrationsServerDeps): void {
     store[RUNTIME_KEY] = deps

@@ -10,7 +10,7 @@ import { integrationErrorMessage, useUpdateIntegration } from "../../hooks/useIn
 import { useScrollViewportHeight } from "../../hooks/useScrollViewportHeight"
 import { useMediaQuery } from "../../hooks/useMediaQuery"
 import type { IntegrationDetailDto } from "../../../core/dto"
-import { useClientAdapter } from "../../provider"
+import { clientDefinition, useClientAdapter, useIntegrationsRegistry } from "../../provider"
 import { buildIntegrationPatch, draftFrom, type Draft } from "./draft"
 import { EditorForm } from "./EditorForm"
 import { ExplorerPane } from "./ExplorerPane"
@@ -20,8 +20,10 @@ import { LogsPanel } from "./LogsPanel"
 import { useLogsMaximized } from "./useLogsMaximized"
 
 export function IntegrationEditor({ id, data }: { id: IntegrationId; data: IntegrationDetailDto }) {
-    // A definição vem da API: vale também para as integrações criadas em tempo de execução.
-    const def = data.definition
+    // A definição vem da API (vale também para as integrações criadas em tempo de execução); sem ela,
+    // a do registro do app.
+    const registry = useIntegrationsRegistry()
+    const def = (data.definition ?? registry.get(id) ?? clientDefinition(id))!
     const Editor = useClientAdapter(def)?.editor ?? EditorForm
     const mutation = useUpdateIntegration(id)
     const [draft, setDraft] = useState<Draft>(() => draftFrom(data))

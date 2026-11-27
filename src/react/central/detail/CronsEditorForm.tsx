@@ -2,13 +2,10 @@
 
 import { useMemo, type ComponentType } from "react"
 import { motion } from "framer-motion"
-import { useQueries } from "@tanstack/react-query"
 import { CalendarClock, Settings2, type LucideIcon } from "lucide-react"
 import type { PublicFieldValue } from "../../../index"
-import type { IntegrationDetailDto } from "../../../core/dto"
 import type { IntegrationEditorFormProps } from "../../adapter"
-import { integrationDetailKey } from "../../hooks/useIntegrations"
-import { integrationsApi } from "../../runtime"
+import { useIntegrationDetails } from "../../hooks/useIntegrations"
 import { useIntegrationsContext } from "../../provider"
 import { ApiDocsCard } from "./ApiDocsCard"
 import { CronJobsCard } from "./CronJobsCard"
@@ -51,12 +48,7 @@ export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, on
         return map
     }, [registry])
     const ownerIds = useMemo(() => [...new Set(owners.values())], [owners])
-    const ownerDetails = useQueries({
-        queries: ownerIds.map((id) => ({
-            queryKey: integrationDetailKey(id),
-            queryFn: async () => (await integrationsApi().get<{ data: IntegrationDetailDto }>(`/integrations/${id}`)).data.data,
-        })),
-    })
+    const ownerDetails = useIntegrationDetails(ownerIds)
     const activeKey = ownerDetails.map((query) => (query.data?.publicValues.active === true ? "1" : "0")).join("")
     const hiddenJobIds = useMemo(() => {
         const active = new Map(ownerIds.map((id, index) => [id, activeKey[index] === "1"]))

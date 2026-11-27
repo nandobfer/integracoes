@@ -1,3 +1,4 @@
+import { coreModels } from "../../server/core-models"
 import { getInternalBaseUrl } from "../../server/config"
 import { requireDefinition } from "../../server/registry-runtime"
 import { defineIntegrationServer, type IntegrationServerAdapter } from "../../server/adapter"
@@ -22,7 +23,7 @@ export const testInternalApi: IntegrationTester = async ({ emit, signal }) => {
     emit("success", `Especificação OpenAPI ${spec.openapi} com ${Object.keys(spec.paths ?? {}).length} caminho(s)`)
 
     await runtime().connect()
-    const { ApiToken } = await import("../../mongoose/core-models")
+    const { ApiToken } = await coreModels()
     const tokens = await ApiToken.countDocuments({ revogadoEm: null })
     emit(tokens > 0 ? "success" : "info", tokens > 0 ? `${tokens} token(s) de sistema ativo(s)` : "Nenhum token de sistema ativo: os endpoints públicos recusarão toda chamada")
     return "API interna documentada e protegida por token"

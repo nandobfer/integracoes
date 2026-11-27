@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- `dist/` sem bundle (um arquivo por módulo) e o subpath `./modules/*` para cada módulo de `src/`.
+- Radix como dependência de par: os diálogos do app e da biblioteca dividem o mesmo contexto.
+- Provedores customizados entram em todo seletor de provedor de texto; schemas de provedor com padrão (JSON Schema das ferramentas).
+- Executor das rotinas pelo adaptador em qualquer bundle do app; `useIntegrationDetails`; teste de conexão com testadores injetáveis no health check.
+- SMTP, Storage S3 e Pusher separam o cliente (`mailer`, `client`, `connection`) do teste de conexão.
+- `dynamicIdPattern` nos adaptadores com filhos dinâmicos (id fora do padrão não consulta o banco).
+- Lista e página da integração usam o registro do app quando a API não manda o caminho ou a definição.
+- `DomainError` no núcleo (puro) e reconhecido também quando vem do app; os modelos são importados uma vez só.
+
 ## 0.1.2
 
 - O CSS do xterm entra sob demanda junto com o terminal: o `/react` importa no Node ESM sem loader de CSS.

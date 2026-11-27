@@ -1,3 +1,4 @@
+import { coreModels } from "./core-models"
 import { integrationDebugChannel, INTEGRATION_STATUS_EVENT, isActivatable } from "../core/definition"
 import type { IntegrationLogLevel } from "../core/log-format"
 import type { IntegrationHealthDto, IntegrationStatusEvent } from "../core/dto"
@@ -107,7 +108,7 @@ function waitRetry(ms: number, signal: AbortSignal): Promise<boolean> {
 
 async function statusModel() {
     await runtime().connect()
-    return (await import("../mongoose/core-models")).IntegrationStatus
+    return (await coreModels()).IntegrationStatus
 }
 
 /**
@@ -176,12 +177,12 @@ async function healthCheckQueue(): Promise<string[]> {
  * Health check periódico: todas as integrações (menos as desativadas), em paralelo limitado. Uma
  * falha é repetida uma vez antes de gravar o status vermelho (falha passageira não bloqueia nada).
  */
-export async function runAllIntegrationHealthChecks(concurrency = 3): Promise<Record<string, IntegrationTestResult>> {
+export async function runAllIntegrationHealthChecks(concurrency = 3, options: Pick<RunOptions, "testers"> = {}): Promise<Record<string, IntegrationTestResult>> {
     const queue = await healthCheckQueue()
     const results: Record<string, IntegrationTestResult> = {}
     async function worker() {
         for (let id = queue.shift(); id; id = queue.shift()) {
-            results[id] = await runIntegrationTest(id, { source: "scheduler", retries: 1 })
+            results[id] = await runIntegrationTest(id, { source: "scheduler", retries: 1, testers: options.testers })
         }
     }
     await Promise.all(Array.from({ length: concurrency }, worker))

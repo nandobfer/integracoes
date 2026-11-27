@@ -45,7 +45,12 @@ export async function activeRegistry() {
     return dynamicInflight;
 }
 export async function getDefinition(id) {
-    return runtime().registry.get(id) ?? (await activeRegistry()).get(id);
+    const deps = runtime();
+    const fixed = deps.registry.get(id);
+    if (fixed)
+        return fixed;
+    const mayBeDynamic = deps.adapters.some((adapter) => adapter.dynamicChildren && (!adapter.dynamicIdPattern || adapter.dynamicIdPattern.test(id)));
+    return mayBeDynamic ? (await activeRegistry()).get(id) : undefined;
 }
 export async function requireDefinition(id) {
     const def = await getDefinition(id);

@@ -31,8 +31,9 @@ Com lockfile, o pnpm baixa o tarball do codeload do GitHub: a imagem Docker não
 
 As bibliotecas pesadas são **dependências de par** (opcionais conforme o subpath usado): `react`,
 `next`, `zod`, `mongoose`, `@tanstack/react-query`, `framer-motion`, `sonner`, `lucide-react`,
-`date-fns`, `react-hook-form`, `@xterm/*`, `pusher`/`pusher-js`, `nodemailer`, `@aws-sdk/*`, `ai` e
-`@ai-sdk/*`. Instale só as dos subpaths que o app importa.
+`date-fns`, `react-hook-form`, `@radix-ui/*`, `@xterm/*`, `pusher`/`pusher-js`, `nodemailer`, `@aws-sdk/*`, `ai` e
+`@ai-sdk/*`. As que têm contexto React (Radix, TanStack Query) precisam ser a mesma instância do app:
+por isso nunca vêm embutidas. Instale só as dos subpaths que o app importa.
 
 ### Tailwind CSS 4
 
@@ -53,6 +54,11 @@ fonte das classes no CSS global:
 | `/react` | `IntegrationsProvider`, `IntegrationsCentral`, lista, página, editor padrão, abas, console de debug, explorador | cliente (`"use client"`) |
 | `/testing` | runtime em memória, cofre fixo, realtime e logger falsos | testes |
 | `/pusher`, `/smtp`, `/storage-s3`, `/github`, `/crons`, `/internal-api`, `/ia` | integrações comuns (+ `/server` e `/react` de cada uma) | — |
+| `/modules/<caminho>` | cada módulo de `src/` (ex.: `/modules/integrations/ia/ai/stream`), para importar um módulo específico ou simulá-lo nos testes do app | o do módulo |
+
+O `dist/` não tem bundle: é um arquivo por módulo (`tsc` + `scripts/finalize-dist.mjs`, que põe as
+extensões dos imports e o `"use client"` nos módulos de UI). Cada módulo existe uma vez só, então o
+estado de módulo é único e o `vi.mock` de um módulo da biblioteca vale também dentro dela.
 
 ## Uso no Next.js
 

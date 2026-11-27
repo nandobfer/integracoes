@@ -218,6 +218,7 @@ export function aiServerAdapters(options: AiServerOptions = {}): IntegrationServ
         tester: testAiHub,
         routes: AI_ROUTES,
         dynamicChildren: customProviderDefinitions,
+        dynamicIdPattern: /^ai_custom_/,
         jobs: {
             [OPENCODE_GO_USAGE_JOB_ID]: async () => (await import("./features/opencode-quota/server/go-usage")).runOpencodeGoUsageRefresh(),
             [COMMAND_CODE_USAGE_JOB_ID]: async () => (await import("./features/command-code-usage/server/usage")).runCommandCodeUsageRefresh(),

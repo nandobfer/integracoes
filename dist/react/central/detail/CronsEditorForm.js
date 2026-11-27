@@ -2,10 +2,8 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { useQueries } from "@tanstack/react-query";
 import { CalendarClock, Settings2 } from "lucide-react";
-import { integrationDetailKey } from "../../hooks/useIntegrations.js";
-import { integrationsApi } from "../../runtime.js";
+import { useIntegrationDetails } from "../../hooks/useIntegrations.js";
 import { useIntegrationsContext } from "../../provider.js";
 import { ApiDocsCard } from "./ApiDocsCard.js";
 import { CronJobsCard } from "./CronJobsCard.js";
@@ -39,12 +37,7 @@ export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, on
         return map;
     }, [registry]);
     const ownerIds = useMemo(() => [...new Set(owners.values())], [owners]);
-    const ownerDetails = useQueries({
-        queries: ownerIds.map((id) => ({
-            queryKey: integrationDetailKey(id),
-            queryFn: async () => (await integrationsApi().get(`/integrations/${id}`)).data.data,
-        })),
-    });
+    const ownerDetails = useIntegrationDetails(ownerIds);
     const activeKey = ownerDetails.map((query) => (query.data?.publicValues.active === true ? "1" : "0")).join("");
     const hiddenJobIds = useMemo(() => {
         const active = new Map(ownerIds.map((id, index) => [id, activeKey[index] === "1"]));

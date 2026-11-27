@@ -1,3 +1,4 @@
+import { coreModels } from "./core-models"
 import { runtime } from "./runtime"
 import type { StoredIntegration } from "./store-types"
 
@@ -15,7 +16,7 @@ async function fetchAll(): Promise<Map<string, StoredIntegration>> {
     const deps = runtime()
     if (deps.loadConfigs) return deps.loadConfigs()
     await deps.connect()
-    const { Integration } = await import("../mongoose/core-models")
+    const { Integration } = await coreModels()
     const docs = (await Integration.find({}).lean()) as unknown as StoredIntegration[]
     return new Map(docs.map((doc) => [doc.integrationId, doc]))
 }

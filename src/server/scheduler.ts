@@ -1,3 +1,4 @@
+import { coreModels } from "./core-models"
 import type { CronJobConfig } from "../core/crons"
 import { isSecondsSchedule, nextRunAt, scheduleSignature, validateSchedule } from "../core/schedule"
 import { CRONS_INTEGRATION_ID, getIntegrationConfig, getInternalBaseUrl } from "./config"
@@ -50,7 +51,7 @@ const cronsConfig = () => getIntegrationConfig<CronsValues>(CRONS_INTEGRATION_ID
 
 async function cronStates() {
     await runtime().connect()
-    return (await import("../mongoose/core-models")).CronJobState
+    return (await coreModels()).CronJobState
 }
 
 import type { InternalJobRunner } from "./adapter"

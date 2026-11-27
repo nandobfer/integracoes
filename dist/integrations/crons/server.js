@@ -1,3 +1,4 @@
+import { coreModels } from "../../server/core-models.js";
 import { describeSchedule } from "../../core/schedule.js";
 import { getIntegrationConfig } from "../../server/config.js";
 import { defineIntegrationServer } from "../../server/adapter.js";
@@ -33,7 +34,7 @@ export const createCronsTester = (routesLabel = "HTTP das rotinas") => async ({ 
     else
         emit("success", "Agendador ativo");
     await runtime().connect();
-    const { CronJobState } = await import("../../mongoose/core-models.js");
+    const { CronJobState } = await coreModels();
     const states = await CronJobState.find({}).lean();
     const byId = new Map(states.map((state) => [state.jobId, state]));
     let failures = 0;

@@ -1,3 +1,4 @@
+import { coreModels } from "./core-models.js";
 import { defaultSwaggerUrl, isActivatable } from "../core/definition.js";
 import { findMissingConditionalField, isCardManagedField } from "../core/fields.js";
 import { scheduleSignature } from "../core/schedule.js";
@@ -37,7 +38,7 @@ export function toHealth(status, now = Date.now()) {
 }
 async function models() {
     await runtime().connect();
-    return import("../mongoose/core-models.js");
+    return coreModels();
 }
 export async function listIntegrations() {
     const registry = await activeRegistry();

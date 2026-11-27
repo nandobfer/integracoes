@@ -1,3 +1,4 @@
+import { coreModels } from "./core-models"
 import { defaultSwaggerUrl, isActivatable, type IntegrationDefinition } from "../core/definition"
 import { findMissingConditionalField, isCardManagedField } from "../core/fields"
 import type { CronJobConfig } from "../core/crons"
@@ -50,7 +51,7 @@ export function toHealth(
 
 async function models() {
     await runtime().connect()
-    return import("../mongoose/core-models")
+    return coreModels()
 }
 
 export async function listIntegrations(): Promise<IntegrationListItemDto[]> {

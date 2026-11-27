@@ -3,6 +3,7 @@ import { getIntegration, getIntegrationConfig, type ResolvedIntegration } from "
 import { handleIntegrationsRequest, nextIntegrationsHandlers } from "./router"
 
 export * from "./runtime"
+export * from "./services"
 export * from "./adapter"
 export * from "./tester"
 export * from "./secret-box"

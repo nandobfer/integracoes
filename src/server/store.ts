@@ -42,6 +42,8 @@ export async function loadStoredIntegration(id: string): Promise<StoredIntegrati
     return docs.get(id) ?? null
 }
 
+export type { StoredApiKey, StoredIntegration } from "./store-types"
+
 export function invalidateStoredIntegrations(): void {
     cache = null
 }

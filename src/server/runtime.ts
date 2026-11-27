@@ -69,6 +69,8 @@ export interface IntegrationsServerDeps {
      * registrada com `failureMessage` e não interrompe os demais.
      */
     schedulerTickHooks?: readonly { failureMessage: string; run(now: Date): Promise<unknown> }[]
+    /** Ator das gravações feitas pelo próprio sistema (padrão: `system`; no Opex, o dono `local`). */
+    systemActorId?: string
     /** Id da instância (logs e leases). */
     instanceId?: string
     /** Substitui a leitura das configurações (testes): sem banco, tudo cai no ambiente. */

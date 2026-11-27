@@ -30,3 +30,13 @@ describe("provedor customizado nos seletores", () => {
         expect(json).toContain("opencode-go")
     })
 })
+
+describe("mensagem de recusa do provedor", () => {
+    it("usa a mensagem do app quando informada", async () => {
+        const { aiTextProviderIdWith } = await import("../../src/integrations/ia/ai/schemas")
+        const result = aiTextProviderIdWith("Escolha um provedor de texto").safeParse("jev")
+        expect(result.success).toBe(false)
+        expect(result.error?.issues[0]!.message).toBe("Escolha um provedor de texto")
+        expect(aiTextProviderIdWith("x").safeParse("custom-groq").success).toBe(true)
+    })
+})

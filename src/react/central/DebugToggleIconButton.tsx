@@ -6,7 +6,7 @@ import { Button } from "../ui/button"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import { cn } from "../lib/utils"
 
-/** Botão de debug do título (integrações e plugins): abre/fecha a coluna de logs. */
+/** Botão de debug do título (integrações e outras fontes do app): abre/fecha a coluna de logs. */
 export function DebugToggleIconButton({ visible = true, open, onToggle, panelId, className = "ml-auto shrink-0" }: { visible?: boolean; open: boolean; onToggle: () => void; panelId: string; className?: string }) {
     const label = open ? "Fechar logs de debug" : "Abrir logs de debug"
     return (

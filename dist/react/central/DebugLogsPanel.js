@@ -3,7 +3,7 @@ import { jsx as _jsx } from "react/jsx-runtime";
 import { AnimatePresence, motion } from "framer-motion";
 import { Card, CardContent } from "../ui/card.js";
 /**
- * Coluna lateral de logs (integrações e plugins), aberta pelo botão de debug do título, fixa na área
+ * Coluna lateral de logs (integrações e outras fontes do app), aberta pelo botão de debug do título, fixa na área
  * visível. O `aside` fica na grade como placeholder; maximizar redimensiona só o Card.
  */
 export function DebugLogsPanel({ visible, debugHeight, logsCardRef, panelId, testId, children }) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- `aiTextProviderIdWith(mensagem)` e `aiProviderIdIn(lista, { error })`: a mensagem de recusa do provedor vem do app.
+- Comentários da UI de debug sem referência a fontes específicas do Opex.
+
 ## 0.2.0
 
 - `dist/` sem bundle (um arquivo por módulo) e o subpath `./modules/*` para cada módulo de `src/`.

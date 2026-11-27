@@ -17,7 +17,7 @@ export interface DebugLogStreamSource {
     key: string;
 }
 /**
- * Logs de debug de qualquer fonte (integrações, plugins): carga inicial do banco, "Atualizar" pelo
+ * Logs de debug de qualquer fonte (integrações e outras fontes do app): carga inicial do banco, "Atualizar" pelo
  * que chegou desde a última linha e tempo real pelo Pusher quando disponível. Linhas repetidas
  * (mesma data, instância, nível e texto) são descartadas.
  */

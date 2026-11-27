@@ -13,9 +13,9 @@ import { IntegrationConsole, SEARCH_HIGHLIGHT_LIMIT, type ConsoleSearchResults, 
 import { RealtimeIndicator } from "./RealtimeIndicator"
 
 /**
- * Terminal de logs de debug compartilhado (integrações e plugins): a barra (título, tempo real,
+ * Terminal de logs de debug compartilhado (integrações e outras fontes do app): a barra (título, tempo real,
  * ações extras, Atualizar, Maximizar e as ações do pai), a busca e o terminal. Os dados vêm do hook
- * da fonte (`useIntegrationDebugLogs`, `usePluginDebugLogs`), que escreve no terminal por
+ * da fonte (ex.: `useIntegrationDebugLogs`), que escreve no terminal por
  * `useDebugTerminal().onLines`.
  */
 

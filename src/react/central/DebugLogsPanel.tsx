@@ -11,12 +11,12 @@ interface DebugLogsPanelProps {
     /** `id` do painel, alvo do `aria-controls` do botão do título. */
     panelId: string
     testId?: string
-    /** O terminal (`IntegrationDebugConsole`, `PluginDebugConsole`). */
+    /** O terminal (ex.: `IntegrationDebugConsole`). */
     children: ReactNode
 }
 
 /**
- * Coluna lateral de logs (integrações e plugins), aberta pelo botão de debug do título, fixa na área
+ * Coluna lateral de logs (integrações e outras fontes do app), aberta pelo botão de debug do título, fixa na área
  * visível. O `aside` fica na grade como placeholder; maximizar redimensiona só o Card.
  */
 export function DebugLogsPanel({ visible, debugHeight, logsCardRef, panelId, testId, children }: DebugLogsPanelProps) {

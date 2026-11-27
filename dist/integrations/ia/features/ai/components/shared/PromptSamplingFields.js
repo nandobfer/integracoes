@@ -14,7 +14,7 @@ import { TemperatureInput } from "../TemperatureInput.js";
 const toNumberOrNull = (value) => (value.trim() === "" ? null : Number(value));
 /**
  * Temperatura e máximo de tokens (só nos provedores com amostragem) e as instruções com "Restaurar
- * padrão" — compartilhado pelas features (Resumos de tarefas, Descritivo de versão de plugin).
+ * padrão" — compartilhado pelas features de IA do app.
  */
 export function PromptSamplingFieldsBlock({ form, idPrefix, defaultInstructions }) {
     const errors = form.formState.errors;

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 /**
- * Modal de logs de debug (integrações e plugins). O X absoluto do `DialogContent` do core (sempre o
+ * Modal de logs de debug (integrações e outras fontes do app). O X absoluto do `DialogContent` do core (sempre o
  * último filho) é ocultado; o Fechar próprio entra na barra do terminal via `DialogClose`. Esc: com
  * texto na busca, limpa a busca; senão, fecha.
  */

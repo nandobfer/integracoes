@@ -9,7 +9,7 @@ export interface PromptSamplingFields {
 }
 /**
  * Temperatura e máximo de tokens (só nos provedores com amostragem) e as instruções com "Restaurar
- * padrão" — compartilhado pelas features (Resumos de tarefas, Descritivo de versão de plugin).
+ * padrão" — compartilhado pelas features de IA do app.
  */
 export declare function PromptSamplingFieldsBlock({ form, idPrefix, defaultInstructions }: {
     form: UseFormReturn<PromptSamplingFields>;

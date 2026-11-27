@@ -1,0 +1,48 @@
+# Injeção de dependências
+
+A biblioteca não importa nada do app. O app entrega os serviços centrais **uma vez por processo**:
+
+- no servidor, em `createIntegrationsServer`;
+- no navegador, em `<IntegrationsProvider>`.
+
+## Servidor (`createIntegrationsServer`)
+
+| Dependência | O que é |
+|---|---|
+| `registry` | Registro do app (`createIntegrationRegistry`). |
+| `adapters` | Partes de servidor (da lib e do app). |
+| `connect()` | Conecta o Mongoose antes de usar os modelos (ex.: `dbConnect`). |
+| `secretBox` | `createSecretBox()`. Por padrão lê `INTEGRATIONS_ENCRYPTION_KEY`, no mesmo formato e com a mesma derivação de chave do núcleo anterior. |
+| `audit(entry)` | Auditoria do app (`{ userId, entidade, entidadeId, acao, antes, depois }`). Nunca recebe segredos. |
+| `logger` | Compatível com Pino (`info`/`warn`/`error`/`debug`). |
+| `realtime` | `trigger(canal, evento, dados)` dos canais `private-integration-{id}`; `publishAppEvent` para os eventos de tela; `isConfigured`. |
+| `authorize(request, action, def)` | Devolve o ator `{ id }` ou uma `Response` 401/403. No Opex, a sessão do dono. No Zaturno, as chaves do perfix (`def.permissions`). |
+| `basePath`, `port` | Montam a URL interna do app (documentação da API interna e rotinas HTTP). |
+| `isSchedulerDisabled()` | Desliga o agendador automático (ex.: prévia que divide o banco). |
+| `schedulerTickHooks` | Ganchos do app a cada tick de minuto. |
+| `afterResponse(task)` | Executa trabalho depois da resposta (ex.: `after()` do Next). |
+| `systemActorId` | Ator das gravações automáticas. |
+| `env` | Variáveis de ambiente (o padrão é `process.env`). |
+
+O retorno traz `getIntegration` e `getIntegrationConfig` tipados pelo `ConfigMap` do app (`createIntegrationsServer<MeuMapa>(...)`) e `nextHandlers(mount)` para os catch-alls.
+
+## Navegador (`IntegrationsProvider`)
+
+| Prop | O que é |
+|---|---|
+| `registry`, `clients` | Registro e partes de cliente. |
+| `api` | Cliente HTTP compatível com axios, com `baseURL` na API (`/api`). |
+| `apiBasePath` | Prefixo absoluto para os `fetch` diretos (streams NDJSON). |
+| `realtime` | `acquire(canal)`/`release(canal)`, estado da conexão. |
+| `appChannel` | Canal geral do app (padrão: `private-app`). |
+| `slots`, `ui` | Avisos e peças que o app troca (ex.: o `Textarea` com modo Vim). |
+
+## `/ia`
+
+A configuração pura vale no servidor e no navegador. Chame `configureIa` no módulo do registro com:
+
+- `appName`: o nome do app nos textos;
+- `originLabels`: os rótulos das origens de consumo;
+- `keyRingNotes`: o aviso extra no card Chaves de API.
+
+No servidor, `configureIaServer({ onPrimaryKeyChanged })` liga o gancho de troca da chave principal (o Opex sincroniza o Engramind).

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { integrationsApi, unwrapApi, apiErrorMessage } from "../../../../../react/runtime"
 import type { ApiResponse } from "../../../../../core/api-types"

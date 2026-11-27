@@ -1,0 +1,126 @@
+# @nandobfer/integracoes
+
+Central de **Integrações** reutilizável para apps Next.js (App Router), extraída do Opex. Ela configura
+serviços externos pela tela, guarda credenciais cifradas no banco, testa conexões, mostra o debug ao
+vivo, explora a documentação OpenAPI e roda rotinas periódicas. Usada no Opex, no Zaturno CRM, no
+dndicas e em qualquer outro projeto.
+
+- **Um contrato de adaptador** para toda integração, da biblioteca ou do app: definição pura,
+  parte de servidor e parte de cliente (`docs/criar-adaptador.md`).
+- **Integrações comuns prontas**: Pusher/Soketi, SMTP, Storage S3, GitHub, Crons, API interna e
+  Inteligência Artificial (8 provedores, provedores customizados OpenAI compatible, chaveiro com
+  rodízio, consumo, custos com PTAX e models.dev).
+- **Dados compatíveis** com o núcleo que os três apps já usam: coleções `integration_configs`,
+  `integration_statuses`, `integration_logs` (TTL 48 h), `cron_job_states`, `api_tokens`, cifra
+  AES-256-GCM `{ v, iv, tag, ct }` com `INTEGRATIONS_ENCRYPTION_KEY` e precedência banco → ambiente → padrão.
+
+## Instalação
+
+O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é versionado e cada versão é uma
+**tag imutável** `vX.Y.Z`:
+
+```bash
+pnpm add github:nandobfer/integracoes#v0.1.0
+```
+
+```json
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.1.0" } }
+```
+
+Com lockfile, o pnpm baixa o tarball do codeload do GitHub: a imagem Docker não precisa de `git`.
+
+As bibliotecas pesadas são **dependências de par** (opcionais conforme o subpath usado): `react`,
+`next`, `zod`, `mongoose`, `@tanstack/react-query`, `framer-motion`, `sonner`, `lucide-react`,
+`date-fns`, `react-hook-form`, `@xterm/*`, `pusher`/`pusher-js`, `nodemailer`, `@aws-sdk/*`, `ai` e
+`@ai-sdk/*`. Instale só as dos subpaths que o app importa.
+
+### Tailwind CSS 4
+
+A UI usa os tokens do tema do app (`bg-card`, `text-muted-foreground`, `bg-primary`...). Acrescente a
+fonte das classes no CSS global:
+
+```css
+@source "../../node_modules/@nandobfer/integracoes/dist";
+```
+
+## Subpaths
+
+| Subpath | Conteúdo | Ambiente |
+|---|---|---|
+| `@nandobfer/integracoes` | contrato (`defineIntegration`, `createIntegrationRegistry`), campos, schemas, agendamento, formato de log, canais | puro |
+| `/server` | `createIntegrationsServer`, resolvedor, store, serviço, testes, debug, explorador, agendador e roteador HTTP | servidor |
+| `/mongoose` | modelos das coleções da central | servidor |
+| `/react` | `IntegrationsProvider`, `IntegrationsCentral`, lista, página, editor padrão, abas, console de debug, explorador | cliente (`"use client"`) |
+| `/testing` | runtime em memória, cofre fixo, realtime e logger falsos | testes |
+| `/pusher`, `/smtp`, `/storage-s3`, `/github`, `/crons`, `/internal-api`, `/ia` | integrações comuns (+ `/server` e `/react` de cada uma) | — |
+
+## Uso no Next.js
+
+```ts
+// src/features/integrations/registry/definitions.ts (puro: servidor e navegador)
+import { createIntegrationRegistry } from "@nandobfer/integracoes"
+import { pusherIntegration } from "@nandobfer/integracoes/pusher"
+import { smtpIntegration } from "@nandobfer/integracoes/smtp"
+import { aiIntegrations, aiCostIntegrations } from "@nandobfer/integracoes/ia"
+import { exemploIntegration } from "./exemplo"
+
+export const integrationsRegistry = createIntegrationRegistry({
+    integrations: [pusherIntegration(), smtpIntegration(), ...aiIntegrations(), ...aiCostIntegrations(), exemploIntegration],
+})
+```
+
+```ts
+// src/lib/integrations/runtime.ts (servidor)
+import { createIntegrationsServer, createSecretBox } from "@nandobfer/integracoes/server"
+import { pusherRealtime, pusherServer } from "@nandobfer/integracoes/pusher/server"
+import { smtpServer } from "@nandobfer/integracoes/smtp/server"
+import { aiCostServerAdapters, aiServerAdapters } from "@nandobfer/integracoes/ia/server"
+
+export const integrations = createIntegrationsServer({
+    registry: integrationsRegistry,
+    adapters: [pusherServer(), smtpServer(), ...aiServerAdapters(), ...aiCostServerAdapters(), exemploServer],
+    connect: dbConnect,
+    secretBox: createSecretBox(),
+    audit: (entry) => recordAudit(entry),
+    logger,
+    realtime: { ...pusherRealtime, publishAppEvent },
+    authorize: async (request) => (await isOwner(request) ? { id: "local" } : new Response(null, { status: 401 })),
+})
+```
+
+```ts
+// src/app/api/integrations/[...path]/route.ts — e um catch-all por ponto de montagem (ex.: /api/ai/[...path])
+export const runtime = "nodejs"
+export const { GET, POST, PUT, PATCH, DELETE } = integrations.nextHandlers("integrations")
+```
+
+```tsx
+// src/app/(app)/integracoes/[[...slug]]/page.tsx
+<IntegrationsCentral slug={slug ?? []} />
+```
+
+Detalhes: `docs/injecao-de-dependencias.md`, `docs/rotas-e-paginas.md` e `docs/registro-abas-e-agentes.md`.
+Adoção nos outros apps: `docs/adocao-zaturno.md` e `docs/adocao-dndicas.md`.
+
+## Inteligência Artificial (`/ia`)
+
+- Hub `ai` com a aba **Provedores** e as abas extras do app (ex.: uma por agente).
+- Provedores: OpenCode (sessão), Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go, Command Code e JEV,
+  cada um com **Configuração** (chaveiro com várias chaves, rodízio, principal e plano de cobrança),
+  **Modelos** e **Consumo**.
+- **Adicionar provedor customizado**: qualquer servidor OpenAI compatible (vários), com página
+  própria em `/integracoes/ia/custom-<slug>`, modelos de `GET {URL base}/models` mais os cadastrados à
+  mão, preço opcional por modelo e o mesmo chaveiro. Aparece em todos os seletores de provedor.
+- Servidor: `streamAi`, `prepareModel`, `samplingOptions`, `describeAiError`, `listAiModels`, consumo,
+  preços (models.dev, DeepSeek, Command Code), PTAX e custo efetivo por plano.
+
+## Publicar uma versão
+
+1. Faça as mudanças na `main`, com `pnpm lint && pnpm typecheck && pnpm test`.
+2. Atualize `version` no `package.json` e o `CHANGELOG.md`.
+3. `pnpm build` e versione o `dist/` no mesmo commit (`chore(release): X.Y.Z`). O CI falha se o `dist/` estiver desatualizado.
+4. `git tag vX.Y.Z && git push origin main --follow-tags`. Tags nunca são movidas: correção sai em versão nova.
+
+## Licença
+
+MIT.

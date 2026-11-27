@@ -1,0 +1,11 @@
+# Adoção no Zaturno CRM
+
+O Zaturno tem uma cópia do mesmo núcleo: as mesmas coleções, a mesma cifra e a mesma precedência. A troca não migra dados.
+
+1. **Dependência**: `pnpm add github:nandobfer/integracoes#vX.Y.Z` e `@source` do `dist` no CSS global. O `apk add git` do Dockerfile deixa de ser necessário com lockfile.
+2. **Registro**: troque o catálogo próprio por `createIntegrationRegistry` com `basePath: "/administracao/integracoes"`. Pusher, SMTP, Storage S3, GitHub, Crons, API interna e IA vêm da lib. `meta`, `evolution` e as demais específicas do Zaturno viram adaptadores do app (`defineIntegration` + `defineIntegrationServer` + `defineIntegrationClient`).
+3. **Permissões**: mova `viewKey`, `editKey` e `exploreKey` para `permissions` (`{ view, edit, explore }`). No `authorize(request, action, def)`, confira a chave `def.permissions[action]` com o perfix. A central é global: não existe tenant no núcleo.
+4. **Segredos `managed` e `requiredWhen`**: já existem no contrato e mantêm o significado.
+5. **Abas por caminho**: o Zaturno usa `/[id]/[aba]/[secao]`. Declare as abas no `editor` do adaptador de cliente e mantenha o catch-all `[[...slug]]`. O resto do caminho chega como `rest` em `pages` (`path: ":aba/:secao"`).
+6. **Rotas**: substitua as pastas de `src/app/api/integrations/**` pelo catch-all `nextHandlers("integrations")`. As rotas específicas viram `routes` dos adaptadores.
+7. **Testes**: use `createTestRuntime` de `/testing` no lugar dos mocks da store.

@@ -10,7 +10,7 @@ import { listJevModels } from "./jev"
 import { listOpenaiEmbeddingModels, listOpenaiModels } from "./openai"
 import { listOpencodeGoModels } from "./opencode-go"
 import { listOpencodeAgents, listOpencodeModels, listOpencodeSkills } from "./opencode"
-import { AI_PROVIDERS, getAiProvider, isCustomAiProviderId, listAiProviders, type AiBuiltinProviderId, type AiAgentDto, type AiModelDto, type AiSkillDto, type AiProviderId, type AiProviderStatusDto } from "./providers"
+import { getAiProvider, isCustomAiProviderId, listAiProviders, type AiBuiltinProviderId, type AiAgentDto, type AiModelDto, type AiSkillDto, type AiProviderId, type AiProviderStatusDto } from "./providers"
 
 /**
  * Catálogo dos provedores de IA (SOMENTE servidor): situação de cada provedor e modelos/agentes

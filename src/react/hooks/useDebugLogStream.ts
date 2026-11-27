@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { clientRuntime, isRealtimeAvailable } from "../runtime"
+import { clientRuntime } from "../runtime"
 import type { IntegrationLogLine } from "../../core/log-format"
 
 export type DebugStreamMode = "realtime" | "manual"

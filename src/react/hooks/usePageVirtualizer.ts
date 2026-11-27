@@ -62,7 +62,6 @@ export function usePageVirtualizer({ count, estimateSize, overscan = 10, initial
         }
     }, [measure])
 
-    // eslint-disable-next-line react-hooks/incompatible-library -- padrão do TanStack Virtual
     const virtualizer = useVirtualizer({
         count,
         getScrollElement: () => scrollElement,

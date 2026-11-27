@@ -80,12 +80,6 @@ export async function getCustomProvider(slug: string): Promise<AiCustomProviderD
     return (await listCustomProviders()).find((item) => item.slug === slug) ?? null
 }
 
-async function requireCustomProvider(slug: string): Promise<AiCustomProviderDto> {
-    const provider = await getCustomProvider(slug)
-    if (!provider) throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND")
-    return provider
-}
-
 /** Definições das integrações-filhas (`dynamicChildren` do hub de IA). */
 export async function customProviderDefinitions() {
     return (await listCustomProviders()).map(customProviderDefinition)

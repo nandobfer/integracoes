@@ -76,11 +76,11 @@ interface AiIntegrationConfigMap {
 }
 
 /** Id de provedor de IA (fixo ou `custom-<slug>`), para os schemas das features e dos agentes. */
-declare const aiProviderIdSchema: z.ZodType<AiProviderId>;
+declare const aiProviderIdSchema: z.ZodType<AiProviderId, AiProviderId>;
 /** Provedor que gera texto (fixos de texto ou customizado). */
-declare const aiTextProviderIdSchema: z.ZodType<AiTextProviderId>;
+declare const aiTextProviderIdSchema: z.ZodType<AiTextProviderId, AiTextProviderId>;
 /** Provedor permitido de uma lista fixa (ex.: `OPEX_PROVIDER_IDS`) ou customizado. */
-declare function aiProviderIdIn<const T extends readonly [AiProviderId, ...AiProviderId[]]>(allowed: T): z.ZodType<T[number] | `custom-${string}`>;
+declare function aiProviderIdIn<const T extends readonly [AiProviderId, ...AiProviderId[]]>(allowed: T): z.ZodType<T[number] | `custom-${string}`, T[number] | `custom-${string}`>;
 
 /**
  * Provedores de IA customizados (OpenAI compatible), criados pela tela "Adicionar provedor

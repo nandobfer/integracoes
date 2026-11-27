@@ -46,6 +46,14 @@ describe("createIntegrationRegistry", () => {
         expect(registry.cronJobCapabilities("outra")).toEqual({})
     })
 
+    it("rotina declarada em duas integrações vale a primeira declaração", () => {
+        const job = { id: "fx", label: "Primeira", kind: "internal", schedule: { type: "interval", minutes: 5 }, enabled: true } as const
+        const twice = createIntegrationRegistry({
+            integrations: [defineIntegration({ ...base, id: "crons", name: "Crons", description: "C", cronJobs: [{ job }] }), defineIntegration({ ...base, id: "ai", name: "IA", description: "H", cronJobs: [{ job: { ...job, label: "Segunda" } }] })],
+        })
+        expect(twice.cronJobs().map((item) => item.job.label)).toEqual(["Primeira"])
+    })
+
     it("recusa id duplicado", () => {
         expect(() => createIntegrationRegistry({ integrations: [defineIntegration({ ...base, id: "a", name: "A", description: "A" }), defineIntegration({ ...base, id: "a", name: "B", description: "B" })] })).toThrow(/duplicada/)
     })

@@ -46,7 +46,7 @@ export const QUOTA_RPC_MESSAGES = {
 export const OPENCODE_QUOTA_STALE_MS = 30 * 60_000
 
 /** Faixas de cor pelo percentual usado (as mesmas de todas as barras de consumo). */
-export { USAGE_CRITICAL_PERCENT as QUOTA_CRITICAL_PERCENT, USAGE_WARNING_PERCENT as QUOTA_WARNING_PERCENT } from "../../../../react/metrics/usage-level"
+export { USAGE_CRITICAL_PERCENT as QUOTA_CRITICAL_PERCENT, USAGE_WARNING_PERCENT as QUOTA_WARNING_PERCENT } from "../../../../core/usage-level"
 
 /** Atalho de configuração do painel: página do OpenCode no host (Integrações › Inteligência Artificial). */
 export const OPENCODE_SETTINGS_HREF = "/integracoes/ia/opencode"

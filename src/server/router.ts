@@ -7,6 +7,7 @@ import { getDefinition } from "./registry-runtime"
 import { runtime, type IntegrationAction } from "./runtime"
 import { getIntegrationDetail, IntegrationUpdateError, INTEGRATION_AUDIT_ENTITY, listIntegrationLogs, listIntegrations, updateIntegration } from "./service"
 import { runIntegrationTest } from "./test-runner"
+import { isDomainError } from "./services"
 import { ExplorerError, executeExplorerOperation, getExplorerSpec } from "./openapi/explorer-service"
 import { OpenApiSpecError } from "./openapi/parser"
 
@@ -290,7 +291,13 @@ export async function handleIntegrationsRequest(request: Request, options: Handl
             if (actor instanceof Response) return actor
             context = { params, actor, request }
         }
-        return entry.route.handler(context)
+        try {
+            return await entry.route.handler(context)
+        } catch (error) {
+            if (isDomainError(error)) return json({ success: false, error: error.message, ...(error.code ? { code: error.code } : {}), ...(error.details !== undefined ? { details: error.details } : {}) }, error.status)
+            logRouteError(`/${mount}/${segments.join("/")}`, method, error)
+            return fail("Erro interno. Tente novamente.", 500)
+        }
     }
     return methodMismatch ? fail("Método não permitido", 405) : fail("Rota não encontrada", 404)
 }

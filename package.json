@@ -128,7 +128,12 @@
             "import": "./dist/ia/react.js",
             "default": "./dist/ia/react.js"
         },
-        "./package.json": "./package.json"
+        "./package.json": "./package.json",
+        "./modules/*": {
+            "types": "./dist/modules/*.d.ts",
+            "import": "./dist/modules/*.js",
+            "default": "./dist/modules/*.js"
+        }
     },
     "files": [
         "dist",
@@ -140,7 +145,7 @@
         "node": ">=20"
     },
     "scripts": {
-        "build": "tsup",
+        "build": "NODE_OPTIONS=--max-old-space-size=8192 tsup",
         "typecheck": "tsc --noEmit",
         "lint": "eslint .",
         "test": "vitest run"

@@ -1,4 +1,7 @@
-import { b as CronJobConfig, c as CronJobDeclaration, o as IntegrationDefinition } from '../definition-CqogNkQ0.js';
+import { IntegrationDefinition } from '../modules/core/definition.js';
+import { CronJobConfig, CronJobDeclaration } from '../modules/core/crons.js';
+import '../modules/core/fields.js';
+import '../modules/core/schedule.js';
 
 /**
  * Integração Crons: o agendador interno do app (liga/desliga, URL base interna, segredo das rotas

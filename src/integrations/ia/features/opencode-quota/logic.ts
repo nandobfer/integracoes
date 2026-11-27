@@ -1,5 +1,5 @@
 import { SCHEDULE_TIMEZONE } from "../../../../core/schedule"
-import { usageLevel, worstUsageLevel } from "../../../../react/metrics/usage-level"
+import { usageLevel, worstUsageLevel } from "../../../../core/usage-level"
 import { OPENCODE_QUOTA_STALE_MS, QUOTA_ERROR_MESSAGES, QUOTA_PROVIDER_NAMES } from "./constants"
 import type { QuotaAmount, QuotaPanelPrefs, QuotaSnapshot, QuotaSnapshotError, QuotaSnapshotProvider, QuotaSnapshotRow } from "./schemas"
 import type { OpencodeQuotaDto, QuotaLevel, QuotaProviderDto, QuotaProviderStatus, QuotaWindowDto } from "./types"

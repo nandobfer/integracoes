@@ -1,4 +1,5 @@
 import type { ZodError, ZodType } from "zod"
+import { DomainError } from "../core/errors"
 import { runtime, type AuditAction } from "./runtime"
 import type { HttpMethod, IntegrationRoute, IntegrationRouteContext } from "./adapter"
 
@@ -105,17 +106,13 @@ export function systemActorId(): string {
 // Rotas dos adaptadores
 // ---------------------------------------------------------------------------
 
-/** Erro de regra de negócio com status HTTP (respondido como `{ success: false, error, code }`). */
-export class DomainError extends Error {
-    constructor(
-        readonly status: number,
-        message: string,
-        readonly code?: string,
-        readonly details?: unknown,
-    ) {
-        super(message)
-        this.name = "DomainError"
-    }
+export { DomainError } from "../core/errors"
+
+/** `DomainError` desta biblioteca ou de mesmo formato vindo do app (`name` + `status` numérico). */
+export function isDomainError(error: unknown): error is DomainError {
+    if (error instanceof DomainError) return true
+    const candidate = error as { name?: unknown; status?: unknown; message?: unknown } | null
+    return Boolean(candidate) && candidate!.name === "DomainError" && typeof candidate!.status === "number" && typeof candidate!.message === "string"
 }
 
 export function okResponse<T>(data: T, init?: ResponseInit): Response {
@@ -156,7 +153,7 @@ export function route(method: HttpMethod, path: string, handler: (context: Integ
             try {
                 return await handler(context)
             } catch (error) {
-                if (error instanceof DomainError) return failResponse(error.status, error.message, error.code, error.details)
+                if (isDomainError(error)) return failResponse(error.status, error.message, error.code, error.details)
                 runtime().logger.error({ err: error, route: new URL(context.request.url).pathname, method }, "[integrations] Erro na rota")
                 return failResponse(500, "Erro interno. Tente novamente.")
             }

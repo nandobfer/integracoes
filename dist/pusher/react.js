@@ -1,10 +1,7 @@
 "use client";
-import {
-  parsePusherClientUrls,
-  pickPusherClientEndpoint
-} from "../chunk-AMK2MJZY.js";
 
 // src/integrations/pusher/react.ts
+import { parsePusherClientUrls, pickPusherClientEndpoint } from "@nandobfer/integracoes/modules/core/pusher-url";
 function buildPusherClientOptions(config, authEndpoint, page = typeof window === "undefined" ? void 0 : window.location) {
   if (!config.key) return null;
   if (config.mode === "host") {

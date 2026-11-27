@@ -84,23 +84,29 @@ export interface IntegrationsServerDeps {
     env?: Record<string, string | undefined>
 }
 
-let current: IntegrationsServerDeps | null = null
+/**
+ * Guardado em `globalThis`: o bundler do app pode duplicar o módulo entre entradas (rotas,
+ * `instrumentation`), e todas precisam ver o mesmo runtime configurado uma vez por processo.
+ */
+const RUNTIME_KEY = Symbol.for("@nandobfer/integracoes/server-runtime")
+const store = globalThis as typeof globalThis & { [RUNTIME_KEY]?: IntegrationsServerDeps | null }
 
 export function setRuntime(deps: IntegrationsServerDeps): void {
-    current = deps
+    store[RUNTIME_KEY] = deps
 }
 
 export function runtime(): IntegrationsServerDeps {
+    const current = store[RUNTIME_KEY]
     if (!current) throw new Error("@nandobfer/integracoes: chame createIntegrationsServer() antes de usar a central de integrações")
     return current
 }
 
 export function hasRuntime(): boolean {
-    return current !== null
+    return Boolean(store[RUNTIME_KEY])
 }
 
 export function readEnv(names: readonly string[] | undefined): string | undefined {
-    const env = current?.env ?? process.env
+    const env = store[RUNTIME_KEY]?.env ?? process.env
     for (const name of names ?? []) {
         const value = env[name]?.trim()
         if (value) return value

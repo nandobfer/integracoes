@@ -1,4 +1,7 @@
-import { o as IntegrationDefinition } from '../definition-CqogNkQ0.js';
+import { IntegrationDefinition } from '../modules/core/definition.js';
+import '../modules/core/crons.js';
+import '../modules/core/schedule.js';
+import '../modules/core/fields.js';
 
 /** Integração GitHub: token de acesso e URL da API. O que o app faz com os repositórios é extensão do app. */
 declare const GITHUB_INTEGRATION_ID = "github";

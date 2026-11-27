@@ -1,0 +1,27 @@
+import { AiBilling } from './provider-cost.js';
+import { TokenDetails, ListCost } from './pricing/types.js';
+export { AI_CONSUMPTION_UPDATED_EVENT } from './consumption-events.js';
+
+interface AiConsumptionInput {
+    /** Identidade estável da medição (ver `AiConsumption`). */
+    dedupKey: string;
+    provider: string;
+    origin: string;
+    subject?: string | null;
+    model: string;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    totalTokens: number | null;
+    costUsd: number | null;
+    /** Chave de API usada (provedores diretos, OPE-155); `null`/ausente = sem chave identificada. */
+    apiKeyId?: string | null;
+    /** Detalhe da cobrança do OpenCode Go (cota, preço de tabela e origem). */
+    billing?: AiBilling | null;
+    /** Tokens separados do passo (OPE-203; todas as origens desde a OPE-205); ausente = não gravado. */
+    tokenDetails?: TokenDetails | null;
+    /** Custo de tabela com origem e preço congelados (OPE-203); ausente = não calculado. */
+    listCost?: ListCost | null;
+}
+declare function recordAiConsumption(input: AiConsumptionInput): Promise<void>;
+
+export { type AiConsumptionInput, recordAiConsumption };

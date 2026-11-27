@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { motion, useReducedMotion } from "framer-motion"
 import { AnimatedNumber } from "../motion/AnimatedNumber"
 import { cn } from "../lib/utils"
-import { USAGE_LEVEL_CLASSES, USAGE_PULSE_PERCENT, usageLevel } from "./usage-level"
+import { USAGE_LEVEL_CLASSES, USAGE_PULSE_PERCENT, usageLevel } from "../../core/usage-level"
 
 /** % inteiro (padrão) ou com casas decimais em pt-BR (ex.: 43,9%). */
 const percentFormatter = (fractionDigits: number) => (value: number) =>

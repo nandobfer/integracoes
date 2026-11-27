@@ -29,6 +29,8 @@ export interface IntegrationsProviderProps {
     /** Prefixo absoluto da API para `fetch` direto (padrão: `/api`). */
     apiBasePath?: string
     realtime?: IntegrationsRealtimeClient
+    /** Canal geral do app para os eventos de tela (padrão: `private-app`). */
+    appChannel?: string
     slots?: IntegrationsSlots
     ui?: IntegrationsUiOverrides
     children: ReactNode
@@ -47,9 +49,9 @@ export function clientDefinition(id: string): IntegrationDefinition | undefined 
     return currentRegistry?.get(id) ?? dynamicDefinitions.get(id)
 }
 
-export function IntegrationsProvider({ registry, clients = [], api, apiBasePath = "/api", realtime, slots = {}, ui = {}, children }: IntegrationsProviderProps) {
+export function IntegrationsProvider({ registry, clients = [], api, apiBasePath = "/api", realtime, appChannel, slots = {}, ui = {}, children }: IntegrationsProviderProps) {
     // Singleton de módulo atualizado no render: hooks e funções fora da árvore leem a mesma configuração.
-    setClientRuntime({ api, apiBasePath, realtime })
+    setClientRuntime({ api, apiBasePath, realtime, appChannel })
     currentRegistry = registry
     return <IntegrationsContext.Provider value={{ registry, clients, slots, ui }}>{children}</IntegrationsContext.Provider>
 }

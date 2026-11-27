@@ -1,3 +1,4 @@
+import { aiAppName } from "../config"
 import type { LanguageModel, streamText } from "ai"
 import { randomUUID } from "node:crypto"
 import { loggerFor } from "../../../server/services"
@@ -95,7 +96,7 @@ export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "
         const model = provider(request.model, {
             agent: request.agent || undefined,
             variant: request.variant || undefined,
-            sessionTitle: request.title ?? "Opex",
+            sessionTitle: request.title ?? aiAppName(),
             location: directory ? { directory } : undefined,
             createNewSession: true,
             // Formulários (pergunta do agente) não têm quem responda: cancela e encerra o turno.

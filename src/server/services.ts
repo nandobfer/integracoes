@@ -75,6 +75,27 @@ export async function publishAppEvent(event: string, payload: Record<string, unk
     }
 }
 
+/** Executa `task` depois de a resposta sair (`afterResponse` do app); erros só vão para o log. */
+export function runAfterResponse(label: string, task: () => Promise<unknown>): void {
+    const safe = async () => {
+        try {
+            await task()
+        } catch (error) {
+            runtime().logger.error({ err: error, task: label }, "[after-response] Falha na tarefa em segundo plano")
+        }
+    }
+    const schedule = runtime().afterResponse
+    if (schedule) {
+        try {
+            schedule(safe)
+            return
+        } catch {
+            // Fora do escopo de uma requisição: roda na hora.
+        }
+    }
+    void safe()
+}
+
 /** Ator das gravações feitas pelo próprio sistema (rotinas, registros automáticos). */
 export function systemActorId(): string {
     return runtime().systemActorId ?? "system"

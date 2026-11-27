@@ -69,6 +69,11 @@ export interface IntegrationsServerDeps {
      * registrada com `failureMessage` e não interrompe os demais.
      */
     schedulerTickHooks?: readonly { failureMessage: string; run(now: Date): Promise<unknown> }[]
+    /**
+     * Executa trabalho depois de a resposta sair (ex.: `after()` do Next). Padrão: em segundo plano
+     * na hora. Erros só vão para o log.
+     */
+    afterResponse?(task: () => Promise<void>): void
     /** Ator das gravações feitas pelo próprio sistema (padrão: `system`; no Opex, o dono `local`). */
     systemActorId?: string
     /** Id da instância (logs e leases). */

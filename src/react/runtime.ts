@@ -1,3 +1,5 @@
+import type { ApiResponse } from "../core/api-types"
+
 /**
  * Dependências do lado do navegador, entregues pelo app no `IntegrationsProvider`: cliente HTTP
  * (compatível com axios, `baseURL` já apontando para a API), realtime e o prefixo dos caminhos
@@ -6,7 +8,9 @@
  */
 
 export interface IntegrationsHttpConfig {
-    params?: Record<string, unknown>
+    params?: Record<string, unknown> | null
+    /** Corpo de um `DELETE`. */
+    data?: unknown
     signal?: AbortSignal
     headers?: Record<string, string>
 }
@@ -41,6 +45,8 @@ export interface IntegrationsClientRuntime {
     /** Prefixo absoluto da API para `fetch` direto (streams), ex.: `/api` ou `/subcaminho/api`. */
     apiBasePath: string
     realtime?: IntegrationsRealtimeClient
+    /** Canal geral do app para os eventos de tela (padrão: `private-app`). */
+    appChannel?: string
 }
 
 let current: IntegrationsClientRuntime | null = null
@@ -68,8 +74,27 @@ export function isRealtimeAvailable(): boolean {
 }
 
 /** Mensagem de erro da API (corpo `{ error }`, padrão do axios ou do `fetch`), com fallback. */
-export function apiErrorMessage(error: unknown, fallback: string): string {
+export function apiErrorMessage(error: unknown, fallback = "Não foi possível concluir a ação."): string {
     const response = (error as { response?: { data?: unknown } } | null)?.response
     const message = (response?.data as { error?: unknown } | undefined)?.error
     return typeof message === "string" && message ? message : fallback
+}
+
+/** Canal geral do app (eventos de tela, ex.: chaves de API e consumo). */
+export function appChannel(): string {
+    return current?.appChannel ?? "private-app"
+}
+
+export function acquireChannel(channel: string): RealtimeChannelHandle {
+    return clientRuntime().realtime!.acquire(channel)
+}
+
+export function releaseChannel(channel: string): void {
+    clientRuntime().realtime?.release(channel)
+}
+
+/** Dados de uma resposta `ApiResponse` (lança com a mensagem do servidor quando falhou). */
+export function unwrapApi<T>(response: ApiResponse<T>): T {
+    if (!response.success || response.data === undefined) throw new Error(response.error ?? "Resposta inválida")
+    return response.data
 }

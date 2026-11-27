@@ -113,3 +113,9 @@ export const INTEGRATION_DEBUG_EVENT = "debug-log"
  * Payload: `IntegrationStatusEvent`.
  */
 export const INTEGRATION_STATUS_EVENT = "status-updated"
+
+/** Identificador de uma integração (livre: cada app registra os seus). */
+export type IntegrationId = string
+
+/** Sinônimo de `IntegrationDefinition`. */
+export type IntegrationDef = IntegrationDefinition

@@ -27,10 +27,10 @@ export interface CronJobConfig {
 }
 
 export interface CronJobCapabilities {
-    /** A rotina deixa escolher o escopo (`scope`). */
-    readonly scope?: boolean
-    /** A rotina aceita `retentionDays` (limpezas por dias sem interação). */
-    readonly retentionDays?: boolean
+    /** A rotina deixa escolher o escopo (`scope`); `help` explica as opções na tela. */
+    readonly scope?: boolean | { readonly help: string }
+    /** A rotina aceita `retentionDays` (limpezas por dias sem interação); `help` explica a regra na tela. */
+    readonly retentionDays?: boolean | { readonly help: string }
     /** Rotina de uma integração ativável (campo `active`): some de Crons com ela desativada. */
     readonly integration?: string
 }
@@ -60,3 +60,11 @@ export const CRON_JOB_SCOPE_OPTIONS = [
 
 /** Id da rotina nativa de verificação de status das integrações. */
 export const HEALTH_CHECK_JOB_ID = "integrations-health-check"
+
+export const DEFAULT_SCOPE_HELP = "“Só pendentes” processa apenas o que falta ou está desatualizado; “Todas” reprocessa todo o escopo."
+export const DEFAULT_RETENTION_HELP = "Remove o que está sem interação há esse número de dias."
+
+/** Texto de ajuda de uma capacidade (o declarado ou o padrão). */
+export function capabilityHelp(capability: boolean | { readonly help: string } | undefined, fallback: string): string {
+    return typeof capability === "object" ? capability.help : fallback
+}

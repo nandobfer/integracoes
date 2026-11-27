@@ -57,7 +57,8 @@ export default defineConfig([
         dts: true,
         sourcemap: false,
         splitting: true,
-        treeshake: true,
+        // Sem treeshake (rollup): ele descarta as diretivas e o banner "use client" sumiria.
+        treeshake: false,
         target: "es2022",
         platform: "browser",
         external,

@@ -1,13 +1,8 @@
-import * as _tanstack_react_query from '@tanstack/react-query';
-import { a as IntegrationId } from '../../../definition-ELfpJZ_a.js';
-import { a as ExplorerExecuteResult, b as ExplorerExecuteInput, c as ExplorerSpecDto } from '../../../types-Dm62VkUH.js';
-import '../../../crons-C8xbExL1.js';
-import '../../../schedule-nqa7kdJS.js';
-import '../../../fields-PhumHk9B.js';
-
-declare const explorerSpecKey: (id: IntegrationId, swaggerUrl: string | null) => readonly ["integrations", "openapi", string, string | null];
+import type { IntegrationId } from "../../index";
+import type { ExplorerExecuteInput, ExplorerExecuteResult, ExplorerSpecDto } from "../../core/openapi/types";
+export declare const explorerSpecKey: (id: IntegrationId, swaggerUrl: string | null) => readonly ["integrations", "openapi", string, string | null];
 /** Especificação normalizada; a chave inclui a URL para trocar de documentação sem cache velho. */
-declare function useExplorerSpec(id: IntegrationId, swaggerUrl: string | null, enabled: boolean): {
+export declare function useExplorerSpec(id: IntegrationId, swaggerUrl: string | null, enabled: boolean): {
     reload: () => Promise<ExplorerSpecDto>;
     data: ExplorerSpecDto;
     error: Error;
@@ -32,8 +27,8 @@ declare function useExplorerSpec(id: IntegrationId, swaggerUrl: string | null, e
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<ExplorerSpecDto, Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<ExplorerSpecDto, Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     reload: () => Promise<ExplorerSpecDto>;
     data: ExplorerSpecDto;
@@ -59,8 +54,8 @@ declare function useExplorerSpec(id: IntegrationId, swaggerUrl: string | null, e
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<ExplorerSpecDto, Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<ExplorerSpecDto, Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     reload: () => Promise<ExplorerSpecDto>;
     data: undefined;
@@ -86,8 +81,8 @@ declare function useExplorerSpec(id: IntegrationId, swaggerUrl: string | null, e
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<ExplorerSpecDto, Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<ExplorerSpecDto, Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     reload: () => Promise<ExplorerSpecDto>;
     data: undefined;
@@ -113,8 +108,8 @@ declare function useExplorerSpec(id: IntegrationId, swaggerUrl: string | null, e
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<ExplorerSpecDto, Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<ExplorerSpecDto, Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     reload: () => Promise<ExplorerSpecDto>;
     data: undefined;
@@ -140,8 +135,8 @@ declare function useExplorerSpec(id: IntegrationId, swaggerUrl: string | null, e
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<ExplorerSpecDto, Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<ExplorerSpecDto, Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     reload: () => Promise<ExplorerSpecDto>;
     data: ExplorerSpecDto;
@@ -167,9 +162,7 @@ declare function useExplorerSpec(id: IntegrationId, swaggerUrl: string | null, e
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<ExplorerSpecDto, Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<ExplorerSpecDto, Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 };
-declare function useExecuteOperation(id: IntegrationId): _tanstack_react_query.UseMutationResult<ExplorerExecuteResult, Error, ExplorerExecuteInput, unknown>;
-
-export { explorerSpecKey, useExecuteOperation, useExplorerSpec };
+export declare function useExecuteOperation(id: IntegrationId): import("@tanstack/react-query").UseMutationResult<ExplorerExecuteResult, Error, ExplorerExecuteInput, unknown>;

@@ -1,18 +1,13 @@
-import * as zod_v4_core from 'zod/v4/core';
-import * as zod from 'zod';
-import { usageQuerySchema, usageRangeQuery } from './provider-usage.js';
-export { formatUsd as formatJevCost } from './provider-usage.js';
-import '../../config.js';
-
-declare const jevUsageQuerySchema: zod.ZodObject<{
-    from: zod.ZodPreprocess<zod.ZodOptional<zod.ZodISODateTime>, unknown>;
-    to: zod.ZodPreprocess<zod.ZodOptional<zod.ZodISODateTime>, unknown>;
-    apiKey: zod.ZodPreprocess<zod.ZodOptional<zod.ZodString>, unknown>;
-}, zod_v4_core.$strip>;
-type JevUsageQuery = ReturnType<typeof usageQuerySchema.parse>;
-declare const jevUsageRangeQuery: typeof usageRangeQuery;
+import { usageQuerySchema, usageRangeQuery } from "./provider-usage";
+export declare const jevUsageQuerySchema: import("zod").ZodObject<{
+    from: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodISODateTime>, unknown>;
+    to: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodISODateTime>, unknown>;
+    apiKey: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
+}, import("zod/v4/core").$strip>;
+export type JevUsageQuery = ReturnType<typeof usageQuerySchema.parse>;
+export declare const jevUsageRangeQuery: typeof usageRangeQuery;
 /** Consumo de uma feature de IA no período. Métricas ausentes ficam `null`. */
-interface JevUsageFeatureRow {
+export interface JevUsageFeatureRow {
     feature: string;
     label: string;
     requests: number;
@@ -21,7 +16,7 @@ interface JevUsageFeatureRow {
     totalTokens: number | null;
     costUsd: number | null;
 }
-interface JevUsageSummary {
+export interface JevUsageSummary {
     requests: number;
     failedRequests: number;
     inputTokens: number | null;
@@ -34,5 +29,4 @@ interface JevUsageSummary {
     /** Uma linha por recurso que consumiu o JEV no período, do maior custo para o menor. */
     features: JevUsageFeatureRow[];
 }
-
-export { type JevUsageFeatureRow, type JevUsageQuery, type JevUsageSummary, jevUsageQuerySchema, jevUsageRangeQuery };
+export { formatUsd as formatJevCost } from "./provider-usage";

@@ -1,10 +1,7 @@
-import * as React from 'react';
-
 interface CadastroTableSkeletonProps {
     columns?: number;
     rows?: number;
     className?: string;
 }
-declare function CadastroTableSkeleton({ columns, rows, className }: CadastroTableSkeletonProps): React.JSX.Element;
-
-export { CadastroTableSkeleton };
+export declare function CadastroTableSkeleton({ columns, rows, className }: CadastroTableSkeletonProps): import("react").JSX.Element;
+export {};

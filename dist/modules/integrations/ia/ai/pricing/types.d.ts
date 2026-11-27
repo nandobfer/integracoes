@@ -3,11 +3,11 @@
  * DeepSeek, catálogo do models.dev, catálogo do Command Code e o custo informado pela resposta do OpenCode Go).
  * Preços sempre em US$ por 1M de tokens; custo desconhecido é `null` (nunca zero).
  */
-declare const PRICE_SOURCES: readonly ["deepseek-table", "models.dev", "command-code-catalog", "opencode-go-response"];
-type PriceSource = (typeof PRICE_SOURCES)[number];
-declare const PRICE_SOURCE_LABELS: Record<PriceSource, string>;
+export declare const PRICE_SOURCES: readonly ["deepseek-table", "models.dev", "command-code-catalog", "opencode-go-response"];
+export type PriceSource = (typeof PRICE_SOURCES)[number];
+export declare const PRICE_SOURCE_LABELS: Record<PriceSource, string>;
 /** Tokens de um passo, separados como a SDK `ai` v7 informa (`inputTokenDetails`/`outputTokenDetails`). */
-interface TokenBreakdown {
+export interface TokenBreakdown {
     /** Entrada total (sem cache + cache lido + cache escrito). */
     input: number | null;
     noCache: number | null;
@@ -18,7 +18,7 @@ interface TokenBreakdown {
     /** Raciocínio (parte da saída; aparece separado, sem cobrança dupla). */
     reasoning: number | null;
 }
-interface PriceRates {
+export interface PriceRates {
     inputPerMTok: number;
     outputPerMTok: number;
     /** `null` = a fonte não informa (o cache lido é cobrado pelo preço de entrada). */
@@ -26,13 +26,13 @@ interface PriceRates {
     cacheWritePerMTok: number | null;
 }
 /** Faixa de preço por tamanho do contexto (entrada do passo). `maxContext` nulo = sem teto (última faixa). */
-interface PriceTier {
+export interface PriceTier {
     maxContext: number | null;
     rates: PriceRates;
 }
-type PriceTierLabel = "peak" | "off-peak" | "long-context";
+export type PriceTierLabel = "peak" | "off-peak" | "long-context";
 /** Preço de um modelo numa fonte, com as faixas em ordem crescente de contexto. */
-interface ModelPrice {
+export interface ModelPrice {
     source: PriceSource;
     tiers: PriceTier[];
     /** Rótulo fixo do preço (DeepSeek: pico/fora de pico). */
@@ -41,7 +41,7 @@ interface ModelPrice {
     catalogAt: string | null;
 }
 /** Preço vigente congelado no passo. */
-interface PriceSnapshot {
+export interface PriceSnapshot {
     inputPerMTok: number | null;
     cacheReadPerMTok: number | null;
     cacheWritePerMTok: number | null;
@@ -50,7 +50,7 @@ interface PriceSnapshot {
     catalogAt: string | null;
 }
 /** Custo de tabela de um passo, como é gravado em `ai_consumption_logs.listCost`. */
-interface ListCost {
+export interface ListCost {
     usd: number | null;
     source: PriceSource | null;
     price: PriceSnapshot | null;
@@ -60,6 +60,4 @@ interface ListCost {
     missingReason: string | null;
 }
 /** Tokens gravados por passo (`ai_consumption_logs.tokenDetails`). */
-type TokenDetails = Omit<TokenBreakdown, "input">;
-
-export { type ListCost, type ModelPrice, PRICE_SOURCES, PRICE_SOURCE_LABELS, type PriceRates, type PriceSnapshot, type PriceSource, type PriceTier, type PriceTierLabel, type TokenBreakdown, type TokenDetails };
+export type TokenDetails = Omit<TokenBreakdown, "input">;

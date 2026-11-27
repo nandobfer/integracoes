@@ -1,13 +1,9 @@
-import { IntegrationDefinition } from './definition.js';
-import { IntegrationEnvironment, PublicFieldValue } from './fields.js';
-import { IntegrationLogLevel } from './log-format.js';
-export { IntegrationLogLine } from './log-format.js';
-import './crons.js';
-import './schedule.js';
-
+import type { IntegrationDefinition } from "./definition";
+import type { IntegrationEnvironment, PublicFieldValue } from "./fields";
+import type { IntegrationLogLevel, IntegrationLogLine } from "./log-format";
 /** `warn`: acessível com restrição (ex.: fonte em manutenção programada) — não é defeito. */
-type IntegrationHealthStatus = "ok" | "warn" | "error" | "unknown";
-interface IntegrationHealthDto {
+export type IntegrationHealthStatus = "ok" | "warn" | "error" | "unknown";
+export interface IntegrationHealthDto {
     status: IntegrationHealthStatus;
     latencyMs?: number;
     message?: string;
@@ -17,12 +13,12 @@ interface IntegrationHealthDto {
     checking?: boolean;
 }
 /** Evento `status-updated` do realtime. No início traz só `checking: true`. */
-interface IntegrationStatusEvent {
+export interface IntegrationStatusEvent {
     id: string;
     checking: boolean;
     health?: IntegrationHealthDto;
 }
-interface IntegrationListItemDto {
+export interface IntegrationListItemDto {
     id: string;
     name: string;
     description: string;
@@ -38,14 +34,14 @@ interface IntegrationListItemDto {
     /** Campos obrigatórios preenchidos (não garante que a conexão funcione). */
     configured: boolean;
 }
-type SecretSource = "db" | "env" | "none";
-interface IntegrationSecretStateDto {
+export type SecretSource = "db" | "env" | "none";
+export interface IntegrationSecretStateDto {
     configured: boolean;
     source: SecretSource;
     /** Existe no banco mas não pôde ser descriptografado (chave trocada?). */
     unreadable: boolean;
 }
-interface CronJobStateDto {
+export interface CronJobStateDto {
     jobId: string;
     nextRunAt?: string;
     lastRunAt?: string;
@@ -55,7 +51,7 @@ interface CronJobStateDto {
     lastDurationMs?: number | null;
     running: boolean;
 }
-interface IntegrationDetailDto {
+export interface IntegrationDetailDto {
     id: string;
     name: string;
     description: string;
@@ -79,7 +75,7 @@ interface IntegrationDetailDto {
     cronStates?: CronJobStateDto[];
 }
 /** Linha do stream NDJSON de `POST /integrations/[id]/test`. */
-type IntegrationTestEvent = {
+export type IntegrationTestEvent = {
     type: "log";
     level: IntegrationLogLevel;
     message: string;
@@ -91,5 +87,4 @@ type IntegrationTestEvent = {
     message: string;
     ts: string;
 };
-
-export type { CronJobStateDto, IntegrationDetailDto, IntegrationHealthDto, IntegrationHealthStatus, IntegrationListItemDto, IntegrationSecretStateDto, IntegrationStatusEvent, IntegrationTestEvent, SecretSource };
+export type { IntegrationLogLine };

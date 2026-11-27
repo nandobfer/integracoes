@@ -1,7 +1,6 @@
-import * as React from 'react';
-import * as RechartsPrimitive from 'recharts';
-import { TooltipValueType } from 'recharts';
-
+import * as React from "react";
+import * as RechartsPrimitive from "recharts";
+import type { TooltipValueType } from "recharts";
 /**
  * Gráficos do sistema: componente Chart do shadcn/ui (recharts), adaptado ao app — valores em
  * pt-BR, cores por variáveis CSS (paleta do tema, `--chart-1..6`), tooltip padronizado com título, linhas e rodapé.
@@ -11,7 +10,7 @@ declare const THEMES: {
     readonly dark: ".dark";
 };
 type TooltipNameType = number | string;
-type ChartConfig = Record<string, {
+export type ChartConfig = Record<string, {
     label?: React.ReactNode;
     icon?: React.ComponentType;
 } & ({
@@ -60,5 +59,4 @@ declare function ChartLegendContent({ className, hideIcon, payload, verticalAlig
     hideIcon?: boolean;
     nameKey?: string;
 } & RechartsPrimitive.DefaultLegendContentProps): React.JSX.Element | null;
-
-export { type ChartConfig, ChartContainer, ChartLegend, ChartLegendContent, ChartStyle, ChartTooltip, ChartTooltipContent, ChartTooltipFooter, ChartTooltipFrame };
+export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartTooltipFrame, ChartTooltipFooter, ChartLegend, ChartLegendContent, ChartStyle };

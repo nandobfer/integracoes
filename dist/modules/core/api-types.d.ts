@@ -1,5 +1,5 @@
 /** Formatos padronizados de resposta da API (mesmos do Smart Desk + cursor). */
-interface ApiResponse<T = unknown> {
+export interface ApiResponse<T = unknown> {
     success: boolean;
     data?: T;
     error?: string;
@@ -7,7 +7,7 @@ interface ApiResponse<T = unknown> {
     details?: unknown;
     message?: string;
 }
-interface PaginatedResponse<T> extends ApiResponse<T[]> {
+export interface PaginatedResponse<T> extends ApiResponse<T[]> {
     pagination?: {
         page: number;
         limit: number;
@@ -15,9 +15,7 @@ interface PaginatedResponse<T> extends ApiResponse<T[]> {
         totalPages: number;
     };
 }
-interface CursorResponse<T> {
+export interface CursorResponse<T> {
     items: T[];
     nextCursor: string | null;
 }
-
-export type { ApiResponse, CursorResponse, PaginatedResponse };

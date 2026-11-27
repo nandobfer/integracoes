@@ -1,16 +1,11 @@
-import { LanguageModel, streamText } from 'ai';
-import { AiProviderId } from './providers.js';
-import { AiStepCost } from './provider-cost.js';
-import '../../../core/definition.js';
-import '../../../core/crons.js';
-import '../../../core/schedule.js';
-import '../../../core/fields.js';
-
+import type { LanguageModel, streamText } from "ai";
+import { type AiProviderId } from "./providers";
+import { type AiStepCost } from "./provider-cost";
 /**
  * Geração em streaming pela Vercel AI SDK — SOMENTE servidor. Ponto único das features: nenhuma
  * feature fala com OpenCode, Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go ou Command Code diretamente.
  */
-interface AiStreamRequest {
+export interface AiStreamRequest {
     provider: AiProviderId;
     model: string;
     instructions: string;
@@ -33,7 +28,7 @@ interface AiStreamRequest {
         subject?: string | null;
     };
 }
-interface AiUsage {
+export interface AiUsage {
     inputTokens: number | null;
     outputTokens: number | null;
     totalTokens: number | null;
@@ -41,7 +36,7 @@ interface AiUsage {
     costUsd: number | null;
 }
 /** Evento do stream entregue às features (e repassado ao navegador como NDJSON). */
-type AiStreamEvent = {
+export type AiStreamEvent = {
     type: "delta";
     text: string;
 } | {
@@ -64,7 +59,7 @@ type AiStreamEvent = {
     message: string;
 };
 type StreamTextOptions = Parameters<typeof streamText>[0];
-interface PreparedModel {
+export interface PreparedModel {
     model: LanguageModel;
     providerOptions?: StreamTextOptions["providerOptions"];
     /** Nível de raciocínio da AI SDK (Anthropic, OpenAI e DeepSeek). */
@@ -79,12 +74,11 @@ interface PreparedModel {
     dispose: () => Promise<void>;
 }
 /** Modelo da AI SDK pronto para o provedor (exportado para o loop de ferramentas do Agente Opex). */
-declare function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal">): Promise<PreparedModel>;
+export declare function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal">): Promise<PreparedModel>;
 /** Temperatura e máximo de tokens só nos provedores com amostragem. A Anthropic não aceita temperatura
  * com raciocínio ligado; nos modelos de raciocínio da OpenAI a AI SDK descarta o que não se aplica. */
-declare function samplingOptions(request: Pick<AiStreamRequest, "provider" | "variant" | "temperature" | "maxOutputTokens">): Pick<StreamTextOptions, "temperature" | "maxOutputTokens">;
-declare function describeAiError(error: unknown, provider?: AiProviderId, model?: string | null): string;
+export declare function samplingOptions(request: Pick<AiStreamRequest, "provider" | "variant" | "temperature" | "maxOutputTokens">): Pick<StreamTextOptions, "temperature" | "maxOutputTokens">;
+export declare function describeAiError(error: unknown, provider?: AiProviderId, model?: string | null): string;
 /** Gera em streaming; nunca lança — falhas viram um evento `error` final. */
-declare function streamAi(request: AiStreamRequest): AsyncGenerator<AiStreamEvent>;
-
-export { type AiStreamEvent, type AiStreamRequest, type AiUsage, type PreparedModel, describeAiError, prepareModel, samplingOptions, streamAi };
+export declare function streamAi(request: AiStreamRequest): AsyncGenerator<AiStreamEvent>;
+export {};

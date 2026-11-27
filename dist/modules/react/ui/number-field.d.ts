@@ -1,11 +1,9 @@
-import * as React from 'react';
-import { FieldValues, Control, Path } from 'react-hook-form';
-
+import { type Control, type FieldValues, type Path } from "react-hook-form";
 /**
  * Campo numérico do react-hook-form (só o `<Input>`; rótulo e erro ficam no `Field` de quem usa): vazio
  * vira `null` (`nullable`, ex.: "sem limite") ou `NaN` (obrigatório: a validação acusa).
  */
-declare function FormNumberInput<T extends FieldValues>({ control, name, id, nullable, step, min, max, placeholder }: {
+export declare function FormNumberInput<T extends FieldValues>({ control, name, id, nullable, step, min, max, placeholder }: {
     control: Control<T>;
     name: Path<T>;
     id: string;
@@ -14,6 +12,4 @@ declare function FormNumberInput<T extends FieldValues>({ control, name, id, nul
     min?: number;
     max?: number;
     placeholder?: string;
-}): React.JSX.Element;
-
-export { FormNumberInput };
+}): import("react").JSX.Element;

@@ -1,8 +1,3 @@
-import { ModelFavoriteDto } from './schemas.js';
-import 'zod';
-import './constants.js';
-
+import type { ModelFavoriteDto } from "./schemas";
 /** Ids dos modelos favoritos de um provedor (favorito de outro provedor com o mesmo id não conta). */
-declare function favoriteSetFor(favorites: readonly ModelFavoriteDto[], provider: string | null | undefined): ReadonlySet<string>;
-
-export { favoriteSetFor };
+export declare function favoriteSetFor(favorites: readonly ModelFavoriteDto[], provider: string | null | undefined): ReadonlySet<string>;

@@ -1,17 +1,14 @@
-import * as React$1 from 'react';
-import { ReactNode } from 'react';
-import { a as IntegrationLogLine } from '../../../log-format-0j9xpxM5.js';
-import { DebugStreamMode } from '../hooks/useDebugLogStream.js';
-import { IntegrationConsoleHandle, ConsoleSearchResults, SearchDirection } from './IntegrationConsole.js';
-import '@xterm/addon-search';
-
+import { type ReactNode } from "react";
+import { type IntegrationLogLine } from "../../core/log-format";
+import type { DebugStreamMode } from "../hooks/useDebugLogStream";
+import { type ConsoleSearchResults, type IntegrationConsoleHandle, type SearchDirection } from "./IntegrationConsole";
 /**
  * Terminal de logs de debug compartilhado (integrações e plugins): a barra (título, tempo real,
  * ações extras, Atualizar, Maximizar e as ações do pai), a busca e o terminal. Os dados vêm do hook
  * da fonte (`useIntegrationDebugLogs`, `usePluginDebugLogs`), que escreve no terminal por
  * `useDebugTerminal().onLines`.
  */
-interface DebugTerminal {
+export interface DebugTerminal {
     consoleRef: React.RefObject<IntegrationConsoleHandle | null>;
     onLines: (lines: IntegrationLogLine[], reset: boolean) => void;
     searchResults: ConsoleSearchResults | null;
@@ -20,8 +17,8 @@ interface DebugTerminal {
     clearSearch: () => void;
 }
 /** Estado do terminal: escreve as linhas com o rótulo da fonte e controla a busca. */
-declare function useDebugTerminal(tag: string): DebugTerminal;
-interface DebugLogConsoleProps {
+export declare function useDebugTerminal(tag: string): DebugTerminal;
+export interface DebugLogConsoleProps {
     terminal: DebugTerminal;
     logs: {
         mode: DebugStreamMode;
@@ -42,6 +39,4 @@ interface DebugLogConsoleProps {
     onMaximizedChange?: (maximized: boolean) => void;
     placeholder?: string;
 }
-declare function DebugLogConsole({ terminal, logs, title, description, extraActions, actions, className, consoleClassName, maximized, onMaximizedChange, placeholder }: DebugLogConsoleProps): React$1.JSX.Element;
-
-export { DebugLogConsole, type DebugLogConsoleProps, type DebugTerminal, useDebugTerminal };
+export declare function DebugLogConsole({ terminal, logs, title, description, extraActions, actions, className, consoleClassName, maximized, onMaximizedChange, placeholder }: DebugLogConsoleProps): import("react").JSX.Element;

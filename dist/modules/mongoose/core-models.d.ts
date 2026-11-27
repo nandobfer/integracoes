@@ -1,19 +1,15 @@
-import mongoose, { InferSchemaType, Types, Document, Schema, Model } from 'mongoose';
-import { IntegrationEnvironment, PublicFieldValue } from '../core/fields.js';
-import { IntegrationHealthStatus } from '../core/dto.js';
-import { IntegrationLogLevel } from '../core/log-format.js';
-import { EncryptedSecret } from '../server/secret-box.js';
-import '../core/crons.js';
-import '../core/schedule.js';
-import '../core/definition.js';
-
+import mongoose, { Schema, type Document, type InferSchemaType, type Model, type Types } from "mongoose";
+import type { IntegrationEnvironment, PublicFieldValue } from "../core/fields";
+import type { IntegrationHealthStatus } from "../core/dto";
+import type { IntegrationLogLevel } from "../core/log-format";
+import type { EncryptedSecret } from "../server/secret-box";
 /**
  * Modelos Mongoose da central. Coleções e formatos IGUAIS aos que o Opex, o Zaturno e o dndicas já
  * gravam — trocar de código não muda nenhum documento. `mongoose` é dependência de par: os modelos
  * ficam no mesmo singleton que o app conecta.
  */
 /** Reaproveita o modelo já registrado (HMR do Next). O cast evita a instanciação genérica cara dos tipos do Mongoose. */
-declare function reuseModel<T>(name: string, schema: Schema): Model<T>;
+export declare function reuseModel<T>(name: string, schema: Schema): Model<T>;
 /**
  * Configuração persistida de uma integração. Um documento por `integrationId`.
  *
@@ -21,7 +17,7 @@ declare function reuseModel<T>(name: string, schema: Schema): Model<T>;
  * - `secretValues`: segredos cifrados (AES-256-GCM). `null` = "limpo explicitamente" — distinto de
  *   chave ausente, que cai no ambiente.
  */
-interface IIntegration extends Document {
+export interface IIntegration extends Document {
     integrationId: string;
     environment: IntegrationEnvironment;
     debugMode: boolean;
@@ -47,7 +43,7 @@ interface IIntegration extends Document {
     updatedBy: string;
     updatedAt: Date;
 }
-declare const Integration: mongoose.Model<IIntegration, {}, {}, {}, mongoose.Document<unknown, {}, IIntegration, {}, mongoose.DefaultSchemaOptions> & IIntegration & Required<{
+export declare const Integration: mongoose.Model<IIntegration, {}, {}, {}, mongoose.Document<unknown, {}, IIntegration, {}, mongoose.DefaultSchemaOptions> & IIntegration & Required<{
     _id: Types.ObjectId;
 }> & {
     __v: number;
@@ -63,7 +59,7 @@ declare const Integration: mongoose.Model<IIntegration, {}, {}, {}, mongoose.Doc
  * health check roda a cada poucos minutos e não pode reescrever `updatedBy/updatedAt` nem gerar
  * ruído de auditoria.
  */
-interface IIntegrationStatus extends Document {
+export interface IIntegrationStatus extends Document {
     integrationId: string;
     status: IntegrationHealthStatus;
     latencyMs?: number;
@@ -73,7 +69,7 @@ interface IIntegrationStatus extends Document {
     /** Início do teste em andamento; removido ao terminar. */
     runningSince?: Date | null;
 }
-declare const IntegrationStatus: mongoose.Model<IIntegrationStatus, {}, {}, {}, mongoose.Document<unknown, {}, IIntegrationStatus, {}, mongoose.DefaultSchemaOptions> & IIntegrationStatus & Required<{
+export declare const IntegrationStatus: mongoose.Model<IIntegrationStatus, {}, {}, {}, mongoose.Document<unknown, {}, IIntegrationStatus, {}, mongoose.DefaultSchemaOptions> & IIntegrationStatus & Required<{
     _id: Types.ObjectId;
 }> & {
     __v: number;
@@ -84,8 +80,8 @@ declare const IntegrationStatus: mongoose.Model<IIntegrationStatus, {}, {}, {}, 
 }> & {
     __v: number;
 }>;
-declare const INTEGRATION_LOG_TTL_SECONDS: number;
-interface IIntegrationLog extends Document {
+export declare const INTEGRATION_LOG_TTL_SECONDS: number;
+export interface IIntegrationLog extends Document {
     integrationId: string;
     level: IntegrationLogLevel;
     message: string;
@@ -93,7 +89,7 @@ interface IIntegrationLog extends Document {
     ts: Date;
     instance?: string;
 }
-declare const IntegrationLog: mongoose.Model<IIntegrationLog, {}, {}, {}, mongoose.Document<unknown, {}, IIntegrationLog, {}, mongoose.DefaultSchemaOptions> & IIntegrationLog & Required<{
+export declare const IntegrationLog: mongoose.Model<IIntegrationLog, {}, {}, {}, mongoose.Document<unknown, {}, IIntegrationLog, {}, mongoose.DefaultSchemaOptions> & IIntegrationLog & Required<{
     _id: Types.ObjectId;
 }> & {
     __v: number;
@@ -108,7 +104,7 @@ declare const IntegrationLog: mongoose.Model<IIntegrationLog, {}, {}, {}, mongoo
  * Estado de execução de cada rotina do agendador. `lockedUntil` é o lease: só a instância que o
  * reivindica atomicamente executa a rotina. `scheduleSignature` detecta edição do agendamento.
  */
-interface ICronJobState extends Document {
+export interface ICronJobState extends Document {
     jobId: string;
     scheduleSignature: string;
     nextRunAt: Date;
@@ -120,7 +116,7 @@ interface ICronJobState extends Document {
     lastError?: string | null;
     lastDurationMs?: number | null;
 }
-declare const CronJobState: mongoose.Model<ICronJobState, {}, {}, {}, mongoose.Document<unknown, {}, ICronJobState, {}, mongoose.DefaultSchemaOptions> & ICronJobState & Required<{
+export declare const CronJobState: mongoose.Model<ICronJobState, {}, {}, {}, mongoose.Document<unknown, {}, ICronJobState, {}, mongoose.DefaultSchemaOptions> & ICronJobState & Required<{
     _id: Types.ObjectId;
 }> & {
     __v: number;
@@ -184,11 +180,11 @@ declare const apiTokenSchema: mongoose.Schema<any, mongoose.Model<any, any, any,
 } & {
     __v: number;
 }>;
-type IApiToken = InferSchemaType<typeof apiTokenSchema> & {
+export type IApiToken = InferSchemaType<typeof apiTokenSchema> & {
     _id: Types.ObjectId;
     createdAt?: Date;
 };
-declare const ApiToken: mongoose.Model<IApiToken, {}, {}, {}, mongoose.Document<unknown, {}, IApiToken, {}, mongoose.DefaultSchemaOptions> & {
+export declare const ApiToken: mongoose.Model<IApiToken, {}, {}, {}, mongoose.Document<unknown, {}, IApiToken, {}, mongoose.DefaultSchemaOptions> & {
     nome: string;
     prefixo: string;
     hash: string;
@@ -221,5 +217,4 @@ declare const ApiToken: mongoose.Model<IApiToken, {}, {}, {}, mongoose.Document<
 }> & {
     __v: number;
 }>;
-
-export { ApiToken, CronJobState, type IApiToken, type ICronJobState, type IIntegration, type IIntegrationLog, type IIntegrationStatus, INTEGRATION_LOG_TTL_SECONDS, Integration, IntegrationLog, IntegrationStatus, reuseModel };
+export {};

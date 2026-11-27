@@ -1,7 +1,6 @@
-import * as React from 'react';
-import { Matcher } from 'react-day-picker';
-
-interface DatePickerProps {
+import * as React from "react";
+import type { Matcher } from "react-day-picker";
+export interface DatePickerProps {
     value: string;
     onChange: (value: string) => void;
     disabled?: Matcher | Matcher[];
@@ -12,6 +11,4 @@ interface DatePickerProps {
     className?: string;
     inputDisabled?: boolean;
 }
-declare function DatePicker({ value, onChange, disabled, fromDate, toDate, placeholder, id, className, inputDisabled, }: DatePickerProps): React.JSX.Element;
-
-export { DatePicker, type DatePickerProps };
+export declare function DatePicker({ value, onChange, disabled, fromDate, toDate, placeholder, id, className, inputDisabled, }: DatePickerProps): React.JSX.Element;

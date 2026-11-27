@@ -1,11 +1,7 @@
-import { IntegrationDefinition } from '../../core/definition.js';
-import '../../core/crons.js';
-import '../../core/schedule.js';
-import '../../core/fields.js';
-
+import { type IntegrationDefinition } from "../../core/definition";
 /** Integração Storage S3: armazenamento de arquivos em MinIO/S3 compatível. */
-declare const STORAGE_S3_INTEGRATION_ID = "storage_s3";
-interface StorageS3Values {
+export declare const STORAGE_S3_INTEGRATION_ID = "storage_s3";
+export interface StorageS3Values {
     endpoint?: string;
     publicEndpoint?: string;
     region: string;
@@ -15,6 +11,4 @@ interface StorageS3Values {
     secretKey?: string;
     [key: string]: unknown;
 }
-declare function storageS3Integration(overrides?: Partial<Omit<IntegrationDefinition, "id">>): IntegrationDefinition;
-
-export { STORAGE_S3_INTEGRATION_ID, type StorageS3Values, storageS3Integration };
+export declare function storageS3Integration(overrides?: Partial<Omit<IntegrationDefinition, "id">>): IntegrationDefinition;

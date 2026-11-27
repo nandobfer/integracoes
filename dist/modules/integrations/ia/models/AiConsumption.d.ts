@@ -1,6 +1,5 @@
-import { Model } from 'mongoose';
-import { TokenDetails, ListCost } from '../ai/pricing/types.js';
-
+import { type Model } from "mongoose";
+import type { ListCost, TokenDetails } from "../ai/pricing/types";
 /**
  * Consumo de IA dO Opex, uma linha por **etapa/geração** (prospectivo). É a fonte do painel de
  * consumo da página de cada provedor — separado dos acumuladores das features (`ai_usage_logs`),
@@ -11,7 +10,7 @@ import { TokenDetails, ListCost } from '../ai/pricing/types.js';
  * `stream:{uuid}`): uma reconexão que reenvie o mesmo passo não duplica o registro. Métricas
  * ausentes ficam `null` (desconhecidas), nunca zero.
  */
-interface IAiConsumption {
+export interface IAiConsumption {
     dedupKey: string;
     /** Provedor medido (`opencode`, provedores diretos e `opencode-go`). */
     provider: string;
@@ -44,6 +43,4 @@ interface IAiConsumption {
     listCost?: ListCost | null;
     createdAt: Date;
 }
-declare const AiConsumption: Model<IAiConsumption>;
-
-export { AiConsumption, type IAiConsumption };
+export declare const AiConsumption: Model<IAiConsumption>;

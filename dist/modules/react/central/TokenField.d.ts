@@ -1,10 +1,6 @@
-import * as React from 'react';
-import { P as PublicFieldDef } from '../../../fields-PhumHk9B.js';
-import '../../../crons-C8xbExL1.js';
-import '../../../schedule-nqa7kdJS.js';
-
+import type { PublicFieldDef } from "../../index";
 /** 32 bytes aleatórios em hexadecimal (64 caracteres) — mesmo formato de `openssl rand -hex 32`. */
-declare function generateApiToken(): string;
+export declare function generateApiToken(): string;
 interface TokenFieldProps {
     field: PublicFieldDef;
     value: string;
@@ -17,6 +13,5 @@ interface TokenFieldProps {
  * Token visível (entregue a clientes) com ações Copiar e Gerar novo token. O novo token só
  * passa a valer ao salvar o formulário.
  */
-declare function TokenField({ field, value, onChange, disabled, hasSavedValue }: TokenFieldProps): React.JSX.Element;
-
-export { TokenField, generateApiToken };
+export declare function TokenField({ field, value, onChange, disabled, hasSavedValue }: TokenFieldProps): import("react").JSX.Element;
+export {};

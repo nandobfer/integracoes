@@ -1,13 +1,11 @@
-import * as React from 'react';
-import { ISearchOptions } from '@xterm/addon-search';
-
-type SearchDirection = "next" | "previous";
+import type { ISearchOptions } from "@xterm/addon-search";
+export type SearchDirection = "next" | "previous";
 /** Resultado da busca: `index` base 0 (-1 = acima do limite de destaques ou sem seleção). */
-interface ConsoleSearchResults {
+export interface ConsoleSearchResults {
     index: number;
     count: number;
 }
-interface IntegrationConsoleHandle {
+export interface IntegrationConsoleHandle {
     /** Anexa linhas já formatadas (podem conter cores ANSI). */
     writeLines(lines: string[]): void;
     /** Anexa texto cru (sem quebra de linha no fim): trechos de um log que chega aos poucos. */
@@ -30,9 +28,9 @@ interface IntegrationConsoleProps {
     ariaLabel?: string;
 }
 /** Máximo de ocorrências destacadas (padrão do addon). Acima disso o índice vem como -1. */
-declare const SEARCH_HIGHLIGHT_LIMIT = 1000;
+export declare const SEARCH_HIGHLIGHT_LIMIT = 1000;
 /** Destaques da busca. O addon exige cores `#RRGGBB`. */
-declare const SEARCH_OPTIONS: ISearchOptions;
+export declare const SEARCH_OPTIONS: ISearchOptions;
 /**
  * Terminal somente leitura (xterm.js) para logs de teste e de debug das integrações.
  *
@@ -43,6 +41,5 @@ declare const SEARCH_OPTIONS: ISearchOptions;
  * filtrar linhas; destaca todas as ocorrências e a atual. Com busca ativa, linhas novas
  * recalculam destaques e contagem mantendo a ocorrência atual (`incremental`).
  */
-declare const IntegrationConsole: React.ForwardRefExoticComponent<IntegrationConsoleProps & React.RefAttributes<IntegrationConsoleHandle>>;
-
-export { type ConsoleSearchResults, IntegrationConsole, type IntegrationConsoleHandle, SEARCH_HIGHLIGHT_LIMIT, SEARCH_OPTIONS, type SearchDirection };
+export declare const IntegrationConsole: import("react").ForwardRefExoticComponent<IntegrationConsoleProps & import("react").RefAttributes<IntegrationConsoleHandle>>;
+export {};

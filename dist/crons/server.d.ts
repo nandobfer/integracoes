@@ -1,13 +1,8 @@
-import { CronJobConfig } from '../modules/core/crons.js';
-import { I as IntegrationServerAdapter } from '../adapter-C1RKi1R9.js';
-import { IntegrationTester } from '../modules/server/tester.js';
-import '../modules/core/schedule.js';
-import '../modules/core/definition.js';
-import '../modules/core/fields.js';
-import '../modules/core/registry.js';
-import '../modules/server/secret-box.js';
-import '../modules/server/store-types.js';
-import '../modules/core/log-format.js';
+import { b as CronJobConfig } from '../definition-CqogNkQ0.js';
+import { I as IntegrationTester, a as IntegrationServerAdapter } from '../adapter-wSD2wstm.js';
+import '../registry-Bv9WFcqU.js';
+import '../secret-box-CmUIpnom.js';
+import '../log-format-CTL4yBIj.js';
 
 /** Padrão das rotinas: as declaradas no registro (na ordem do registro). */
 declare function defaultCronJobs(): CronJobConfig[];

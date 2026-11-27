@@ -1,8 +1,6 @@
-import * as React from 'react';
-import { ReactNode } from 'react';
-
+import type { ReactNode } from "react";
 /** Dimensões de um card no skeleton das listas (mesma altura do card com nome e sublabel). */
-declare const ACTIVE_ITEM_ROW_SKELETON_CLASS = "h-[62px] w-full rounded-lg";
+export declare const ACTIVE_ITEM_ROW_SKELETON_CLASS = "h-[62px] w-full rounded-lg";
 interface ActiveItemRowProps {
     label: string;
     sublabel?: ReactNode;
@@ -41,6 +39,5 @@ interface ActiveItemRowProps {
  * as ações ficam numa camada acima dele, sem botão dentro de botão. As ações aparecem no hover ou no
  * foco do card (sempre visíveis em telas de toque) e continuam no DOM para o teclado.
  */
-declare function ActiveItemRow({ label, sublabel, active, activateLabel, activateDisabled, activatable, onActivate, onDeactivate, deactivateLabel, onRename, onRemove, badges, actions, editing, children }: ActiveItemRowProps): React.JSX.Element;
-
-export { ACTIVE_ITEM_ROW_SKELETON_CLASS, ActiveItemRow };
+export declare function ActiveItemRow({ label, sublabel, active, activateLabel, activateDisabled, activatable, onActivate, onDeactivate, deactivateLabel, onRename, onRemove, badges, actions, editing, children }: ActiveItemRowProps): import("react").JSX.Element;
+export {};

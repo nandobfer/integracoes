@@ -1,13 +1,7 @@
-import * as React from 'react';
-import { FieldValues, UseFormReturn } from 'react-hook-form';
-import { a as AiProviderStatusDto, A as AiProviderId } from '../../../../../../../providers-CEVJvx5c.js';
-import '../../../../../../../definition-ELfpJZ_a.js';
-import '../../../../../../../crons-C8xbExL1.js';
-import '../../../../../../../schedule-nqa7kdJS.js';
-import '../../../../../../../fields-PhumHk9B.js';
-
+import { type FieldValues, type UseFormReturn } from "react-hook-form";
+import { type AiProviderId, type AiProviderStatusDto } from "../../../../ai/providers";
 /** Campos de provedor compartilhados pelas features de IA. */
-interface ProviderModelFields {
+export interface ProviderModelFields {
     /** Ausente quando a feature é exclusiva de um provedor (ex.: "Estimar prazos" → OpenCode). */
     provider?: AiProviderId | null;
     model: string | null;
@@ -29,13 +23,12 @@ interface ProviderModelCardProps<T extends FieldValues> {
     /** Caminho da lista de modelos de fallback no formulário (só com o OpenCode; OPE-181). */
     fallbacksName?: string;
 }
-interface ProviderModelNames {
+export interface ProviderModelNames {
     provider: string;
     model: string;
     agent: string;
     variant: string;
 }
 /** Provedor (só os conectados), modelo, agente (OpenCode) e variante/raciocínio. */
-declare function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names, hideAgent, idPrefix, fallbacksName }: ProviderModelCardProps<T>): React.JSX.Element;
-
-export { ProviderModelCard, type ProviderModelFields, type ProviderModelNames };
+export declare function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names, hideAgent, idPrefix, fallbacksName }: ProviderModelCardProps<T>): import("react").JSX.Element;
+export {};

@@ -1,11 +1,7 @@
-import * as React from 'react';
-import { ReactNode } from 'react';
-
-declare function PortalContainerProvider({ container, children }: {
+import { type ReactNode } from "react";
+export declare function PortalContainerProvider({ container, children }: {
     container: HTMLElement | null;
     children: ReactNode;
-}): React.JSX.Element;
+}): import("react").JSX.Element;
 /** Contêiner atual dos portais (`undefined` = o padrão do Radix, o `document.body`). */
-declare function usePortalContainer(): HTMLElement | undefined;
-
-export { PortalContainerProvider, usePortalContainer };
+export declare function usePortalContainer(): HTMLElement | undefined;

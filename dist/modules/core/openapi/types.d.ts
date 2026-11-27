@@ -5,12 +5,12 @@
  * `$ref` para `#/components/schemas/*` vira um nó `{ ref }` resolvido sob demanda em `schemas`,
  * o que torna ciclos inofensivos (a árvore expande um nível por vez).
  */
-declare const HTTP_METHODS: readonly ["get", "post", "put", "patch", "delete", "head", "options"];
-type HttpMethod = (typeof HTTP_METHODS)[number];
+export declare const HTTP_METHODS: readonly ["get", "post", "put", "patch", "delete", "head", "options"];
+export type HttpMethod = (typeof HTTP_METHODS)[number];
 /** Métodos que podem alterar dados: pedem confirmação e geram auditoria. */
-declare const MUTATING_METHODS: readonly HttpMethod[];
-declare function isMutatingMethod(method: HttpMethod): boolean;
-interface SchemaNode {
+export declare const MUTATING_METHODS: readonly HttpMethod[];
+export declare function isMutatingMethod(method: HttpMethod): boolean;
+export interface SchemaNode {
     /** Nome do schema em `components.schemas` — os demais campos ficam vazios. */
     ref?: string;
     /** `$ref` externo ou fora de `components.schemas`, não resolvido. */
@@ -40,8 +40,8 @@ interface SchemaNode {
     oneOf?: SchemaNode[];
     anyOf?: SchemaNode[];
 }
-type ParameterLocation = "path" | "query" | "header";
-interface OperationParameter {
+export type ParameterLocation = "path" | "query" | "header";
+export interface OperationParameter {
     name: string;
     in: ParameterLocation;
     required: boolean;
@@ -50,7 +50,7 @@ interface OperationParameter {
     schema: SchemaNode;
     example?: unknown;
 }
-interface OperationRequestBody {
+export interface OperationRequestBody {
     required: boolean;
     description?: string;
     /** Tipo escolhido para envio (JSON quando existir). */
@@ -59,13 +59,13 @@ interface OperationRequestBody {
     schema?: SchemaNode;
     example?: unknown;
 }
-interface OperationResponse {
+export interface OperationResponse {
     status: string;
     description?: string;
     contentType?: string;
     schema?: SchemaNode;
 }
-interface ExplorerOperation {
+export interface ExplorerOperation {
     /** `"POST /api/v1/x"` — único na especificação; é o que o cliente envia para executar. */
     key: string;
     operationId?: string;
@@ -81,13 +81,13 @@ interface ExplorerOperation {
     /** Exige autenticação segundo `security`. */
     secured: boolean;
 }
-interface ExplorerTagGroup {
+export interface ExplorerTagGroup {
     name: string;
     description?: string;
     /** Chaves das operações, na ordem da especificação. */
     operations: string[];
 }
-interface NormalizedSpec {
+export interface NormalizedSpec {
     openapi: string;
     info: {
         title: string;
@@ -100,9 +100,9 @@ interface NormalizedSpec {
     schemas: Record<string, SchemaNode>;
 }
 /** Tag das operações sem tag. */
-declare const UNTAGGED = "Outros";
+export declare const UNTAGGED = "Outros";
 /** `GET /api/integrations/[id]/openapi`. */
-interface ExplorerSpecDto {
+export interface ExplorerSpecDto {
     spec: NormalizedSpec;
     /** URL de onde a especificação JSON foi lida (pode diferir da cadastrada, ex.: `/docs`). */
     specUrl: string;
@@ -117,7 +117,7 @@ interface ExplorerSpecDto {
     fetchedAt: string;
 }
 /** Corpo de `POST /api/integrations/[id]/explore`. */
-interface ExplorerExecuteInput {
+export interface ExplorerExecuteInput {
     operation: string;
     path?: Record<string, string>;
     query?: Record<string, string | string[]>;
@@ -125,7 +125,7 @@ interface ExplorerExecuteInput {
     /** Corpo cru (texto); o cliente já validou o JSON. */
     body?: string;
 }
-interface ExplorerExecuteResult {
+export interface ExplorerExecuteResult {
     status: number;
     statusText: string;
     headers: Record<string, string>;
@@ -136,5 +136,3 @@ interface ExplorerExecuteResult {
     /** URL chamada, sem query string de credenciais (não há). */
     url: string;
 }
-
-export { type ExplorerExecuteInput, type ExplorerExecuteResult, type ExplorerOperation, type ExplorerSpecDto, type ExplorerTagGroup, HTTP_METHODS, type HttpMethod, MUTATING_METHODS, type NormalizedSpec, type OperationParameter, type OperationRequestBody, type OperationResponse, type ParameterLocation, type SchemaNode, UNTAGGED, isMutatingMethod };

@@ -13,21 +13,21 @@
  * Fail-closed: sem chave, `encrypt` e `decrypt` lançam `SecretBoxKeyError` — nunca gravamos segredo
  * em texto puro nem "adivinhamos" uma chave.
  */
-declare const SECRET_BOX_VERSION: 1;
-declare const DEFAULT_SECRET_BOX_ENV = "INTEGRATIONS_ENCRYPTION_KEY";
-interface EncryptedSecret {
+export declare const SECRET_BOX_VERSION: 1;
+export declare const DEFAULT_SECRET_BOX_ENV = "INTEGRATIONS_ENCRYPTION_KEY";
+export interface EncryptedSecret {
     v: typeof SECRET_BOX_VERSION;
     iv: string;
     tag: string;
     ct: string;
 }
-declare class SecretBoxKeyError extends Error {
+export declare class SecretBoxKeyError extends Error {
     constructor(message?: string);
 }
-declare class SecretBoxDecryptError extends Error {
+export declare class SecretBoxDecryptError extends Error {
     constructor();
 }
-interface SecretBox {
+export interface SecretBox {
     isConfigured(): boolean;
     /** Impressão digital curta da chave, para diagnosticar divergência entre instâncias sem expô-la. */
     fingerprint(): string | null;
@@ -36,11 +36,9 @@ interface SecretBox {
     encrypt(plain: string): EncryptedSecret;
     decrypt(box: EncryptedSecret): string;
 }
-declare function resolveSecretBoxKey(raw: string | undefined): Buffer | null;
-declare function isEncryptedSecret(value: unknown): value is EncryptedSecret;
+export declare function resolveSecretBoxKey(raw: string | undefined): Buffer | null;
+export declare function isEncryptedSecret(value: unknown): value is EncryptedSecret;
 /** `key`: lida a cada uso (padrão: `process.env.INTEGRATIONS_ENCRYPTION_KEY`), para refletir troca de ambiente. */
-declare function createSecretBox(options?: {
+export declare function createSecretBox(options?: {
     key?: () => string | undefined;
 }): SecretBox;
-
-export { DEFAULT_SECRET_BOX_ENV, type EncryptedSecret, SECRET_BOX_VERSION, type SecretBox, SecretBoxDecryptError, SecretBoxKeyError, createSecretBox, isEncryptedSecret, resolveSecretBoxKey };

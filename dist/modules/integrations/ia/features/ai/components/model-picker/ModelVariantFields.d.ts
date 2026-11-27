@@ -1,11 +1,5 @@
-import * as React from 'react';
-import { b as AiModelDto } from '../../../../../../../providers-CEVJvx5c.js';
-import '../../../../../../../definition-ELfpJZ_a.js';
-import '../../../../../../../crons-C8xbExL1.js';
-import '../../../../../../../schedule-nqa7kdJS.js';
-import '../../../../../../../fields-PhumHk9B.js';
-
-interface ModelVariantValue {
+import type { AiModelDto } from "../../../../ai/providers";
+export interface ModelVariantValue {
     model: string | null;
     variant: string | null;
 }
@@ -30,6 +24,5 @@ interface ModelVariantFieldsProps {
  * configuração de modelos da mesa e do fork. Fragmento: os campos entram na grade do pai.
  * Trocar o modelo zera a variante.
  */
-declare function ModelVariantFields({ id, value, onChange, models, clearLabel, placeholder, disabled }: ModelVariantFieldsProps): React.JSX.Element;
-
-export { ModelVariantFields, type ModelVariantValue };
+export declare function ModelVariantFields({ id, value, onChange, models, clearLabel, placeholder, disabled }: ModelVariantFieldsProps): import("react").JSX.Element;
+export {};

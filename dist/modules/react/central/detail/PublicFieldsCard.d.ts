@@ -1,15 +1,6 @@
-import * as React from 'react';
-import { P as PublicFieldDef, a as PublicFieldValue } from '../../../../fields-PhumHk9B.js';
-import { I as IntegrationDetailDto } from '../../../../dto-Cl-HaLTZ.js';
-import { PublicDraft } from './draft.js';
-import '../../../../crons-C8xbExL1.js';
-import '../../../../schedule-nqa7kdJS.js';
-import '../../../../definition-ELfpJZ_a.js';
-import '../../../../log-format-0j9xpxM5.js';
-import '../../../../schemas-DqR1QC9L.js';
-import 'zod';
-import '../../ui/form-grid.js';
-
+import { type PublicFieldDef, type PublicFieldValue } from "../../../index";
+import type { IntegrationDetailDto } from "../../../core/dto";
+import { type PublicDraft } from "./draft";
 interface PublicFieldsCardProps {
     fields: readonly PublicFieldDef[];
     data: IntegrationDetailDto;
@@ -21,6 +12,5 @@ interface PublicFieldsCardProps {
  * Card "Campos públicos": campos em texto simples (tokens com campo próprio). Campos com
  * `visibleWhen` só aparecem quando a condição vale no rascunho; o valor escondido é preservado.
  */
-declare function PublicFieldsCard({ fields, data, publicValues, setPublic, readOnly }: PublicFieldsCardProps): React.JSX.Element;
-
-export { PublicFieldsCard };
+export declare function PublicFieldsCard({ fields, data, publicValues, setPublic, readOnly }: PublicFieldsCardProps): import("react").JSX.Element;
+export {};

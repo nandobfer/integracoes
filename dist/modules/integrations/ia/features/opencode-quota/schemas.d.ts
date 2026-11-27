@@ -1,5 +1,4 @@
-import { z } from 'zod';
-
+import { z } from "zod";
 /**
  * Snapshot v6 do `opencode-quota`, a resposta do RPC `refresh` (`{ snapshot }`). Tolerante: campos
  * desconhecidos passam e quase tudo é opcional, para uma versão nova do plugin não derrubar o painel.
@@ -128,7 +127,7 @@ declare const snapshotProviderSchema: z.ZodObject<{
     }, z.core.$loose>>>;
     refreshing: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$loose>;
-declare const quotaSnapshotSchema: z.ZodObject<{
+export declare const quotaSnapshotSchema: z.ZodObject<{
     version: z.ZodLiteral<6>;
     providers: z.ZodArray<z.ZodObject<{
         providerId: z.ZodString;
@@ -193,22 +192,21 @@ declare const quotaSnapshotSchema: z.ZodObject<{
     }, z.core.$loose>>;
 }, z.core.$loose>;
 /** Resposta do método `refresh` do RPC. */
-declare const quotaRpcOutputSchema: z.ZodObject<{
+export declare const quotaRpcOutputSchema: z.ZodObject<{
     snapshot: z.ZodUnknown;
 }, z.core.$loose>;
-type QuotaSnapshot = z.infer<typeof quotaSnapshotSchema>;
-type QuotaSnapshotProvider = z.infer<typeof snapshotProviderSchema>;
-type QuotaSnapshotRow = z.infer<typeof snapshotRowSchema>;
-type QuotaSnapshotError = z.infer<typeof snapshotErrorSchema>;
-type QuotaAmount = z.infer<typeof amountSchema>;
+export type QuotaSnapshot = z.infer<typeof quotaSnapshotSchema>;
+export type QuotaSnapshotProvider = z.infer<typeof snapshotProviderSchema>;
+export type QuotaSnapshotRow = z.infer<typeof snapshotRowSchema>;
+export type QuotaSnapshotError = z.infer<typeof snapshotErrorSchema>;
+export type QuotaAmount = z.infer<typeof amountSchema>;
 /**
  * Preferência do painel salva no navegador: card recolhido e ids dos provedores recolhidos (provedor
  * novo nasce expandido). `collapsedProviders` tem padrão para aceitar o formato antigo `{ collapsed }`.
  */
-declare const quotaPanelPrefsSchema: z.ZodObject<{
+export declare const quotaPanelPrefsSchema: z.ZodObject<{
     collapsed: z.ZodBoolean;
     collapsedProviders: z.ZodDefault<z.ZodArray<z.ZodString>>;
 }, z.core.$strip>;
-type QuotaPanelPrefs = z.infer<typeof quotaPanelPrefsSchema>;
-
-export { type QuotaAmount, type QuotaPanelPrefs, type QuotaSnapshot, type QuotaSnapshotError, type QuotaSnapshotProvider, type QuotaSnapshotRow, quotaPanelPrefsSchema, quotaRpcOutputSchema, quotaSnapshotSchema };
+export type QuotaPanelPrefs = z.infer<typeof quotaPanelPrefsSchema>;
+export {};

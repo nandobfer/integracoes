@@ -1,5 +1,5 @@
 /** Valores resolvidos das integrações de IA (módulo puro, só tipos). */
-interface AiOpencodeValues {
+export interface AiOpencodeValues {
     baseUrl?: string;
     directory?: string;
     quotaRefreshReason?: string;
@@ -13,26 +13,26 @@ interface AiOpencodeValues {
     [key: string]: unknown;
 }
 /** Provedores por chave de API (chaveiro): Gemini, Anthropic, OpenAI, OpenCode Go, Command Code, JEV e os customizados. */
-interface AiApiKeyValues {
+export interface AiApiKeyValues {
     apiKey?: string;
     [key: string]: unknown;
 }
-interface AiDeepseekValues extends AiApiKeyValues {
+export interface AiDeepseekValues extends AiApiKeyValues {
     offPeakHolidays?: string;
 }
-interface AiCustomProviderValues extends AiApiKeyValues {
+export interface AiCustomProviderValues extends AiApiKeyValues {
     baseUrl?: string;
 }
-interface FxPtaxValues {
+export interface FxPtaxValues {
     baseUrl: string;
     [key: string]: unknown;
 }
-interface ModelsDevValues {
+export interface ModelsDevValues {
     apiUrl: string;
     [key: string]: unknown;
 }
 /** Mapa id → valores das integrações de IA da biblioteca (para o `ConfigMap` do app). */
-interface AiIntegrationConfigMap {
+export interface AiIntegrationConfigMap {
     ai: Record<string, never>;
     ai_opencode: AiOpencodeValues;
     ai_gemini: AiApiKeyValues;
@@ -45,5 +45,3 @@ interface AiIntegrationConfigMap {
     fx_ptax: FxPtaxValues;
     models_dev: ModelsDevValues;
 }
-
-export type { AiApiKeyValues, AiCustomProviderValues, AiDeepseekValues, AiIntegrationConfigMap, AiOpencodeValues, FxPtaxValues, ModelsDevValues };

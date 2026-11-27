@@ -1,18 +1,12 @@
-import * as _tanstack_react_query from '@tanstack/react-query';
-import { a as AiProviderStatusDto, d as AiAgentDto, A as AiProviderId, b as AiModelDto, e as AiSkillDto } from '../../../../../../providers-CEVJvx5c.js';
-import { a as IntegrationListItemDto } from '../../../../../../dto-Cl-HaLTZ.js';
-import '../../../../../../definition-ELfpJZ_a.js';
-import '../../../../../../crons-C8xbExL1.js';
-import '../../../../../../schedule-nqa7kdJS.js';
-import '../../../../../../fields-PhumHk9B.js';
-import '../../../../../../log-format-0j9xpxM5.js';
-
+import { type AiProviderId, type AiProviderStatusDto } from "../../../ai/providers";
+import type { IntegrationListItemDto } from "../../../../../core/dto";
+import type { AiAgentDto, AiModelDto, AiSkillDto } from "../../../ai/providers";
 /** Consultas dos provedores de IA (situação, modelos, agentes e skills do OpenCode). */
-declare const AI_QUERY_KEY = "ai";
+export declare const AI_QUERY_KEY = "ai";
 /** Situação dos provedores de texto, derivada da lista de integrações (status ao vivo). Com
  * `includeAll`, inclui também o JEV (decisão estruturada) — usado pela feature "Tags de tarefas". */
-declare function toProviderStatuses(integrations: readonly IntegrationListItemDto[], includeAll?: boolean): AiProviderStatusDto[];
-declare function useAiProviderStatuses(includeAll?: boolean): {
+export declare function toProviderStatuses(integrations: readonly IntegrationListItemDto[], includeAll?: boolean): AiProviderStatusDto[];
+export declare function useAiProviderStatuses(includeAll?: boolean): {
     providers: AiProviderStatusDto[];
     data: IntegrationListItemDto[];
     error: Error;
@@ -37,8 +31,8 @@ declare function useAiProviderStatuses(includeAll?: boolean): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     providers: AiProviderStatusDto[];
     data: IntegrationListItemDto[];
@@ -64,8 +58,8 @@ declare function useAiProviderStatuses(includeAll?: boolean): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     providers: AiProviderStatusDto[];
     data: undefined;
@@ -91,8 +85,8 @@ declare function useAiProviderStatuses(includeAll?: boolean): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     providers: AiProviderStatusDto[];
     data: undefined;
@@ -118,8 +112,8 @@ declare function useAiProviderStatuses(includeAll?: boolean): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     providers: AiProviderStatusDto[];
     data: undefined;
@@ -145,8 +139,8 @@ declare function useAiProviderStatuses(includeAll?: boolean): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
     providers: AiProviderStatusDto[];
     data: IntegrationListItemDto[];
@@ -172,17 +166,15 @@ declare function useAiProviderStatuses(includeAll?: boolean): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 };
 /** Modelos do provedor. `kind: "embedding"` lista os de embedding (Gemini e OpenAI; usado pelo Engramind). */
-declare const useAiModels: (provider: AiProviderId | null, enabled?: boolean, kind?: "chat" | "embedding") => _tanstack_react_query.UseQueryResult<AiModelDto[], Error>;
+export declare const useAiModels: (provider: AiProviderId | null, enabled?: boolean, kind?: "chat" | "embedding") => import("@tanstack/react-query").UseQueryResult<AiModelDto[], Error>;
 /** Recarrega a lista ignorando o cache do servidor. */
-declare function useRefreshAiModels(provider: AiProviderId): () => Promise<string | number | AiModelDto[]>;
-declare const useAiAgents: (enabled: boolean) => _tanstack_react_query.UseQueryResult<AiAgentDto[], Error>;
+export declare function useRefreshAiModels(provider: AiProviderId): () => Promise<string | number | AiModelDto[]>;
+export declare const useAiAgents: (enabled: boolean) => import("@tanstack/react-query").UseQueryResult<AiAgentDto[], Error>;
 /** Skills instaladas no servidor OpenCode (sem o conteúdo). */
-declare const useAiSkills: (enabled: boolean) => _tanstack_react_query.UseQueryResult<AiSkillDto[], Error>;
+export declare const useAiSkills: (enabled: boolean) => import("@tanstack/react-query").UseQueryResult<AiSkillDto[], Error>;
 /** Recarrega a lista de skills ignorando o cache do servidor. */
-declare function useRefreshAiSkills(): () => Promise<string | number | AiSkillDto[]>;
-
-export { AI_QUERY_KEY, toProviderStatuses, useAiAgents, useAiModels, useAiProviderStatuses, useAiSkills, useRefreshAiModels, useRefreshAiSkills };
+export declare function useRefreshAiSkills(): () => Promise<string | number | AiSkillDto[]>;

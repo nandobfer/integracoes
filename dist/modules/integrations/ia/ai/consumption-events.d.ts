@@ -3,6 +3,4 @@
  * publicador (servidor) quanto pelos hooks de cliente, que não podem alcançar Mongoose/Pusher.
  */
 /** Evento em `private-app` quando uma linha de consumo do OpenCode é registrada. */
-declare const AI_CONSUMPTION_UPDATED_EVENT = "ai-consumption-updated";
-
-export { AI_CONSUMPTION_UPDATED_EVENT };
+export declare const AI_CONSUMPTION_UPDATED_EVENT = "ai-consumption-updated";

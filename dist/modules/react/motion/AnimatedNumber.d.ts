@@ -1,5 +1,3 @@
-import * as React from 'react';
-
 interface AnimatedNumberProps {
     value: number;
     formatter?: (value: number) => string;
@@ -7,6 +5,5 @@ interface AnimatedNumberProps {
     duration?: number;
 }
 /** Número que anima entre valores (copiado do Smart Desk); respeita movimento reduzido. */
-declare function AnimatedNumber({ value, formatter, className, duration }: AnimatedNumberProps): React.JSX.Element;
-
-export { AnimatedNumber };
+export declare function AnimatedNumber({ value, formatter, className, duration }: AnimatedNumberProps): import("react").JSX.Element;
+export {};

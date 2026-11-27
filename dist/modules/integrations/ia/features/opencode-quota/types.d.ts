@@ -5,9 +5,9 @@
  * - `unconfigured`: integração OpenCode sem URL do servidor;
  * - `error`: senha recusada, rede, timeout, erro interno do plugin ou snapshot não reconhecido.
  */
-type OpencodeQuotaState = "ok" | "missing" | "unconfigured" | "error";
-type QuotaProviderStatus = "ok" | "partial" | "error";
-interface QuotaWindowDto {
+export type OpencodeQuotaState = "ok" | "missing" | "unconfigured" | "error";
+export type QuotaProviderStatus = "ok" | "partial" | "error";
+export interface QuotaWindowDto {
     id: string;
     label: string;
     account: string | null;
@@ -18,14 +18,14 @@ interface QuotaWindowDto {
     /** Reset em ISO; `null` quando o provedor não informa. */
     resetAt: string | null;
 }
-interface QuotaProviderDto {
+export interface QuotaProviderDto {
     id: string;
     name: string;
     status: QuotaProviderStatus;
     errors: string[];
     windows: QuotaWindowDto[];
 }
-interface OpencodeQuotaDto {
+export interface OpencodeQuotaDto {
     state: OpencodeQuotaState;
     message: string | null;
     /** Consulta mais recente do plugin a algum provedor (ISO). */
@@ -34,6 +34,4 @@ interface OpencodeQuotaDto {
     checkedAt: string;
     providers: QuotaProviderDto[];
 }
-type QuotaLevel = "ok" | "warning" | "critical";
-
-export type { OpencodeQuotaDto, OpencodeQuotaState, QuotaLevel, QuotaProviderDto, QuotaProviderStatus, QuotaWindowDto };
+export type QuotaLevel = "ok" | "warning" | "critical";

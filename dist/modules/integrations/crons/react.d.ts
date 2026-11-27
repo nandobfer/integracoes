@@ -1,15 +1,8 @@
-import '../../react/adapter.js';
-export { CronsEditorForm, CronsExtraTab } from '../../react/central/detail/CronsEditorForm.js';
-export { cronsClient } from '../../../crons/react.js';
-import 'react';
-import '../../../definition-ELfpJZ_a.js';
-import '../../../crons-C8xbExL1.js';
-import '../../../schedule-nqa7kdJS.js';
-import '../../../fields-PhumHk9B.js';
-import '../../../dto-Cl-HaLTZ.js';
-import '../../../log-format-0j9xpxM5.js';
-import '../../react/central/detail/draft.js';
-import '../../../schemas-DqR1QC9L.js';
-import 'zod';
-import '../../react/ui/form-grid.js';
-import 'lucide-react';
+import { type IntegrationClientAdapter } from "../../react/adapter";
+import { CronsEditorForm, type CronsExtraTab } from "../../react/central/detail/CronsEditorForm";
+export type { CronsExtraTab } from "../../react/central/detail/CronsEditorForm";
+export { CronsEditorForm };
+/** Página da integração Crons em abas (Geral, Rotinas e as abas extras do app). */
+export declare function cronsClient(options?: {
+    tabs?: readonly CronsExtraTab[];
+}): IntegrationClientAdapter;

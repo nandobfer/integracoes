@@ -1,13 +1,4 @@
-import * as React from 'react';
-import { A as AiApiKeyProviderId, a as AiApiKeyDto } from '../../../../../../../api-keys-Dgem17Ae.js';
-import 'zod';
-import '../../../../../../../providers-CEVJvx5c.js';
-import '../../../../../../../definition-ELfpJZ_a.js';
-import '../../../../../../../crons-C8xbExL1.js';
-import '../../../../../../../schedule-nqa7kdJS.js';
-import '../../../../../../../fields-PhumHk9B.js';
-import '../../../../../../../schemas-B6jUdScO.js';
-
+import { type AiApiKeyDto, type AiApiKeyProviderId } from "../../api-keys";
 interface ApiKeyFormDialogProps {
     provider: AiApiKeyProviderId;
     providerName: string;
@@ -21,6 +12,5 @@ interface ApiKeyFormDialogProps {
  * agrupado). Sem `<form>`: o diálogo é filho do formulário da página no React (eventos atravessam o
  * portal), então o envio é por botão `type="button"`.
  */
-declare function ApiKeyFormDialog({ provider, providerName, target, open, onOpenChange }: ApiKeyFormDialogProps): React.JSX.Element;
-
-export { ApiKeyFormDialog };
+export declare function ApiKeyFormDialog({ provider, providerName, target, open, onOpenChange }: ApiKeyFormDialogProps): import("react").JSX.Element;
+export {};

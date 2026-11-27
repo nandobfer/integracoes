@@ -1,13 +1,8 @@
-import { I as IntegrationServerAdapter } from '../adapter-C1RKi1R9.js';
-import { IntegrationTester } from '../modules/server/tester.js';
-import '../modules/core/crons.js';
-import '../modules/core/schedule.js';
-import '../modules/core/definition.js';
-import '../modules/core/fields.js';
-import '../modules/core/registry.js';
-import '../modules/server/secret-box.js';
-import '../modules/server/store-types.js';
-import '../modules/core/log-format.js';
+import { a as IntegrationServerAdapter, I as IntegrationTester } from '../adapter-wSD2wstm.js';
+import '../definition-CqogNkQ0.js';
+import '../registry-Bv9WFcqU.js';
+import '../secret-box-CmUIpnom.js';
+import '../log-format-CTL4yBIj.js';
 
 declare const testInternalApi: IntegrationTester;
 /** Explorador: chama a própria aplicação SEM injetar credencial; quem explora informa o Bearer do token. */

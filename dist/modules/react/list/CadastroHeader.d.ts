@@ -1,6 +1,4 @@
-import * as React from 'react';
-import { ReactNode } from 'react';
-
+import { type ReactNode } from "react";
 interface CadastroHeaderProps {
     title: string;
     description: string;
@@ -9,6 +7,5 @@ interface CadastroHeaderProps {
     actionIcon?: ReactNode;
     children?: ReactNode;
 }
-declare const CadastroHeader: ({ title, description, actionLabel, onAction, actionIcon, children }: CadastroHeaderProps) => React.JSX.Element;
-
-export { CadastroHeader };
+export declare const CadastroHeader: ({ title, description, actionLabel, onAction, actionIcon, children }: CadastroHeaderProps) => import("react").JSX.Element;
+export {};

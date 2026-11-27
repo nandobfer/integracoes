@@ -1,7 +1,5 @@
-import * as React from 'react';
-
 /** Ação sobre um valor secreto: gravar um valor novo ou limpar (ausente = manter o salvo). */
-type SecretValueAction = {
+export type SecretValueAction = {
     action: "set";
     value: string;
 } | {
@@ -32,6 +30,5 @@ interface SecretValueInputProps {
  * ou limpar; "Desfazer" volta a manter o atual. Usado nos campos privados das integrações e nos
  * headers/variáveis dos MCPs do Agente Opex.
  */
-declare function SecretValueInput({ id, label, configured, statusLabel, action, onChange, disabled, editBlockedReason, allowClear, initiallyEditing, multiline }: SecretValueInputProps): React.JSX.Element;
-
-export { type SecretValueAction, SecretValueInput };
+export declare function SecretValueInput({ id, label, configured, statusLabel, action, onChange, disabled, editBlockedReason, allowClear, initiallyEditing, multiline }: SecretValueInputProps): import("react").JSX.Element;
+export {};

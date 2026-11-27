@@ -1,10 +1,7 @@
-import * as React from 'react';
-import { P as ProviderUsageRow, b as ProviderUsageTotals } from '../../../../../../provider-usage-BpU20hmy.js';
-import 'zod';
-
+import { type ProviderUsageRow, type ProviderUsageTotals } from "../provider-usage";
 /** Uma linha de consumo: um recurso (origem ou feature de IA) no período consultado. */
-type UsageBreakdownRow = ProviderUsageRow;
-type UsageBreakdownTotals = ProviderUsageTotals;
+export type UsageBreakdownRow = ProviderUsageRow;
+export type UsageBreakdownTotals = ProviderUsageTotals;
 interface UsageBreakdownTableProps {
     firstColumnLabel: string;
     rows: UsageBreakdownRow[];
@@ -17,6 +14,5 @@ interface UsageBreakdownTableProps {
  * dos provedores diretos (feature de IA ou agente). Métricas desconhecidas aparecem como `—`,
  * nunca como zero; os tokens são abreviados com o número completo no `title`.
  */
-declare function UsageBreakdownTable({ firstColumnLabel, rows, total, showCost }: UsageBreakdownTableProps): React.JSX.Element;
-
-export { type UsageBreakdownRow, UsageBreakdownTable, type UsageBreakdownTotals };
+export declare function UsageBreakdownTable({ firstColumnLabel, rows, total, showCost }: UsageBreakdownTableProps): import("react").JSX.Element;
+export {};

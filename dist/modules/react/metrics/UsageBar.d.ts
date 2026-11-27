@@ -1,6 +1,4 @@
-import * as React from 'react';
-import { ReactNode } from 'react';
-
+import type { ReactNode } from "react";
 interface UsageBarProps {
     /** Rótulo à esquerda (ex.: "5h", "RAM"). */
     label: ReactNode;
@@ -26,6 +24,5 @@ interface UsageBarProps {
  * pulso no vermelho a partir de 95% — sem animação com movimento reduzido. Também serve a progresso
  * (`tone="primary"`), inclusive indeterminado (`percent={null}`).
  */
-declare function UsageBar({ label, percent, ariaLabel, ariaValueText, detail, detailTitle, dataAttributes, fractionDigits, tone }: UsageBarProps): React.JSX.Element;
-
-export { UsageBar };
+export declare function UsageBar({ label, percent, ariaLabel, ariaValueText, detail, detailTitle, dataAttributes, fractionDigits, tone }: UsageBarProps): import("react").JSX.Element;
+export {};

@@ -1,8 +1,6 @@
-import * as React from 'react';
-import { ReactElement, ReactNode } from 'react';
-import { FuseOptionKey } from 'fuse.js';
-
-interface SearchPickerProps<T> {
+import { type ReactElement, type ReactNode } from "react";
+import { type FuseOptionKey } from "fuse.js";
+export interface SearchPickerProps<T> {
     /** Elemento que abre a busca (botão ou campo); recebe o estado aberto/fechado do popover. */
     trigger: ReactElement;
     items: readonly T[];
@@ -84,12 +82,10 @@ interface SearchPickerProps<T> {
  * `orderItems` (ex.: uso recente).
  */
 /** Separação estável: os itens fixados primeiro, cada bloco na ordem recebida. */
-declare function pinItemsFirst<T>(items: readonly T[], isPinned: (item: T) => boolean): T[];
+export declare function pinItemsFirst<T>(items: readonly T[], isPinned: (item: T) => boolean): T[];
 /**
  * Resultados de busca numa árvore com os ancestrais de cada um (na ordem original), para o resultado
  * aparecer dentro do seu caminho.
  */
-declare function withAncestors<T>(ordered: readonly T[], found: readonly T[], getKey: (item: T) => string, getParentKey: (item: T) => string | null): T[];
-declare function SearchPicker<T>({ trigger, items, getKey, renderItem, onPick, searchKeys, filterItems, orderItems, pinFirst, renderItemAction, onSearchChange, onOpenChange, onCloseAutoFocus, disabledReason, loading, fetching, disabled, placeholder, searchLabel, listLabel, emptyText, emptySearchText, loadingText, align, matchTriggerWidth, footer, contentClassName, selectedKeys, closeOnPick, getParentKey, getDepth, }: SearchPickerProps<T>): React.JSX.Element;
-
-export { SearchPicker, type SearchPickerProps, pinItemsFirst, withAncestors };
+export declare function withAncestors<T>(ordered: readonly T[], found: readonly T[], getKey: (item: T) => string, getParentKey: (item: T) => string | null): T[];
+export declare function SearchPicker<T>({ trigger, items, getKey, renderItem, onPick, searchKeys, filterItems, orderItems, pinFirst, renderItemAction, onSearchChange, onOpenChange, onCloseAutoFocus, disabledReason, loading, fetching, disabled, placeholder, searchLabel, listLabel, emptyText, emptySearchText, loadingText, align, matchTriggerWidth, footer, contentClassName, selectedKeys, closeOnPick, getParentKey, getDepth, }: SearchPickerProps<T>): import("react").JSX.Element;

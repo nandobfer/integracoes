@@ -1,18 +1,10 @@
-import * as _tanstack_react_query from '@tanstack/react-query';
-import { a as IntegrationListItemDto } from '../../../dto-Cl-HaLTZ.js';
-import '../../../definition-ELfpJZ_a.js';
-import '../../../crons-C8xbExL1.js';
-import '../../../schedule-nqa7kdJS.js';
-import '../../../fields-PhumHk9B.js';
-import '../../../log-format-0j9xpxM5.js';
-
 /**
  * Integrações da lista principal (`/integracoes` e o submenu da sidebar), na ordem da API, com o
  * status ao vivo. Integrações-filhas (provedores de IA) ficam fora: aparecem só dentro da página da mãe.
  */
-declare function useTopLevelIntegrations(): {
-    integrations: IntegrationListItemDto[];
-    data: IntegrationListItemDto[];
+export declare function useTopLevelIntegrations(): {
+    integrations: import("../..").IntegrationListItemDto[];
+    data: import("../..").IntegrationListItemDto[];
     error: Error;
     isError: true;
     isPending: false;
@@ -35,11 +27,11 @@ declare function useTopLevelIntegrations(): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<import("../..").IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
-    integrations: IntegrationListItemDto[];
-    data: IntegrationListItemDto[];
+    integrations: import("../..").IntegrationListItemDto[];
+    data: import("../..").IntegrationListItemDto[];
     error: null;
     isError: false;
     isPending: false;
@@ -62,10 +54,10 @@ declare function useTopLevelIntegrations(): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<import("../..").IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
-    integrations: IntegrationListItemDto[];
+    integrations: import("../..").IntegrationListItemDto[];
     data: undefined;
     error: Error;
     isError: true;
@@ -89,10 +81,10 @@ declare function useTopLevelIntegrations(): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<import("../..").IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
-    integrations: IntegrationListItemDto[];
+    integrations: import("../..").IntegrationListItemDto[];
     data: undefined;
     error: null;
     isError: false;
@@ -116,10 +108,10 @@ declare function useTopLevelIntegrations(): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<import("../..").IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
-    integrations: IntegrationListItemDto[];
+    integrations: import("../..").IntegrationListItemDto[];
     data: undefined;
     error: null;
     isError: false;
@@ -143,11 +135,11 @@ declare function useTopLevelIntegrations(): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<import("../..").IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 } | {
-    integrations: IntegrationListItemDto[];
-    data: IntegrationListItemDto[];
+    integrations: import("../..").IntegrationListItemDto[];
+    data: import("../..").IntegrationListItemDto[];
     isError: false;
     error: null;
     isPending: false;
@@ -170,8 +162,6 @@ declare function useTopLevelIntegrations(): {
     isRefetching: boolean;
     isStale: boolean;
     isEnabled: boolean;
-    refetch: (options?: _tanstack_react_query.RefetchOptions) => Promise<_tanstack_react_query.QueryObserverResult<IntegrationListItemDto[], Error>>;
-    fetchStatus: _tanstack_react_query.FetchStatus;
+    refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<import("../..").IntegrationListItemDto[], Error>>;
+    fetchStatus: import("@tanstack/react-query").FetchStatus;
 };
-
-export { useTopLevelIntegrations };

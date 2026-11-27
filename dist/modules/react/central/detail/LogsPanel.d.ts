@@ -1,10 +1,5 @@
-import * as React from 'react';
-import { RefObject } from 'react';
-import { a as IntegrationId } from '../../../../definition-ELfpJZ_a.js';
-import '../../../../crons-C8xbExL1.js';
-import '../../../../schedule-nqa7kdJS.js';
-import '../../../../fields-PhumHk9B.js';
-
+import type { RefObject } from "react";
+import type { IntegrationId } from "../../../index";
 interface LogsPanelProps {
     id: IntegrationId;
     visible: boolean;
@@ -17,6 +12,5 @@ interface LogsPanelProps {
     panelId: string;
 }
 /** Painel lateral de logs da integração (modo debug), sobre o `DebugLogsPanel` compartilhado. */
-declare function LogsPanel({ id, visible, debugHeight, logsCardRef, maximized, onMaximizedChange, onClose, panelId }: LogsPanelProps): React.JSX.Element;
-
-export { LogsPanel };
+export declare function LogsPanel({ id, visible, debugHeight, logsCardRef, maximized, onMaximizedChange, onClose, panelId }: LogsPanelProps): import("react").JSX.Element;
+export {};

@@ -1,7 +1,6 @@
-import { a as IntegrationLogLine } from '../../../log-format-0j9xpxM5.js';
-
-type DebugStreamMode = "realtime" | "manual";
-interface DebugLogStreamSource {
+import type { IntegrationLogLine } from "../../core/log-format";
+export type DebugStreamMode = "realtime" | "manual";
+export interface DebugLogStreamSource {
     /** Busca as linhas gravadas: a carga inicial (`after` vazio) ou as novas desde a última. */
     fetch: (params: {
         after?: string;
@@ -22,7 +21,7 @@ interface DebugLogStreamSource {
  * que chegou desde a última linha e tempo real pelo Pusher quando disponível. Linhas repetidas
  * (mesma data, instância, nível e texto) são descartadas.
  */
-declare function useDebugLogStream(source: DebugLogStreamSource, options: {
+export declare function useDebugLogStream(source: DebugLogStreamSource, options: {
     enabled: boolean;
     onLines: (lines: IntegrationLogLine[], reset: boolean) => void;
 }): {
@@ -32,5 +31,3 @@ declare function useDebugLogStream(source: DebugLogStreamSource, options: {
     refresh: () => Promise<void>;
     reload: () => Promise<void>;
 };
-
-export { type DebugLogStreamSource, type DebugStreamMode, useDebugLogStream };

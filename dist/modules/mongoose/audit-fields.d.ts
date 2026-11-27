@@ -1,5 +1,4 @@
-import { Schema } from 'mongoose';
-
+import type { Schema } from "mongoose";
 /**
  * Campos de auditoria inline (mesmo formato do Opex, do Zaturno e do dndicas) (`createdBy`, `updatedBy`, `createdAt`, `updatedAt`).
  *
@@ -8,16 +7,14 @@ import { Schema } from 'mongoose';
  * operações de sistema (rotinas, migrações) também escrevem.
  * A trilha de EVENTOS continua em `AuditLog` (`recordAudit`).
  */
-interface AuditFields {
+export interface AuditFields {
     createdBy: string;
     createdAt: Date;
     updatedBy: string;
     updatedAt: Date;
 }
-declare const SYSTEM_USER = "system";
-declare function auditFields(schema: Schema): void;
-declare function createAuditContext(userId: string | null | undefined): {
+export declare const SYSTEM_USER = "system";
+export declare function auditFields(schema: Schema): void;
+export declare function createAuditContext(userId: string | null | undefined): {
     userId: string;
 };
-
-export { type AuditFields, SYSTEM_USER, auditFields, createAuditContext };

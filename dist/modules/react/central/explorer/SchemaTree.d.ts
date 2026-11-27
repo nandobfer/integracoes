@@ -1,6 +1,4 @@
-import * as React from 'react';
-import { S as SchemaNode, N as NormalizedSpec } from '../../../../types-Dm62VkUH.js';
-
+import type { NormalizedSpec, SchemaNode } from "../../../core/openapi/types";
 interface SchemaTreeProps {
     node: SchemaNode | undefined;
     schemas: NormalizedSpec["schemas"];
@@ -10,6 +8,5 @@ interface SchemaTreeProps {
     defaultDepth?: number;
 }
 /** Árvore de um schema (tipo, obrigatórios, enum, formato, descrição), expandindo `$ref` sob demanda. */
-declare function SchemaTree({ node, schemas, onOpenRef, defaultDepth }: SchemaTreeProps): React.JSX.Element;
-
-export { SchemaTree };
+export declare function SchemaTree({ node, schemas, onOpenRef, defaultDepth }: SchemaTreeProps): import("react").JSX.Element;
+export {};

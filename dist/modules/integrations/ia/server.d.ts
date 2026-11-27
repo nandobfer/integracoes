@@ -1,19 +1,14 @@
-import '../../../adapter-C1RKi1R9.js';
-export { AiStreamEvent, AiStreamRequest, AiUsage, PreparedModel, describeAiError, prepareModel, samplingOptions, streamAi } from './ai/stream.js';
-export { IaServerHooks, configureIaServer } from './server-config.js';
-export { AI_ROUTES, AiServerOptions, aiCostServerAdapters, aiServerAdapters } from '../../../ia/server.js';
-import '../../core/crons.js';
-import '../../core/schedule.js';
-import '../../core/definition.js';
-import '../../core/fields.js';
-import '../../core/registry.js';
-import '../../server/secret-box.js';
-import '../../server/tester.js';
-import '../../core/log-format.js';
-import '../../server/store-types.js';
-import 'ai';
-import './ai/providers.js';
-import './ai/provider-cost.js';
-import './features/ai/api-keys.js';
-import 'zod';
-import './features/ai-billing/schemas.js';
+import { type IntegrationRoute, type IntegrationServerAdapter } from "../../server/adapter";
+/** Rotas da camada de IA (todas no hub). */
+export declare const AI_ROUTES: readonly IntegrationRoute[];
+export interface AiServerOptions {
+    /** Rotas, rotinas e ganchos extras do hub (ex.: as features e os agentes do app). */
+    hub?: Omit<IntegrationServerAdapter, "id" | "kind">;
+    /** Extensões por provedor (ex.: rotas e testes extras do OpenCode no Opex). */
+    providers?: Partial<Record<string, Omit<IntegrationServerAdapter, "id" | "kind">>>;
+}
+/** Adaptadores de servidor do hub, dos provedores fixos, dos customizados e das fontes de custo. */
+export declare function aiServerAdapters(options?: AiServerOptions): IntegrationServerAdapter[];
+export declare function aiCostServerAdapters(): IntegrationServerAdapter[];
+export { streamAi, prepareModel, samplingOptions, describeAiError, type AiStreamRequest, type AiUsage, type AiStreamEvent, type PreparedModel } from "./ai/stream";
+export { configureIaServer, type IaServerHooks } from "./server-config";

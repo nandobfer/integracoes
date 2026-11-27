@@ -1,9 +1,8 @@
-import { Model } from 'mongoose';
-
+import { type Model } from "mongoose";
 /**
  * `ai_usage_logs`: uma linha por geração (tokens, custo, duração, resultado), retida 90 dias.
  */
-interface IAiUsageLog {
+export interface IAiUsageLog {
     feature: string;
     provider: string;
     model: string;
@@ -24,6 +23,4 @@ interface IAiUsageLog {
     apiKeyId?: string | null;
     createdAt: Date;
 }
-declare const AiUsageLog: Model<IAiUsageLog>;
-
-export { AiUsageLog, type IAiUsageLog };
+export declare const AiUsageLog: Model<IAiUsageLog>;

@@ -1,11 +1,5 @@
-import { IntegrationDefinition } from '../core/definition.js';
-import '../core/crons.js';
-import '../core/schedule.js';
-import '../core/fields.js';
-
+import type { IntegrationDefinition } from "../core/definition";
 /** Integração com chaveiro: algum segredo `keyRing` (várias chaves nomeadas, a principal e o rodízio). */
-declare function isKeyRingDefinition(definition: Pick<IntegrationDefinition, "secretFields">): boolean;
+export declare function isKeyRingDefinition(definition: Pick<IntegrationDefinition, "secretFields">): boolean;
 /** Id de uma chave nova do chaveiro. */
-declare const newApiKeyId: () => string;
-
-export { isKeyRingDefinition, newApiKeyId };
+export declare const newApiKeyId: () => string;

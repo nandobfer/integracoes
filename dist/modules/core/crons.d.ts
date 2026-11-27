@@ -1,15 +1,14 @@
-import { Schedule } from './schedule.js';
-
+import type { Schedule } from "./schedule";
 /**
  * Rotinas do agendador interno (integração Crons). Cada rotina interna é DECLARADA por um adaptador
  * (`jobs` da parte de servidor + `cronJobs` da definição pura); a tela só liga, desliga e ajusta o
  * agendamento. As capacidades (`scope`, `retentionDays`, integração ativável) vêm da declaração da
  * rotina, nunca de ids fixos no núcleo.
  */
-type CronJobKind = "http" | "internal";
+export type CronJobKind = "http" | "internal";
 /** Escopo de varredura das rotinas que aceitam escolher (`capabilities.scope`). */
-type CronJobScope = "pending" | "all";
-interface CronJobConfig {
+export type CronJobScope = "pending" | "all";
+export interface CronJobConfig {
     id: string;
     label: string;
     kind: CronJobKind;
@@ -22,7 +21,7 @@ interface CronJobConfig {
     /** Somente rotinas com `capabilities.retentionDays`: dias sem interação (X). */
     retentionDays?: number;
 }
-interface CronJobCapabilities {
+export interface CronJobCapabilities {
     /** A rotina deixa escolher o escopo (`scope`); `help` explica as opções na tela. */
     readonly scope?: boolean | {
         readonly help: string;
@@ -35,18 +34,18 @@ interface CronJobCapabilities {
     readonly integration?: string;
 }
 /** Rotina interna declarada por um adaptador: o padrão (como aparece em Crons) + as capacidades. */
-interface CronJobDeclaration {
+export interface CronJobDeclaration {
     readonly job: CronJobConfig;
     readonly capabilities?: CronJobCapabilities;
 }
 /** Dias sem interação padrão das rotinas de limpeza. */
-declare const DEFAULT_SESSION_RETENTION_DAYS = 30;
-declare const SESSION_RETENTION_DAYS_MIN = 1;
-declare const SESSION_RETENTION_DAYS_MAX = 3650;
+export declare const DEFAULT_SESSION_RETENTION_DAYS = 30;
+export declare const SESSION_RETENTION_DAYS_MIN = 1;
+export declare const SESSION_RETENTION_DAYS_MAX = 3650;
 /** Dias efetivos da rotina (`retentionDays` salvo ou o padrão). */
-declare function jobRetentionDays(job: Pick<CronJobConfig, "retentionDays">): number;
+export declare function jobRetentionDays(job: Pick<CronJobConfig, "retentionDays">): number;
 /** Opções de escopo da rotina (`scope`). */
-declare const CRON_JOB_SCOPE_OPTIONS: readonly [{
+export declare const CRON_JOB_SCOPE_OPTIONS: readonly [{
     readonly value: "pending";
     readonly label: "Só pendentes";
 }, {
@@ -54,12 +53,10 @@ declare const CRON_JOB_SCOPE_OPTIONS: readonly [{
     readonly label: "Todas";
 }];
 /** Id da rotina nativa de verificação de status das integrações. */
-declare const HEALTH_CHECK_JOB_ID = "integrations-health-check";
-declare const DEFAULT_SCOPE_HELP = "\u201CS\u00F3 pendentes\u201D processa apenas o que falta ou est\u00E1 desatualizado; \u201CTodas\u201D reprocessa todo o escopo.";
-declare const DEFAULT_RETENTION_HELP = "Remove o que est\u00E1 sem intera\u00E7\u00E3o h\u00E1 esse n\u00FAmero de dias.";
+export declare const HEALTH_CHECK_JOB_ID = "integrations-health-check";
+export declare const DEFAULT_SCOPE_HELP = "\u201CS\u00F3 pendentes\u201D processa apenas o que falta ou est\u00E1 desatualizado; \u201CTodas\u201D reprocessa todo o escopo.";
+export declare const DEFAULT_RETENTION_HELP = "Remove o que est\u00E1 sem intera\u00E7\u00E3o h\u00E1 esse n\u00FAmero de dias.";
 /** Texto de ajuda de uma capacidade (o declarado ou o padrão). */
-declare function capabilityHelp(capability: boolean | {
+export declare function capabilityHelp(capability: boolean | {
     readonly help: string;
 } | undefined, fallback: string): string;
-
-export { CRON_JOB_SCOPE_OPTIONS, type CronJobCapabilities, type CronJobConfig, type CronJobDeclaration, type CronJobKind, type CronJobScope, DEFAULT_RETENTION_HELP, DEFAULT_SCOPE_HELP, DEFAULT_SESSION_RETENTION_DAYS, HEALTH_CHECK_JOB_ID, SESSION_RETENTION_DAYS_MAX, SESSION_RETENTION_DAYS_MIN, capabilityHelp, jobRetentionDays };

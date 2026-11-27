@@ -1,7 +1,4 @@
-import { IntegrationDefinition } from '../modules/core/definition.js';
-import '../modules/core/crons.js';
-import '../modules/core/schedule.js';
-import '../modules/core/fields.js';
+import { o as IntegrationDefinition } from '../definition-CqogNkQ0.js';
 
 /**
  * Integração API interna: documentação (OpenAPI servida pelo próprio app) e tokens de sistema dos

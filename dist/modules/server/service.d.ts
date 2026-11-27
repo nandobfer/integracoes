@@ -1,17 +1,11 @@
-import { IntegrationDefinition } from '../core/definition.js';
-import { CronJobConfig } from '../core/crons.js';
-import { IntegrationLogLine } from '../core/log-format.js';
-import { IntegrationUpdateInput } from '../core/schemas.js';
-import { IntegrationDetailDto, IntegrationListItemDto, CronJobStateDto, IntegrationHealthDto } from '../core/dto.js';
-import { ICronJobState, IIntegrationStatus } from '../mongoose/core-models.js';
-import '../core/fields.js';
-import '../core/schedule.js';
-import 'zod';
-import 'mongoose';
-import './secret-box.js';
-
-declare const INTEGRATION_AUDIT_ENTITY = "Integracao";
-declare class IntegrationUpdateError extends Error {
+import { type IntegrationDefinition } from "../core/definition";
+import type { CronJobConfig } from "../core/crons";
+import type { IntegrationLogLine } from "../core/log-format";
+import type { IntegrationUpdateInput } from "../core/schemas";
+import type { CronJobStateDto, IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto } from "../core/dto";
+import type { IIntegrationStatus, ICronJobState } from "../mongoose/core-models";
+export declare const INTEGRATION_AUDIT_ENTITY = "Integracao";
+export declare class IntegrationUpdateError extends Error {
     readonly status: 400 | 409;
     constructor(message: string, status?: 400 | 409);
 }
@@ -19,27 +13,25 @@ declare class IntegrationUpdateError extends Error {
  * Marcação de "em andamento" vale só dentro do limite do teste (+ folga): se a instância cair
  * no meio, a bolinha não fica girando para sempre.
  */
-declare const RUNNING_STALE_MS = 75000;
-declare function toHealth(status: Pick<IIntegrationStatus, "status" | "latencyMs" | "message" | "checkedAt" | "source" | "runningSince"> | null | undefined, now?: number): IntegrationHealthDto;
-declare function listIntegrations(): Promise<IntegrationListItemDto[]>;
-declare function toCronStateDto(state: ICronJobState, now?: number): CronJobStateDto;
+export declare const RUNNING_STALE_MS = 75000;
+export declare function toHealth(status: Pick<IIntegrationStatus, "status" | "latencyMs" | "message" | "checkedAt" | "source" | "runningSince"> | null | undefined, now?: number): IntegrationHealthDto;
+export declare function listIntegrations(): Promise<IntegrationListItemDto[]>;
+export declare function toCronStateDto(state: ICronJobState, now?: number): CronJobStateDto;
 /**
  * Rotinas cujo `nextRunAt` precisa ser recalculado ao salvar: ativas e (novas, religadas ou
  * com agendamento alterado). Desativadas ficam de fora — recalculam ao serem religadas.
  */
-declare function jobsToReschedule(previous: CronJobConfig[], next: CronJobConfig[]): CronJobConfig[];
-declare function getIntegrationDetail(id: string): Promise<IntegrationDetailDto>;
+export declare function jobsToReschedule(previous: CronJobConfig[], next: CronJobConfig[]): CronJobConfig[];
+export declare function getIntegrationDetail(id: string): Promise<IntegrationDetailDto>;
 /**
  * Aplica o PATCH. Segredos: `set` cifra, `clear` grava `null` (desliga, sem voltar ao ambiente),
  * ausente mantém. A auditoria registra QUAIS segredos mudaram, nunca os valores.
  */
-declare function updateIntegration(id: string, input: IntegrationUpdateInput, actorId: string): Promise<IntegrationDetailDto>;
+export declare function updateIntegration(id: string, input: IntegrationUpdateInput, actorId: string): Promise<IntegrationDetailDto>;
 /** Ações de uma integração ao ser ativada. Falha no gancho não desfaz a ativação. */
-declare function runIntegrationEnableHook(def: IntegrationDefinition, actorId: string): Promise<void>;
-declare function listIntegrationLogs(id: string, options?: {
+export declare function runIntegrationEnableHook(def: IntegrationDefinition, actorId: string): Promise<void>;
+export declare function listIntegrationLogs(id: string, options?: {
     after?: Date;
     limit?: number;
     scope?: string;
 }): Promise<IntegrationLogLine[]>;
-
-export { INTEGRATION_AUDIT_ENTITY, IntegrationUpdateError, RUNNING_STALE_MS, getIntegrationDetail, jobsToReschedule, listIntegrationLogs, listIntegrations, runIntegrationEnableHook, toCronStateDto, toHealth, updateIntegration };

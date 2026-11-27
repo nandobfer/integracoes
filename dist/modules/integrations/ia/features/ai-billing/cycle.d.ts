@@ -1,7 +1,5 @@
-import { SubscriptionBilling } from './schemas.js';
-import 'zod';
-
-interface SubscriptionCycle {
+import type { SubscriptionBilling } from "./schemas";
+export interface SubscriptionCycle {
     /** Primeiro dia do ciclo (`AAAA-MM-DD`, incluso). */
     start: string;
     /** Primeiro dia do ciclo seguinte (exclusivo). */
@@ -9,10 +7,8 @@ interface SubscriptionCycle {
     days: number;
 }
 /** Ciclo que contém o dia (`AAAA-MM-DD`, UTC). */
-declare function cycleFor(dateKey: string, renewalDay: number): SubscriptionCycle;
+export declare function cycleFor(dateKey: string, renewalDay: number): SubscriptionCycle;
 /** Mensalidade com IOF/spread, na moeda do plano. */
-declare function monthlyWithFees(billing: Pick<SubscriptionBilling, "amount" | "iofPercent">): number;
+export declare function monthlyWithFees(billing: Pick<SubscriptionBilling, "amount" | "iofPercent">): number;
 /** Cota de um dia do ciclo, na moeda do plano. */
-declare function dailyQuota(billing: Pick<SubscriptionBilling, "amount" | "iofPercent" | "renewalDay">, dateKey: string): number;
-
-export { type SubscriptionCycle, cycleFor, dailyQuota, monthlyWithFees };
+export declare function dailyQuota(billing: Pick<SubscriptionBilling, "amount" | "iofPercent" | "renewalDay">, dateKey: string): number;

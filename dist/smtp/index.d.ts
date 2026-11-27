@@ -1,5 +1,18 @@
-import '../modules/core/definition.js';
-export { SMTP_INTEGRATION_ID, SmtpValues, smtpIntegration } from '../modules/integrations/smtp/index.js';
-import '../modules/core/crons.js';
-import '../modules/core/schedule.js';
-import '../modules/core/fields.js';
+import { o as IntegrationDefinition } from '../definition-CqogNkQ0.js';
+
+/** Integração SMTP: envio de e-mails transacionais. */
+declare const SMTP_INTEGRATION_ID = "smtp";
+interface SmtpValues {
+    host?: string;
+    port: number;
+    user?: string;
+    from?: string;
+    password?: string;
+    [key: string]: unknown;
+}
+/** `fromPlaceholder`: exemplo do campo Remetente (ex.: `Opex <nao-responda@exemplo.com>`). */
+declare function smtpIntegration(options?: {
+    fromPlaceholder?: string;
+} & Partial<Omit<IntegrationDefinition, "id">>): IntegrationDefinition;
+
+export { SMTP_INTEGRATION_ID, type SmtpValues, smtpIntegration };

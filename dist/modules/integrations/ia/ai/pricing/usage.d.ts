@@ -1,12 +1,11 @@
-import { TokenBreakdown, TokenDetails } from './types.js';
-
+import type { TokenBreakdown, TokenDetails } from "./types";
 /**
  * Tokens separados de um passo a partir do `usage` da SDK `ai` v7 (módulo PURO, OPE-203; fonte única de todo o
  * consumo desde a OPE-205, com `tokensFromOpencode` para o OpenCode de sessão):
  * `inputTokenDetails.{noCacheTokens, cacheReadTokens, cacheWriteTokens}` e `outputTokenDetails.{textTokens, reasoningTokens}`.
  * Campo que o provedor não informa fica `null` (nunca zero).
  */
-interface SdkStepUsage {
+export interface SdkStepUsage {
     inputTokens?: number | undefined;
     outputTokens?: number | undefined;
     inputTokenDetails?: {
@@ -19,9 +18,9 @@ interface SdkStepUsage {
         reasoningTokens?: number | undefined;
     };
 }
-declare function tokensFromUsage(usage: SdkStepUsage | null | undefined): TokenBreakdown;
+export declare function tokensFromUsage(usage: SdkStepUsage | null | undefined): TokenBreakdown;
 /** Tokens de um passo do OpenCode de sessão (`session.step.ended`, OPE-205). */
-interface OpencodeStepTokens {
+export interface OpencodeStepTokens {
     /** Entrada SEM cache (o OpenCode 2.x separa o cache em `cache.read/write`). */
     input: number;
     /** Saída visível (sem o raciocínio). */
@@ -37,7 +36,5 @@ interface OpencodeStepTokens {
  * só vale com lido E escrito informados: com um deles faltando, os dois ficam não informados, porque `inputTokens`
  * do OpenCode é só a entrada sem cache e a entrada total não seria conhecida.
  */
-declare function tokensFromOpencode(tokens: OpencodeStepTokens): TokenBreakdown;
-declare function tokenDetailsOf(tokens: TokenBreakdown): TokenDetails;
-
-export { type OpencodeStepTokens, type SdkStepUsage, tokenDetailsOf, tokensFromOpencode, tokensFromUsage };
+export declare function tokensFromOpencode(tokens: OpencodeStepTokens): TokenBreakdown;
+export declare function tokenDetailsOf(tokens: TokenBreakdown): TokenDetails;

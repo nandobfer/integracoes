@@ -1,10 +1,7 @@
-import { IntegrationEnvironment, PublicFieldValue } from '../core/fields.js';
-import { EncryptedSecret } from './secret-box.js';
-import '../core/crons.js';
-import '../core/schedule.js';
-
+import type { IntegrationEnvironment, PublicFieldValue } from "../core/fields";
+import type { EncryptedSecret } from "./secret-box";
 /** Uma chave de API nomeada do chaveiro de uma integração. O segredo fica cifrado e nunca sai do servidor. */
-interface StoredApiKey {
+export interface StoredApiKey {
     id: string;
     name: string;
     secret: EncryptedSecret;
@@ -14,7 +11,7 @@ interface StoredApiKey {
     /** Plano de cobrança da chave (ausente = pago por uso). */
     billing?: unknown;
 }
-interface StoredIntegration {
+export interface StoredIntegration {
     integrationId: string;
     environment: IntegrationEnvironment;
     debugMode: boolean;
@@ -30,5 +27,3 @@ interface StoredIntegration {
     updatedAt?: Date;
     updatedBy?: string;
 }
-
-export type { StoredApiKey, StoredIntegration };

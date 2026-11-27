@@ -1,6 +1,4 @@
-import * as React from 'react';
-import { LucideIcon } from 'lucide-react';
-
+import type { LucideIcon } from "lucide-react";
 interface IconActionProps {
     icon: LucideIcon;
     label: string;
@@ -16,6 +14,5 @@ interface IconActionProps {
  * Botão de ícone com dica. Bloqueado, continua focável (`aria-disabled`) para a dica explicar o
  * motivo — botão `disabled` não recebe foco nem hover.
  */
-declare function IconAction({ icon: Icon, label, disabledReason, onClick, tone, busy, className }: IconActionProps): React.JSX.Element;
-
-export { IconAction };
+export declare function IconAction({ icon: Icon, label, disabledReason, onClick, tone, busy, className }: IconActionProps): import("react").JSX.Element;
+export {};

@@ -1,4 +1,4 @@
-interface JevUsageContext {
+export interface JevUsageContext {
     feature: string;
     subject: string | null;
 }
@@ -15,6 +15,5 @@ interface JevUsageRecord extends JevUsageContext {
     apiKeyId?: string | null;
 }
 /** Uma linha por requisição, antes do processamento de negócio. Falhas de telemetria não quebram IA. */
-declare function recordJevUsage(input: JevUsageRecord): Promise<void>;
-
-export { type JevUsageContext, recordJevUsage };
+export declare function recordJevUsage(input: JevUsageRecord): Promise<void>;
+export {};

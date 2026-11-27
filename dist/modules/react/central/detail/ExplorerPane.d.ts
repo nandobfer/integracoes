@@ -1,9 +1,4 @@
-import * as React from 'react';
-import { a as IntegrationId } from '../../../../definition-ELfpJZ_a.js';
-import '../../../../crons-C8xbExL1.js';
-import '../../../../schedule-nqa7kdJS.js';
-import '../../../../fields-PhumHk9B.js';
-
+import type { IntegrationId } from "../../../index";
 interface ExplorerPaneProps {
     id: IntegrationId;
     integrationName: string;
@@ -11,6 +6,5 @@ interface ExplorerPaneProps {
     onBack: () => void;
 }
 /** Explorador da API, que substitui o formulário na coluna da esquerda. */
-declare function ExplorerPane({ id, integrationName, swaggerUrl, onBack }: ExplorerPaneProps): React.JSX.Element;
-
-export { ExplorerPane };
+export declare function ExplorerPane({ id, integrationName, swaggerUrl, onBack }: ExplorerPaneProps): import("react").JSX.Element;
+export {};

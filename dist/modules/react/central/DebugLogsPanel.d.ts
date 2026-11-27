@@ -1,6 +1,4 @@
-import * as React from 'react';
-import { RefObject, ReactNode } from 'react';
-
+import type { ReactNode, RefObject } from "react";
 interface DebugLogsPanelProps {
     visible: boolean;
     debugHeight?: number | null;
@@ -15,6 +13,5 @@ interface DebugLogsPanelProps {
  * Coluna lateral de logs (integrações e plugins), aberta pelo botão de debug do título, fixa na área
  * visível. O `aside` fica na grade como placeholder; maximizar redimensiona só o Card.
  */
-declare function DebugLogsPanel({ visible, debugHeight, logsCardRef, panelId, testId, children }: DebugLogsPanelProps): React.JSX.Element;
-
-export { DebugLogsPanel };
+export declare function DebugLogsPanel({ visible, debugHeight, logsCardRef, panelId, testId, children }: DebugLogsPanelProps): import("react").JSX.Element;
+export {};

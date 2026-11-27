@@ -1,11 +1,5 @@
-import '../../../adapter-C1RKi1R9.js';
-import '../../server/tester.js';
-export { internalApiServer, testInternalApi } from '../../../internal-api/server.js';
-import '../../core/crons.js';
-import '../../core/schedule.js';
-import '../../core/definition.js';
-import '../../core/fields.js';
-import '../../core/registry.js';
-import '../../server/secret-box.js';
-import '../../server/store-types.js';
-import '../../core/log-format.js';
+import { type IntegrationServerAdapter } from "../../server/adapter";
+import { type IntegrationTester } from "../../server/tester";
+export declare const testInternalApi: IntegrationTester;
+/** Explorador: chama a própria aplicação SEM injetar credencial; quem explora informa o Bearer do token. */
+export declare function internalApiServer(extension?: Omit<IntegrationServerAdapter, "id" | "kind">): IntegrationServerAdapter;

@@ -1,16 +1,13 @@
-import { CronJobDeclaration, CronJobCapabilities } from './crons.js';
-import { IntegrationDefinition } from './definition.js';
-import './schedule.js';
-import './fields.js';
-
+import type { CronJobDeclaration, CronJobCapabilities } from "./crons";
+import type { IntegrationDefinition } from "./definition";
 /**
  * Registro de integrações de um app: a lista ordenada das definições (da biblioteca e do próprio
  * app). É o ponto único que a central, as rotas, a autorização dos canais e o agendador consomem.
  * Integrações criadas em tempo de execução (ex.: provedores de IA customizados) entram por
  * `withDynamic`, que devolve outro registro sem mudar o original.
  */
-declare const DEFAULT_INTEGRATIONS_BASE_PATH = "/integracoes";
-type IntegrationPathMatch = {
+export declare const DEFAULT_INTEGRATIONS_BASE_PATH = "/integracoes";
+export type IntegrationPathMatch = {
     kind: "list";
 } | {
     kind: "integration";
@@ -20,7 +17,7 @@ type IntegrationPathMatch = {
     kind: "redirect";
     to: string;
 };
-interface IntegrationRegistry {
+export interface IntegrationRegistry {
     readonly basePath: string;
     /** Todas as integrações ativas (inclusive filhas), na ordem do registro. */
     all(): readonly IntegrationDefinition[];
@@ -41,9 +38,7 @@ interface IntegrationRegistry {
     cronJobCapabilities(jobId: string): CronJobCapabilities;
     withDynamic(extra: readonly IntegrationDefinition[]): IntegrationRegistry;
 }
-declare function createIntegrationRegistry(options: {
+export declare function createIntegrationRegistry(options: {
     integrations: readonly IntegrationDefinition[];
     basePath?: string;
 }): IntegrationRegistry;
-
-export { DEFAULT_INTEGRATIONS_BASE_PATH, type IntegrationPathMatch, type IntegrationRegistry, createIntegrationRegistry };

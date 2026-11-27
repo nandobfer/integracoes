@@ -1,6 +1,5 @@
-import { z } from 'zod';
-
-declare const goStatusSchema: z.ZodObject<{
+import { z } from "zod";
+export declare const goStatusSchema: z.ZodObject<{
     product: z.ZodString;
     access: z.ZodObject<{
         startsAt: z.ZodISODateTime;
@@ -24,8 +23,8 @@ declare const goStatusSchema: z.ZodObject<{
         }, z.core.$strip>;
     }, z.core.$strip>;
 }, z.core.$strip>;
-type GoStatus = z.infer<typeof goStatusSchema>;
-declare const goModelsPageSchema: z.ZodObject<{
+export type GoStatus = z.infer<typeof goStatusSchema>;
+export declare const goModelsPageSchema: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         model: z.ZodString;
         totalCostMicroCents: z.ZodCoercedNumber<unknown>;
@@ -35,9 +34,7 @@ declare const goModelsPageSchema: z.ZodObject<{
         pageCount: z.ZodCoercedNumber<unknown>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
-declare const goCostByDaySchema: z.ZodArray<z.ZodObject<{
+export declare const goCostByDaySchema: z.ZodArray<z.ZodObject<{
     date: z.ZodString;
     totalCostMicroCents: z.ZodCoercedNumber<unknown>;
 }, z.core.$strip>>;
-
-export { type GoStatus, goCostByDaySchema, goModelsPageSchema, goStatusSchema };

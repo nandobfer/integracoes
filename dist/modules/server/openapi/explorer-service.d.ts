@@ -1,7 +1,5 @@
-import { ExplorerExecuteInput, ExplorerExecuteResult, ExplorerSpecDto, ExplorerOperation } from '../../core/openapi/types.js';
-
 type IntegrationId = string;
-
+import { type ExplorerExecuteInput, type ExplorerExecuteResult, type ExplorerOperation, type ExplorerSpecDto } from "../../core/openapi/types";
 /**
  * Explorador da documentação Swagger (OpenAPI 3.x) de uma integração.
  *
@@ -15,18 +13,17 @@ type IntegrationId = string;
  *   exceto o `Authorization` quando o adaptador declara `clientAuthorization` (API interna).
  * - Métodos que alteram dados geram auditoria (operação, status, usuário — sem o corpo).
  */
-declare const EXPLORE_TIMEOUT_MS = 30000;
-declare const EXPLORE_MAX_RESPONSE_BYTES: number;
-declare class ExplorerError extends Error {
+export declare const EXPLORE_TIMEOUT_MS = 30000;
+export declare const EXPLORE_MAX_RESPONSE_BYTES: number;
+export declare class ExplorerError extends Error {
     readonly status: 400 | 404 | 409 | 502 | 504;
     constructor(message: string, status?: 400 | 404 | 409 | 502 | 504);
 }
-declare function getExplorerSpec(id: IntegrationId, options?: {
+export declare function getExplorerSpec(id: IntegrationId, options?: {
     refresh?: boolean;
 }): Promise<ExplorerSpecDto>;
 /** Monta o caminho da operação: `{param}` obrigatório e codificado; sobras são recusadas. */
-declare function buildOperationPath(operation: ExplorerOperation, values?: Record<string, string>): string;
-declare function buildTargetUrl(baseUrl: string, path: string, query?: ExplorerExecuteInput["query"]): URL;
-declare function executeExplorerOperation(id: IntegrationId, input: ExplorerExecuteInput, actorId: string, signal?: AbortSignal): Promise<ExplorerExecuteResult>;
-
-export { EXPLORE_MAX_RESPONSE_BYTES, EXPLORE_TIMEOUT_MS, ExplorerError, buildOperationPath, buildTargetUrl, executeExplorerOperation, getExplorerSpec };
+export declare function buildOperationPath(operation: ExplorerOperation, values?: Record<string, string>): string;
+export declare function buildTargetUrl(baseUrl: string, path: string, query?: ExplorerExecuteInput["query"]): URL;
+export declare function executeExplorerOperation(id: IntegrationId, input: ExplorerExecuteInput, actorId: string, signal?: AbortSignal): Promise<ExplorerExecuteResult>;
+export {};

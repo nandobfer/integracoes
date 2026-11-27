@@ -1,6 +1,4 @@
-import * as React from 'react';
-import { E as ExplorerOperation, N as NormalizedSpec, a as ExplorerExecuteResult } from '../../../../types-Dm62VkUH.js';
-
+import { type ExplorerExecuteResult, type ExplorerOperation, type NormalizedSpec } from "../../../core/openapi/types";
 interface OperationPanelProps {
     operation: ExplorerOperation;
     schemas: NormalizedSpec["schemas"];
@@ -16,11 +14,10 @@ interface OperationPanelProps {
     /** Execução bloqueada (ex.: sem URL base) — o motivo aparece no botão. */
     blockedReason?: string;
 }
-declare function prettyBody(body: string, contentType: string | null): string;
+export declare function prettyBody(body: string, contentType: string | null): string;
 /**
  * Detalhe de uma operação: descrição, formulário de parâmetros gerado pelo schema, editor do
  * corpo (JSON com exemplo) e execução — com confirmação para métodos que alteram dados.
  */
-declare function OperationPanel({ operation, schemas, integrationName, onOpenSchema, execute, blockedReason }: OperationPanelProps): React.JSX.Element;
-
-export { OperationPanel, prettyBody };
+export declare function OperationPanel({ operation, schemas, integrationName, onOpenSchema, execute, blockedReason }: OperationPanelProps): import("react").JSX.Element;
+export {};

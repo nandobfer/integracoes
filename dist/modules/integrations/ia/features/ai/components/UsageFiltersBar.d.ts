@@ -1,7 +1,5 @@
-import * as React from 'react';
-import { U as UsageKeyOption } from '../../../../../../usage-key-filter-BeOmL4m_.js';
-import { UsageRange } from '../hooks/useUsageRange.js';
-
+import type { UsageKeyOption } from "../usage-key-filter";
+import type { UsageRange } from "../hooks/useUsageRange";
 interface UsageFiltersBarProps {
     range: UsageRange;
     onRangeChange: (next: UsageRange) => void;
@@ -13,6 +11,5 @@ interface UsageFiltersBarProps {
     } | null;
 }
 /** Filtros dos painéis de consumo: período (padrão Último mês) e, com chaveiro, a chave de API — ambos na URL. */
-declare function UsageFiltersBar({ range, onRangeChange, keyFilter }: UsageFiltersBarProps): React.JSX.Element;
-
-export { UsageFiltersBar };
+export declare function UsageFiltersBar({ range, onRangeChange, keyFilter }: UsageFiltersBarProps): import("react").JSX.Element;
+export {};

@@ -1,12 +1,7 @@
-import { IntegrationDefinition } from '../core/definition.js';
-import { IntegrationEnvironment, PublicFieldDef, PublicFieldValue } from '../core/fields.js';
-import { SecretSource } from '../core/dto.js';
-import { StoredIntegration, StoredApiKey } from './store-types.js';
-import '../core/crons.js';
-import '../core/schedule.js';
-import '../core/log-format.js';
-import './secret-box.js';
-
+import { type IntegrationDefinition } from "../core/definition";
+import { type IntegrationEnvironment, type PublicFieldDef, type PublicFieldValue } from "../core/fields";
+import type { SecretSource } from "../core/dto";
+import type { StoredApiKey, StoredIntegration } from "./store-types";
 /**
  * Resolvedor de configuração das integrações — SOMENTE servidor.
  *
@@ -14,7 +9,7 @@ import './secret-box.js';
  * Segredos: valor cifrado no banco (decifrado aqui) → ambiente. Um segredo limpo explicitamente
  * (`null` no banco) NÃO cai no ambiente: limpar significa desligar.
  */
-interface ResolvedIntegration<Values = Record<string, unknown>> {
+export interface ResolvedIntegration<Values = Record<string, unknown>> {
     id: string;
     environment: IntegrationEnvironment;
     debugMode: boolean;
@@ -29,36 +24,34 @@ interface ResolvedIntegration<Values = Record<string, unknown>> {
     secretErrors: string[];
     stored: boolean;
 }
-declare function coercePublicValue(field: PublicFieldDef, raw: unknown): PublicFieldValue | undefined;
+export declare function coercePublicValue(field: PublicFieldDef, raw: unknown): PublicFieldValue | undefined;
 /** Valor efetivo de um campo público, com a precedência banco → env → default. */
-declare function resolvePublicField(field: PublicFieldDef, stored: StoredIntegration | null): PublicFieldValue | undefined;
+export declare function resolvePublicField(field: PublicFieldDef, stored: StoredIntegration | null): PublicFieldValue | undefined;
 /** Chave principal do chaveiro (`null` sem chaveiro, sem principal ou com o id inexistente). */
-declare function activeApiKeyOf(stored: Pick<StoredIntegration, "apiKeys" | "activeApiKeyId"> | null): StoredApiKey | null;
+export declare function activeApiKeyOf(stored: Pick<StoredIntegration, "apiKeys" | "activeApiKeyId"> | null): StoredApiKey | null;
 /**
  * Chaves em uso no rodízio, da mais antiga para a mais nova. Sem principal válida: `[]` (não
  * configurado). A principal sempre entra; ids que não existem mais saem; sem o campo, o rodízio é só
  * a principal.
  */
-declare function selectedApiKeysOf(stored: Pick<StoredIntegration, "apiKeys" | "activeApiKeyId" | "selectedApiKeyIds"> | null): StoredApiKey[];
-declare function buildResolvedIntegration<Values = Record<string, unknown>>(def: IntegrationDefinition, stored: StoredIntegration | null): ResolvedIntegration<Values>;
+export declare function selectedApiKeysOf(stored: Pick<StoredIntegration, "apiKeys" | "activeApiKeyId" | "selectedApiKeyIds"> | null): StoredApiKey[];
+export declare function buildResolvedIntegration<Values = Record<string, unknown>>(def: IntegrationDefinition, stored: StoredIntegration | null): ResolvedIntegration<Values>;
 /**
  * Todos os campos obrigatórios preenchidos (públicos visíveis fora de card e segredos legíveis)?
  * Não diz se a conexão funciona — isso é o status do teste.
  */
-declare function isIntegrationConfigured(def: Pick<IntegrationDefinition, "publicFields" | "secretFields">, resolved: Pick<ResolvedIntegration, "values" | "secretSources" | "secretErrors">): boolean;
-declare function getIntegration<Values = Record<string, unknown>>(id: string): Promise<ResolvedIntegration<Values>>;
+export declare function isIntegrationConfigured(def: Pick<IntegrationDefinition, "publicFields" | "secretFields">, resolved: Pick<ResolvedIntegration, "values" | "secretSources" | "secretErrors">): boolean;
+export declare function getIntegration<Values = Record<string, unknown>>(id: string): Promise<ResolvedIntegration<Values>>;
 /** Documentação servida pela própria aplicação (`managedSwaggerPath`): URL interna + caminho. */
-declare function managedSwaggerUrl(def: Pick<IntegrationDefinition, "managedSwaggerPath">): Promise<string | undefined>;
-declare function getIntegrationConfig<Values = Record<string, unknown>>(id: string): Promise<Values>;
+export declare function managedSwaggerUrl(def: Pick<IntegrationDefinition, "managedSwaggerPath">): Promise<string | undefined>;
+export declare function getIntegrationConfig<Values = Record<string, unknown>>(id: string): Promise<Values>;
 /** URL padrão para o servidor chamar a si mesmo: a porta do processo. */
-declare function defaultInternalBaseUrl(): string;
+export declare function defaultInternalBaseUrl(): string;
 /** Id da integração Crons (dona da URL base interna). */
-declare const CRONS_INTEGRATION_ID = "crons";
+export declare const CRONS_INTEGRATION_ID = "crons";
 /**
  * URL para o servidor chamar a si mesmo (crons e teste da API interna), já com o subcaminho público
  * (`basePath`): os chamadores só acrescentam `/api/...`. Vem do campo `internalBaseUrl` da
  * integração Crons, quando registrada.
  */
-declare function getInternalBaseUrl(): Promise<string>;
-
-export { CRONS_INTEGRATION_ID, type ResolvedIntegration, activeApiKeyOf, buildResolvedIntegration, coercePublicValue, defaultInternalBaseUrl, getIntegration, getIntegrationConfig, getInternalBaseUrl, isIntegrationConfigured, managedSwaggerUrl, resolvePublicField, selectedApiKeysOf };
+export declare function getInternalBaseUrl(): Promise<string>;

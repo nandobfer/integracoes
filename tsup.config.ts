@@ -79,7 +79,7 @@ const moduleName = (file: string) => `modules/${relative(SRC, file).replace(/\.t
 const files = walk(SRC)
 const moduleEntries = (wanted: (kind: Kind) => boolean) => Object.fromEntries(files.filter((file) => wanted(kindOf(file))).map((file) => [moduleName(file), file]))
 
-const serverEntries = {
+const mainServerEntries = {
     index: "src/index.ts",
     "server/index": "src/server/index.ts",
     "mongoose/index": "src/mongoose/index.ts",
@@ -98,17 +98,17 @@ const serverEntries = {
     "internal-api/server": "src/integrations/internal-api/server.ts",
     "ia/index": "src/integrations/ia/index.ts",
     "ia/server": "src/integrations/ia/server.ts",
-    ...moduleEntries((kind) => kind !== "client"),
 }
+const serverEntries = { ...mainServerEntries, ...moduleEntries((kind) => kind !== "client") }
 
-const clientEntries = {
+const mainClientEntries = {
     "react/index": "src/react/index.ts",
     "pusher/react": "src/integrations/pusher/react.ts",
     "crons/react": "src/integrations/crons/react.tsx",
     "internal-api/react": "src/integrations/internal-api/react.tsx",
     "ia/react": "src/integrations/ia/react.tsx",
-    ...moduleEntries((kind) => kind === "client"),
 }
+const clientEntries = { ...mainClientEntries, ...moduleEntries((kind) => kind === "client") }
 
 /** No bloco cliente, módulos puros vêm do bloco servidor (`@nandobfer/integracoes/modules/...`). */
 const pureFromServerBlock: NonNullable<Options["esbuildPlugins"]>[number] = {
@@ -127,7 +127,8 @@ export default defineConfig([
     {
         entry: serverEntries,
         format: ["esm"],
-        dts: true,
+        // Tipos dos subpaths principais aqui; os de `modules/*` saem do `tsc -p tsconfig.modules.json` (um arquivo por módulo).
+        dts: { entry: mainServerEntries },
         clean: true,
         sourcemap: false,
         splitting: true,
@@ -139,7 +140,7 @@ export default defineConfig([
     {
         entry: clientEntries,
         format: ["esm"],
-        dts: true,
+        dts: { entry: mainClientEntries },
         sourcemap: false,
         splitting: true,
         // Sem treeshake (rollup): ele descarta as diretivas e o banner "use client" sumiria.

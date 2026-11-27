@@ -1,7 +1,5 @@
-import * as React from 'react';
-import { ReactNode } from 'react';
-import { LucideIcon } from 'lucide-react';
-
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 interface EmptyStateProps {
     icon?: LucideIcon;
     title: string;
@@ -11,6 +9,5 @@ interface EmptyStateProps {
     children?: ReactNode;
 }
 /** Estado vazio padrão: ícone + texto pt-BR + ação opcional. */
-declare function EmptyState({ icon: Icon, title, description, actionLabel, onAction, children }: EmptyStateProps): React.JSX.Element;
-
-export { EmptyState };
+export declare function EmptyState({ icon: Icon, title, description, actionLabel, onAction, children }: EmptyStateProps): import("react").JSX.Element;
+export {};

@@ -2,14 +2,14 @@
  * DTOs compartilhados das assinaturas lidas por ciclo (OpenCode Go, OPE-167; Command Code, OPE-190): medidores em %,
  * previsão e o gráfico de um ciclo. Só números e datas: nenhum dado de pagamento.
  */
-interface UsageMeterDto<Id extends string = string> {
+export interface UsageMeterDto<Id extends string = string> {
     id: Id;
     label: string;
     /** Percentual usado com uma casa (truncado), 0 a 100+. */
     percent: number;
     resetsAt: string | null;
 }
-interface UsageForecastDto {
+export interface UsageForecastDto {
     /** Média diária do ciclo em pontos percentuais. */
     dailyAverage: number | null;
     /** % previsto até a renovação (pode passar de 100); `null` sem previsão. */
@@ -17,7 +17,7 @@ interface UsageForecastDto {
     /** Quando a previsão cruza o teto (100%), se for antes da renovação. */
     crossesAt: string | null;
 }
-interface CycleChartPointDto {
+export interface CycleChartPointDto {
     /** Instante do ponto (ms): início do ciclo, fim de cada dia UTC, "agora" ou a renovação. */
     t: number;
     /** Dia UTC `YYYY-MM-DD` a que o ponto se refere. */
@@ -31,7 +31,7 @@ interface CycleChartPointDto {
     /** Previsão daquele dia (média diária × fração do dia que cai na previsão); `null` no trecho do uso real. */
     dayForecast: number | null;
 }
-interface CycleChartDto {
+export interface CycleChartDto {
     /** Ciclo exibido (um por vez): o atual ou o anterior que contém o fim do filtro. */
     cycle: {
         startsAt: string;
@@ -65,7 +65,7 @@ interface CycleChartDto {
     historyFrom: string;
 }
 /** O que o cabeçalho do card consome (% do mês, renovação, previsão e o valor em US$ discreto). */
-interface UsageHeaderView {
+export interface UsageHeaderView {
     monthPercent: number | null;
     limitReached: boolean;
     forecast: UsageForecastDto | null;
@@ -74,5 +74,3 @@ interface UsageHeaderView {
         endsAt: string;
     } | null;
 }
-
-export type { CycleChartDto, CycleChartPointDto, UsageForecastDto, UsageHeaderView, UsageMeterDto };

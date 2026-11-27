@@ -1,8 +1,6 @@
-import * as React from 'react';
-import { ReactNode } from 'react';
-import { LucideIcon } from 'lucide-react';
-
-interface IntegrationTabDef<T extends string> {
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+export interface IntegrationTabDef<T extends string> {
     id: T;
     label: string;
     icon: LucideIcon;
@@ -21,6 +19,5 @@ interface IntegrationTabsProps<T extends string> {
     children: ReactNode;
 }
 /** Abas da página de uma integração, com troca animada e confirmação de descarte. */
-declare function IntegrationTabs<T extends string>({ tabs, active, onSelect, pendingTab, onConfirmDiscard, onCancelDiscard, label, children }: IntegrationTabsProps<T>): React.JSX.Element;
-
-export { type IntegrationTabDef, IntegrationTabs };
+export declare function IntegrationTabs<T extends string>({ tabs, active, onSelect, pendingTab, onConfirmDiscard, onCancelDiscard, label, children }: IntegrationTabsProps<T>): import("react").JSX.Element;
+export {};

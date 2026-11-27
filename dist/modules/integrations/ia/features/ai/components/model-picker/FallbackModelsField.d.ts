@@ -1,18 +1,5 @@
-import * as React from 'react';
-import { b as AiModelDto } from '../../../../../../../providers-CEVJvx5c.js';
-import { z } from 'zod';
-import '../../../../../../../definition-ELfpJZ_a.js';
-import '../../../../../../../crons-C8xbExL1.js';
-import '../../../../../../../schedule-nqa7kdJS.js';
-import '../../../../../../../fields-PhumHk9B.js';
-
-/** Um modelo (`provedor/modelo`) e a variante — item da lista de fallback. */
-declare const modelChoiceSchema: z.ZodObject<{
-    model: z.ZodString;
-    variant: z.ZodNullable<z.ZodString>;
-}, z.core.$strip>;
-type ModelChoice = z.infer<typeof modelChoiceSchema>;
-
+import type { AiModelDto } from "../../../../ai/providers";
+import { type ModelChoice } from "../../model-fallbacks";
 interface FallbackModelsFieldProps {
     id: string;
     value: ModelChoice[];
@@ -28,17 +15,16 @@ interface FallbackModelsFieldProps {
     };
 }
 /** Problema de um item da lista (mesma regra do schema): igual ao principal ou repetido. */
-declare function fallbackIssue(list: ModelChoice[], index: number, primary: {
+export declare function fallbackIssue(list: ModelChoice[], index: number, primary: {
     model: string | null;
     variant: string | null;
 }): string | null;
 /** Texto curto da lista ("GPT-5 (high) → DeepSeek V3"), para o resumo herdado. */
-declare function describeFallbacks(list: ModelChoice[] | null | undefined, models?: AiModelDto[]): string;
+export declare function describeFallbacks(list: ModelChoice[] | null | undefined, models?: AiModelDto[]): string;
 /**
  * Lista ordenada de modelos de fallback do OpenCode (até 5): tentados em ordem quando o modelo
  * principal (ou o anterior da lista) falha no provedor. Ordem por arrastar (dnd-kit). Compartilhada
  * pelas mesas, agentes (Adversário, Arquiteto, Revisor, Refinador, Maddox) e rotineiros (OPE-181).
  */
-declare function FallbackModelsField({ id, value, onChange, models, primary }: FallbackModelsFieldProps): React.JSX.Element;
-
-export { FallbackModelsField, describeFallbacks, fallbackIssue };
+export declare function FallbackModelsField({ id, value, onChange, models, primary }: FallbackModelsFieldProps): import("react").JSX.Element;
+export {};

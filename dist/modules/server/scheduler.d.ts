@@ -1,14 +1,4 @@
-import { CronJobConfig } from '../core/crons.js';
-import { i as InternalJobRunner } from '../../adapter-C1RKi1R9.js';
-import '../core/schedule.js';
-import '../core/definition.js';
-import '../core/fields.js';
-import '../core/registry.js';
-import './secret-box.js';
-import './tester.js';
-import '../core/log-format.js';
-import './store-types.js';
-
+import type { CronJobConfig } from "../core/crons";
 /**
  * Agendador interno dos crons.
  *
@@ -25,23 +15,24 @@ import './store-types.js';
  * agendador automático fica desligado: o tick periódico não inicia e os ticks (inclusive o sob demanda)
  * devolvem `skipped: "preview"`. Só o disparo manual ("Executar agora", `runJobNow`) roda.
  */
-declare const SCHEDULER_TICK_MS = 60000;
+export declare const SCHEDULER_TICK_MS = 60000;
 /** Tick rápido das rotinas em segundos (o menor intervalo aceito é igual a ele). */
-declare const FAST_SCHEDULER_TICK_MS = 10000;
+export declare const FAST_SCHEDULER_TICK_MS = 10000;
 /** Lease máximo de uma execução. Passado o prazo, outra instância pode assumir. */
-declare const JOB_LEASE_MS: number;
+export declare const JOB_LEASE_MS: number;
 /** Lease das rotinas em segundos: uma leitura travada não segura a rotina por 15 min. */
-declare const FAST_JOB_LEASE_MS = 60000;
-
+export declare const FAST_JOB_LEASE_MS = 60000;
+import type { InternalJobRunner } from "./adapter";
+export type { InternalJobRunner };
 /** Registra (ou troca) o executor de uma rotina interna. Os adaptadores declaram os seus em `jobs`. */
-declare function registerInternalJob(id: string, runner: InternalJobRunner): void;
+export declare function registerInternalJob(id: string, runner: InternalJobRunner): void;
 /**
  * Instante de referência do tick para (re)calcular `nextRunAt`: 1 ms antes do minuto atual.
  * O tick roda em hh:mm:01, então calcular "a partir de agora" pularia a rotina agendada para
  * o próprio minuto (edição para 08:51 processada às 08:51:01 cairia em amanhã). Não há
  * execução dupla: quem reivindica já avança `nextRunAt` a partir do instante real.
  */
-declare function tickReference(now: Date, step?: number): Date;
+export declare function tickReference(now: Date, step?: number): Date;
 /**
  * Garante UM documento de estado por rotina e recalcula `nextRunAt` quando o agendamento foi
  * editado (em outra instância, ou antes de o salvamento recalcular).
@@ -51,7 +42,7 @@ declare function tickReference(now: Date, step?: number): Date;
  * a cada tick quando o agendamento NÃO mudou. Corrida entre instâncias no upsert gera E11000
  * (índice único de `jobId`) — inofensivo, outra já criou.
  */
-declare function syncJobState(job: CronJobConfig, now: Date): Promise<void>;
+export declare function syncJobState(job: CronJobConfig, now: Date): Promise<void>;
 /**
  * Recalcula já o `nextRunAt` das rotinas indicadas, a partir de `now` (instante do
  * salvamento). Chamado por `updateIntegration("crons")` para que a próxima execução reflita
@@ -59,12 +50,12 @@ declare function syncJobState(job: CronJobConfig, now: Date): Promise<void>;
  * imediato por um `nextRunAt` antigo. Uma execução em andamento não é afetada: o lease e o
  * `finishJob` não dependem de `nextRunAt`.
  */
-declare function rescheduleJobs(jobs: CronJobConfig[], now?: Date): Promise<void>;
-declare class CronJobRunError extends Error {
+export declare function rescheduleJobs(jobs: CronJobConfig[], now?: Date): Promise<void>;
+export declare class CronJobRunError extends Error {
     readonly status: 404 | 409;
     constructor(message: string, status: 404 | 409);
 }
-interface ManualRunResult {
+export interface ManualRunResult {
     ok: boolean;
     message: string;
     durationMs: number;
@@ -77,23 +68,21 @@ interface ManualRunResult {
  * desativada e com o agendador desligado — a execução manual independe do agendamento.
  * Falha da rotina não lança: volta `ok: false` e fica gravada no estado, como no tick.
  */
-declare function runJobNow(jobId: string, now?: Date): Promise<ManualRunResult>;
-interface TickResult {
+export declare function runJobNow(jobId: string, now?: Date): Promise<ManualRunResult>;
+export interface TickResult {
     skipped?: "disabled" | "preview";
     executed: string[];
 }
-declare function runSchedulerTick(now?: Date): Promise<TickResult>;
+export declare function runSchedulerTick(now?: Date): Promise<TickResult>;
 /**
  * Tick rápido (a cada `FAST_SCHEDULER_TICK_MS`): só as rotinas ativas com intervalo em segundos. Mesmo
  * lease do tick de minuto (no máximo uma execução entre instâncias), sem os ganchos do tick de minuto.
  */
-declare function runFastSchedulerTick(now?: Date): Promise<TickResult>;
+export declare function runFastSchedulerTick(now?: Date): Promise<TickResult>;
 /**
  * Registra os executores das rotinas internas declaradas pelos adaptadores (`jobs`). Idempotente.
  * Chamado pelo tick periódico (`startCronScheduler`) e pelo disparo sob demanda.
  */
-declare function registerBuiltInJobs(): void;
+export declare function registerBuiltInJobs(): void;
 /** Inicia o tick periódico. Idempotente; chamado em `instrumentation.ts`. */
-declare function startCronScheduler(): void;
-
-export { CronJobRunError, FAST_JOB_LEASE_MS, FAST_SCHEDULER_TICK_MS, InternalJobRunner, JOB_LEASE_MS, type ManualRunResult, SCHEDULER_TICK_MS, type TickResult, registerBuiltInJobs, registerInternalJob, rescheduleJobs, runFastSchedulerTick, runJobNow, runSchedulerTick, startCronScheduler, syncJobState, tickReference };
+export declare function startCronScheduler(): void;

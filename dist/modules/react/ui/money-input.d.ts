@@ -1,5 +1,4 @@
-import * as React from 'react';
-
+import * as React from "react";
 interface MoneyInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> {
     value: number | null | undefined;
     onChange: (value: number) => void;
@@ -12,6 +11,5 @@ interface MoneyInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElemen
  * Smart Desk (`MarketProposalDialog`): prefixo "R$", `formatNumberBR` na exibição e
  * `parseBankingInputBR` na digitação (os dígitos entram pelos centavos).
  */
-declare const MoneyInput: React.ForwardRefExoticComponent<MoneyInputProps & React.RefAttributes<HTMLInputElement>>;
-
-export { MoneyInput };
+export declare const MoneyInput: React.ForwardRefExoticComponent<MoneyInputProps & React.RefAttributes<HTMLInputElement>>;
+export {};

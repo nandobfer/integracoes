@@ -1,5 +1,4 @@
-import { NormalizedSpec, SchemaNode, HttpMethod } from '../../core/openapi/types.js';
-
+import { type HttpMethod, type NormalizedSpec, type SchemaNode } from "../../core/openapi/types";
 /**
  * Normaliza uma especificação OpenAPI 3.0/3.1 (JSON já parseado) para o explorador.
  *
@@ -10,18 +9,17 @@ import { NormalizedSpec, SchemaNode, HttpMethod } from '../../core/openapi/types
  *   execução é sempre esta, que é única por definição).
  * - Swagger 2.0 e qualquer coisa que não seja OpenAPI 3.x são recusados com mensagem em pt-BR.
  */
-declare class OpenApiSpecError extends Error {
+export declare class OpenApiSpecError extends Error {
     constructor(message: string);
 }
 type Json = Record<string, unknown>;
 /** Resolve um JSON Pointer local (`#/a/b~1c`). */
-declare function resolvePointer(doc: Json, ref: string): unknown;
-declare function schemaNameFromRef(ref: string): string | undefined;
+export declare function resolvePointer(doc: Json, ref: string): unknown;
+export declare function schemaNameFromRef(ref: string): string | undefined;
 /** Converte um schema cru em `SchemaNode`. */
-declare function normalizeSchema(doc: Json, raw: unknown, depth?: number, allOfSeen?: Set<string>): SchemaNode;
+export declare function normalizeSchema(doc: Json, raw: unknown, depth?: number, allOfSeen?: Set<string>): SchemaNode;
 /** Prefere JSON (`application/json` ou `*+json`); senão o primeiro tipo declarado. */
-declare function pickContentType(types: string[]): string | undefined;
-declare function operationKey(method: HttpMethod, path: string): string;
-declare function parseOpenApiSpec(input: unknown): NormalizedSpec;
-
-export { OpenApiSpecError, normalizeSchema, operationKey, parseOpenApiSpec, pickContentType, resolvePointer, schemaNameFromRef };
+export declare function pickContentType(types: string[]): string | undefined;
+export declare function operationKey(method: HttpMethod, path: string): string;
+export declare function parseOpenApiSpec(input: unknown): NormalizedSpec;
+export {};

@@ -1,6 +1,4 @@
-import { StoredAiKeyBilling, AiBillingMode } from './schemas.js';
-import 'zod';
-
+import { type AiBillingMode, type StoredAiKeyBilling } from "./schemas";
 /**
  * Custo efetivo das chamadas de IA (módulo PURO, OPE-203), derivado na leitura a partir do custo de tabela gravado
  * e do plano da chave que respondeu — alterar o plano recalcula o efetivo sem tocar no custo de tabela.
@@ -13,7 +11,7 @@ import 'zod';
  *   sem o total da API: efetivo desconhecido ("Parcial", com o motivo).
  * - Valores em R$ pela PTAX do dia do passo (Brasília); sem cotação, o R$ fica desconhecido (nunca zero).
  */
-interface CostStepInput {
+export interface CostStepInput {
     id: string;
     at: Date;
     provider: string;
@@ -26,21 +24,21 @@ interface CostStepInput {
     /** Go: uso extra cobrado à parte (`usage.cost`). */
     extraUsd: number | null;
 }
-interface KeyBillingInfo {
+export interface KeyBillingInfo {
     keyId: string;
     name: string;
     provider: string;
     billing: StoredAiKeyBilling;
 }
 /** Uso total do dia na assinatura da chave. */
-type SubscriptionDayTotal = {
+export type SubscriptionDayTotal = {
     kind: "api";
     total: number | null;
 } | {
     kind: "routine";
     total: number;
 };
-interface BillingLookup {
+export interface BillingLookup {
     key(keyId: string): KeyBillingInfo | null;
     /** PTAX (venda) do dia `AAAA-MM-DD` (Brasília). */
     fx(dateKey: string): number | null;
@@ -48,7 +46,7 @@ interface BillingLookup {
     /** Créditos esgotados pela soma do Opex (instante a partir do qual não cobrem mais). */
     creditsExhaustedAt(keyId: string): Date | null;
 }
-interface StepCost {
+export interface StepCost {
     listUsd: number | null;
     listBrl: number | null;
     effectiveUsd: number | null;
@@ -61,9 +59,9 @@ interface StepCost {
     notices: string[];
 }
 /** Provedores cuja assinatura tem API de cota (o total do dia vem dela). */
-declare const SUBSCRIPTION_API_PROVIDERS: readonly string[];
-declare function stepEffectiveCost(step: CostStepInput, lookup: BillingLookup): StepCost;
-interface CostTotals {
+export declare const SUBSCRIPTION_API_PROVIDERS: readonly string[];
+export declare function stepEffectiveCost(step: CostStepInput, lookup: BillingLookup): StepCost;
+export interface CostTotals {
     listUsd: number | null;
     listBrl: number | null;
     effectiveUsd: number | null;
@@ -80,12 +78,10 @@ interface CostTotals {
     notices: string[];
     steps: number;
 }
-declare function emptyTotals(): CostTotals;
+export declare function emptyTotals(): CostTotals;
 /** Soma de passos: só os valores conhecidos entram; o total vira "Parcial" quando falta algum. */
-declare function sumStepCosts(costs: readonly StepCost[]): CostTotals;
+export declare function sumStepCosts(costs: readonly StepCost[]): CostTotals;
 /** Junta totais já somados (ex.: execuções de um dia). */
-declare function mergeTotals(list: readonly CostTotals[]): CostTotals;
+export declare function mergeTotals(list: readonly CostTotals[]): CostTotals;
 /** `SUBSCRIPTION_API_PROVIDERS` inclui o provedor? */
-declare function hasSubscriptionApi(provider: string): boolean;
-
-export { type BillingLookup, type CostStepInput, type CostTotals, type KeyBillingInfo, SUBSCRIPTION_API_PROVIDERS, type StepCost, type SubscriptionDayTotal, emptyTotals, hasSubscriptionApi, mergeTotals, stepEffectiveCost, sumStepCosts };
+export declare function hasSubscriptionApi(provider: string): boolean;

@@ -1,5 +1,2 @@
-import { MotionProps } from 'framer-motion';
-
-declare const dialogPanelMotion: MotionProps;
-
-export { dialogPanelMotion };
+import type { MotionProps } from "framer-motion";
+export declare const dialogPanelMotion: MotionProps;

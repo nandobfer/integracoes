@@ -1,11 +1,5 @@
-import * as React from 'react';
-import { a as CronJobConfig } from '../../../crons-C8xbExL1.js';
-import { C as CronJobStateDto } from '../../../dto-Cl-HaLTZ.js';
-import '../../../schedule-nqa7kdJS.js';
-import '../../../definition-ELfpJZ_a.js';
-import '../../../fields-PhumHk9B.js';
-import '../../../log-format-0j9xpxM5.js';
-
+import type { CronJobConfig } from "../../index";
+import type { CronJobStateDto } from "../../core/dto";
 interface CronJobsEditorProps {
     value: CronJobConfig[];
     onChange: (value: CronJobConfig[]) => void;
@@ -19,7 +13,7 @@ interface CronJobsEditorProps {
     hiddenJobIds?: ReadonlySet<string>;
 }
 /** Motivo para "Executar agora" estar indisponível, ou `null` quando pode executar. */
-declare function runNowBlockReason(job: CronJobConfig, savedJobs: CronJobConfig[], canRun: boolean, running: boolean): string | null;
+export declare function runNowBlockReason(job: CronJobConfig, savedJobs: CronJobConfig[], canRun: boolean, running: boolean): string | null;
 /**
  * Lista das rotinas do agendador. Rotinas HTTP chamam uma rota da própria aplicação; rotinas
  * internas (ex.: verificação de status) só têm agendamento e podem ser desativadas.
@@ -28,6 +22,5 @@ declare function runNowBlockReason(job: CronJobConfig, savedJobs: CronJobConfig[
  * da linha com a próxima e a última execução. Ao expandir, aparecem os campos de configuração. A
  * busca filtra a exibição sem mexer no rascunho: editar/excluir agem sobre a rotina original.
  */
-declare function CronJobsEditor({ value, onChange, states, disabled, savedJobs, canRun, hiddenJobIds }: CronJobsEditorProps): React.JSX.Element;
-
-export { CronJobsEditor, runNowBlockReason };
+export declare function CronJobsEditor({ value, onChange, states, disabled, savedJobs, canRun, hiddenJobIds }: CronJobsEditorProps): import("react").JSX.Element;
+export {};

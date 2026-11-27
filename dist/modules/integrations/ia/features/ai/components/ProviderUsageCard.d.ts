@@ -1,13 +1,4 @@
-import * as React from 'react';
-import { A as AiApiKeyProviderId } from '../../../../../../api-keys-Dgem17Ae.js';
-import 'zod';
-import '../../../../../../providers-CEVJvx5c.js';
-import '../../../../../../definition-ELfpJZ_a.js';
-import '../../../../../../crons-C8xbExL1.js';
-import '../../../../../../schedule-nqa7kdJS.js';
-import '../../../../../../fields-PhumHk9B.js';
-import '../../../../../../schemas-B6jUdScO.js';
-
+import type { AiApiKeyProviderId } from "../api-keys";
 interface ProviderUsageCardProps {
     /** Provedor consultado: `opencode` ou um dos provedores diretos (Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go). */
     provider: string;
@@ -29,6 +20,5 @@ interface ProviderUsageCardProps {
  * recurso com o total e notas de cobertura. Métricas ausentes aparecem como `—`; totais parciais
  * são sinalizados, nunca apresentados como medição completa.
  */
-declare function ProviderUsageCard({ provider, title, description, firstColumnLabel, emptyTitle, showCost, showCoverage, keyFilter, hideFilters }: ProviderUsageCardProps): React.JSX.Element;
-
-export { ProviderUsageCard };
+export declare function ProviderUsageCard({ provider, title, description, firstColumnLabel, emptyTitle, showCost, showCoverage, keyFilter, hideFilters }: ProviderUsageCardProps): import("react").JSX.Element;
+export {};

@@ -1,14 +1,13 @@
-import { UsageMeterDto, UsageForecastDto, CycleChartDto } from '../subscription-usage/types.js';
-import { CcMeterId } from './constants.js';
-
+import type { CycleChartDto, UsageForecastDto, UsageMeterDto } from "../subscription-usage/types";
+import type { CcMeterId } from "./constants";
 /**
  * DTO da assinatura Command Code (OPE-190). Só ciclo, medidores em %, valores em US$ do ciclo, previsão e gráfico:
  * nenhum dado pessoal (nome, e-mail) nem de cobrança sai do servidor.
  */
 /** `unavailable` = a API da CLI não respondeu o endpoint (404) ou mudou de formato: a assinatura não é legível. */
-type CommandCodeUsageState = "ok" | "unconfigured" | "no-key" | "error" | "unavailable";
+export type CommandCodeUsageState = "ok" | "unconfigured" | "no-key" | "error" | "unavailable";
 /** Chaves e contas consideradas na leitura. Só nomes: nunca ids da conta nem segredos. */
-interface CcKeyScopeDto {
+export interface CcKeyScopeDto {
     mode: "all" | "key";
     /** Chaves lidas com sucesso; `account` = índice da conta (chaves da mesma conta dividem o índice). */
     keys: {
@@ -24,7 +23,7 @@ interface CcKeyScopeDto {
     cycleKeyName: string | null;
     cyclesDiffer: boolean;
 }
-interface CommandCodeUsageDto {
+export interface CommandCodeUsageDto {
     state: CommandCodeUsageState;
     message: string | null;
     checkedAt: string;
@@ -50,5 +49,3 @@ interface CommandCodeUsageDto {
     chart: CycleChartDto | null;
     chartMessage: string | null;
 }
-
-export type { CcKeyScopeDto, CommandCodeUsageDto, CommandCodeUsageState };

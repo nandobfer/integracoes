@@ -1,6 +1,4 @@
-import * as React from 'react';
-
-interface UsageRange {
+export interface UsageRange {
     usageFrom: string;
     usageTo: string;
 }
@@ -8,10 +6,8 @@ interface UsageRange {
  * Período dos painéis de consumo, na URL (`usageFrom`/`usageTo`). Padrão **Último mês**, como no
  * JEV e no OpenCode; o filtro é compartilhado pelos cards de todos os provedores.
  */
-declare function useUsageRange(): {
+export declare function useUsageRange(): {
     range: UsageRange;
-    setRange: React.Dispatch<React.SetStateAction<UsageRange>>;
+    setRange: import("react").Dispatch<import("react").SetStateAction<UsageRange>>;
     defaults: UsageRange;
 };
-
-export { type UsageRange, useUsageRange };

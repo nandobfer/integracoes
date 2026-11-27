@@ -1,5 +1,12 @@
-import '../../core/definition.js';
-export { API_TOKENS_UPDATED_EVENT, INTERNAL_API_ID, internalApiIntegration } from '../../../internal-api/index.js';
-import '../../core/crons.js';
-import '../../core/schedule.js';
-import '../../core/fields.js';
+import { type IntegrationDefinition } from "../../core/definition";
+/**
+ * Integração API interna: documentação (OpenAPI servida pelo próprio app) e tokens de sistema dos
+ * endpoints públicos. O caminho da especificação é do app; os tokens e o catálogo de escopos são
+ * extensões do app (rotas e cards declarados no registro).
+ */
+export declare const INTERNAL_API_ID = "internal_api";
+/** Evento de tela ao gerar, editar escopos ou revogar um token (`{ id }`). */
+export declare const API_TOKENS_UPDATED_EVENT = "api-tokens-updated";
+export declare function internalApiIntegration(options: {
+    specPath: string;
+} & Partial<Omit<IntegrationDefinition, "id">>): IntegrationDefinition;

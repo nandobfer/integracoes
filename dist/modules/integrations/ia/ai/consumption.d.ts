@@ -1,8 +1,12 @@
-import { AiBilling } from './provider-cost.js';
-import { TokenDetails, ListCost } from './pricing/types.js';
-export { AI_CONSUMPTION_UPDATED_EVENT } from './consumption-events.js';
-
-interface AiConsumptionInput {
+import type { AiBilling } from "./provider-cost";
+import type { ListCost, TokenDetails } from "./pricing/types";
+/**
+ * Registro do **consumo de IA prospectivo** (painel de consumo dos provedores). Uma linha por etapa/
+ * geração, identificada por `dedupKey` — reenvios e reconexões não contam duas vezes. Nunca lança:
+ * falha de telemetria não pode interromper a geração do agente.
+ */
+export { AI_CONSUMPTION_UPDATED_EVENT } from "./consumption-events";
+export interface AiConsumptionInput {
     /** Identidade estável da medição (ver `AiConsumption`). */
     dedupKey: string;
     provider: string;
@@ -22,6 +26,4 @@ interface AiConsumptionInput {
     /** Custo de tabela com origem e preço congelados (OPE-203); ausente = não calculado. */
     listCost?: ListCost | null;
 }
-declare function recordAiConsumption(input: AiConsumptionInput): Promise<void>;
-
-export { type AiConsumptionInput, recordAiConsumption };
+export declare function recordAiConsumption(input: AiConsumptionInput): Promise<void>;

@@ -1,11 +1,8 @@
-import { z } from 'zod';
-import { IntegrationDefinition } from './definition.js';
-import { Schedule } from './schedule.js';
-import './crons.js';
-import './fields.js';
-
-declare const scheduleSchema: z.ZodType<Schedule>;
-declare const cronJobSchema: z.ZodObject<{
+import { z } from "zod";
+import type { IntegrationDefinition } from "./definition";
+import { type Schedule } from "./schedule";
+export declare const scheduleSchema: z.ZodType<Schedule>;
+export declare const cronJobSchema: z.ZodObject<{
     id: z.ZodString;
     label: z.ZodString;
     kind: z.ZodEnum<{
@@ -21,7 +18,7 @@ declare const cronJobSchema: z.ZodObject<{
     }>>;
     retentionDays: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strip>;
-declare const cronJobsSchema: z.ZodArray<z.ZodObject<{
+export declare const cronJobsSchema: z.ZodArray<z.ZodObject<{
     id: z.ZodString;
     label: z.ZodString;
     kind: z.ZodEnum<{
@@ -41,15 +38,15 @@ declare const cronJobsSchema: z.ZodArray<z.ZodObject<{
  * "Documentação Swagger (OpenAPI)": opcional, http(s). Vazio limpa. O conteúdo (OpenAPI 3.x) só
  * é verificado ao explorar — salvar não depende da documentação estar no ar.
  */
-declare const swaggerUrlSchema: z.ZodString;
-declare const secretActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+export declare const swaggerUrlSchema: z.ZodString;
+export declare const secretActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     action: z.ZodLiteral<"set">;
     value: z.ZodString;
 }, z.core.$strip>, z.ZodObject<{
     action: z.ZodLiteral<"clear">;
 }, z.core.$strip>], "action">;
-type SecretAction = z.infer<typeof secretActionSchema>;
-declare function buildIntegrationUpdateSchema(def: Pick<IntegrationDefinition, "publicFields" | "secretFields">): z.ZodObject<{
+export type SecretAction = z.infer<typeof secretActionSchema>;
+export declare function buildIntegrationUpdateSchema(def: Pick<IntegrationDefinition, "publicFields" | "secretFields">): z.ZodObject<{
     environment: z.ZodOptional<z.ZodEnum<{
         interno: "interno";
         externo: "externo";
@@ -63,7 +60,7 @@ declare function buildIntegrationUpdateSchema(def: Pick<IntegrationDefinition, "
         [x: string]: z.ZodTypeAny<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
-interface IntegrationUpdateInput {
+export interface IntegrationUpdateInput {
     environment?: "interno" | "externo";
     debugMode?: boolean;
     /** `""` limpa. */
@@ -71,5 +68,3 @@ interface IntegrationUpdateInput {
     publicValues?: Record<string, unknown>;
     secrets?: Record<string, SecretAction | undefined>;
 }
-
-export { type IntegrationUpdateInput, type SecretAction, buildIntegrationUpdateSchema, cronJobSchema, cronJobsSchema, scheduleSchema, secretActionSchema, swaggerUrlSchema };

@@ -1,0 +1,182 @@
+import { aiAppName } from "../../config.js";
+import { DAY_MS, dayStartMs, meterPercent, utcDateKey } from "../subscription-usage/cycle-logic.js";
+import { CC_METER_LABELS, CC_WINDOW_IDS } from "./constants.js";
+/**
+ * Regras da assinatura Command Code (OPE-190), módulo PURO. A API da CLI informa as janelas de 5h e semanal
+ * (`used`/`cap`), os créditos mensais RESTANTES e os totais desde um instante (`usage/summary?since=`). O mensal e a
+ * série diária são derivados: pool do ciclo = usado no ciclo + restante; uso de um dia = `since(início do dia)` −
+ * `since(início do dia seguinte)`.
+ */
+/** Identidade da conta para não somar duas vezes as chaves da mesma conta: a organização ou, sem ela, o usuário. */
+export function ccAccountKey(whoami) {
+    if (whoami.org?.id)
+        return `org:${whoami.org.id}`;
+    if (whoami.user?.id)
+        return `user:${whoami.user.id}`;
+    return null;
+}
+/** Agrupa as leituras por conta, na ordem da primeira chave de cada uma; sem identidade, cada chave fica sozinha. */
+export function groupCcAccounts(reads) {
+    const groups = new Map();
+    reads.forEach((read, index) => {
+        const key = read.account ?? `key:${index}`;
+        const group = groups.get(key);
+        if (group)
+            group.push(read);
+        else
+            groups.set(key, [read]);
+    });
+    return [...groups.values()];
+}
+/** Janela do plano (cap > 0); `resetAt` nulo quando a janela não foi usada. */
+function windowOf(credits, id) {
+    const window = credits.windowLimits?.[id];
+    if (!window || !(window.cap > 0))
+        return null;
+    return { used: Math.max(0, window.used), cap: window.cap, resetAt: window.resetAt ?? null };
+}
+/** O plano tem janelas de uso (GOAT, Pro, Max, Team); o Provider (pago por uso) não tem. */
+export function hasCcWindows(credits) {
+    if (credits.windowLimits?.limited === false)
+        return false;
+    return CC_WINDOW_IDS.some((id) => windowOf(credits, id) !== null);
+}
+/** Pool mensal do ciclo: usado no ciclo + restante. `null` sem o usado (campo ausente) ou com pool vazio. */
+export function ccMonthPool(usedCycle, remaining) {
+    if (typeof usedCycle !== "number" || !Number.isFinite(usedCycle))
+        return null;
+    const used = Math.max(0, usedCycle);
+    const pool = used + Math.max(0, remaining);
+    return pool > 0 ? { used, pool } : null;
+}
+/**
+ * Medidores somados entre as contas: 5h e Semanal por `Σ used / Σ cap` (o reset é o mais próximo) e Mensal por
+ * `Σ usado / Σ pool`. Janela que nenhuma conta tem não aparece; Mensal só quando todas as contas têm o pool.
+ */
+export function sumCcMeters(accounts) {
+    const meters = [];
+    for (const id of CC_WINDOW_IDS) {
+        const windows = accounts.map((account) => windowOf(account.credits, id)).filter((window) => window !== null);
+        if (!windows.length)
+            continue;
+        const used = windows.reduce((total, window) => total + window.used, 0);
+        const cap = windows.reduce((total, window) => total + window.cap, 0);
+        const resets = windows.map((window) => window.resetAt).filter((reset) => reset !== null);
+        const resetsAt = resets.length ? resets.reduce((nearest, reset) => (Date.parse(reset) < Date.parse(nearest) ? reset : nearest)) : null;
+        meters.push({ id, label: CC_METER_LABELS[id], percent: meterPercent(used, cap), resetsAt });
+    }
+    if (accounts.length && accounts.every((account) => account.month)) {
+        const used = accounts.reduce((total, account) => total + account.month.used, 0);
+        const pool = accounts.reduce((total, account) => total + account.month.pool, 0);
+        meters.push({ id: "month", label: CC_METER_LABELS.month, percent: meterPercent(used, pool), resetsAt: null });
+    }
+    return meters;
+}
+/** Créditos extras restantes (comprados + gratuitos) somados; `null` sem nenhum. */
+export function ccExtraCredits(accounts) {
+    const total = accounts.reduce((sum, item) => sum + Math.max(0, item.credits.purchasedCredits ?? 0) + Math.max(0, item.credits.freeCredits ?? 0), 0);
+    return total > 0 ? Math.round(total * 100) / 100 : null;
+}
+/**
+ * Limites da série do ciclo: o início do ciclo e o início de cada dia UTC seguinte até hoje (inclusive). Cada
+ * limite vira um `summary?since=`; o dia `i` é a diferença entre o limite dele e o do dia seguinte.
+ */
+export function ccSeriesBoundaries(cycleStartMs, nowMs) {
+    if (nowMs <= cycleStartMs)
+        return [];
+    const boundaries = [{ date: utcDateKey(cycleStartMs), sinceMs: cycleStartMs }];
+    for (let start = dayStartMs(utcDateKey(cycleStartMs)) + DAY_MS; start <= nowMs; start += DAY_MS)
+        boundaries.push({ date: utcDateKey(start), sinceMs: start });
+    return boundaries;
+}
+/**
+ * Créditos de cada dia pelos totais acumulados desde cada limite (`totals[i]` = `since(limite i)`, de agora para
+ * trás): dia `i` = `totals[i] − totals[i+1]`; o último (hoje) = `totals[n−1]`. Falta de um dos dois → sem dados.
+ */
+export function ccDailyCredits(boundaries, totals) {
+    const days = new Map();
+    boundaries.forEach((boundary, index) => {
+        const current = totals[index] ?? null;
+        const next = index + 1 < boundaries.length ? (totals[index + 1] ?? null) : 0;
+        if (current === null || next === null) {
+            days.set(boundary.date, { credits: null, partial: false });
+            return;
+        }
+        const diff = current - next;
+        days.set(boundary.date, diff < 0 ? { credits: 0, partial: true } : { credits: diff, partial: false });
+    });
+    return days;
+}
+/**
+ * Série diária em pontos percentuais do pool mensal somado: `Σ créditos do dia / Σ pools × 100`. O gráfico
+ * pró-rateia o primeiro dia do ciclo pela fração que cai nele; como a API já mediu só essa fração, o valor do
+ * primeiro dia é dividido por ela (o gráfico devolve o medido). Conta sem dados no dia conta 0 e marca o dia como
+ * incompleto; sem dados de nenhuma, o dia fica sem dados.
+ */
+export function combineCcDays(series, dates, cycleStartMs) {
+    const totalPool = series.reduce((total, item) => total + item.pool, 0);
+    const firstDate = utcDateKey(cycleStartMs);
+    const firstShare = (dayStartMs(firstDate) + DAY_MS - cycleStartMs) / DAY_MS;
+    const combined = new Map();
+    for (const date of dates) {
+        let credits = 0;
+        let known = 0;
+        let partial = false;
+        for (const item of series) {
+            const day = item.days?.get(date);
+            if (!day || day.credits === null)
+                continue;
+            known++;
+            credits += day.credits;
+            partial ||= day.partial;
+        }
+        if (known === 0 || totalPool <= 0) {
+            combined.set(date, { percent: null, partial: false });
+            continue;
+        }
+        const share = date === firstDate && firstShare > 0 ? firstShare : 1;
+        combined.set(date, { percent: (credits / totalPool) * 100 / share, partial, ...(known < series.length ? { incomplete: true } : {}) });
+    }
+    return combined;
+}
+/** Conta cujo ciclo rege o gráfico, a previsão e o "Renova em": a da renovação mais próxima; empate pelo maior pool, depois a principal, depois o nome. */
+export function ccReferenceIndex(accounts) {
+    let best = 0;
+    for (let index = 1; index < accounts.length; index++) {
+        const a = accounts[index];
+        const b = accounts[best];
+        const order = a.endMs - b.endMs || b.pool - a.pool || Number(b.primary) - Number(a.primary) || a.name.localeCompare(b.name, "pt-BR");
+        if (order < 0)
+            best = index;
+    }
+    return best;
+}
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+/** Rótulo das chaves no subtítulo: "Chave: X" com uma chave; "Chaves: 3 (2 contas)" na soma. */
+export function ccKeyLabel(scope, keyName) {
+    if (!scope || scope.keys.length <= 1) {
+        const name = scope?.keys[0]?.name ?? keyName;
+        return name ? `Chave: ${name}` : null;
+    }
+    const keys = `Chaves: ${scope.keys.length}`;
+    return scope.accounts < scope.keys.length ? `${keys} (${plural(scope.accounts, "conta", "contas")})` : keys;
+}
+/** Mensagem pt-BR para uma resposta de erro da API da CLI (`unavailable` = endpoint que sumiu). */
+export function ccAlphaStatusMessage(status) {
+    if (status === 401)
+        return { message: "O Command Code recusou a chave na API da CLI (HTTP 401). Confira a chave em Integrações › Inteligência Artificial › Command Code.", unavailable: false };
+    if (status === 403)
+        return { message: "A chave não tem acesso aos dados de uso do Command Code (HTTP 403).", unavailable: false };
+    if (status === 404)
+        return {
+            message: `A API da CLI do Command Code (/alpha) não respondeu este endpoint (HTTP 404): a assinatura não é legível por ela no momento. O consumo medido pelo ${aiAppName()} continua abaixo.`,
+            unavailable: true,
+        };
+    if (status === 429)
+        return { message: "O Command Code limitou as consultas de uso (HTTP 429). Tente novamente em alguns minutos.", unavailable: false };
+    return { message: `A API da CLI do Command Code respondeu HTTP ${status}.`, unavailable: false };
+}
+/** Formato não reconhecido: cita só os campos, nunca valores. */
+export function ccFormatMessage(endpoint, fields) {
+    return `A API da CLI do Command Code respondeu num formato não reconhecido em ${endpoint}${fields.length ? ` (campos: ${fields.join(", ")})` : ""}: a assinatura não é legível por ela no momento. O consumo medido pelo ${aiAppName()} continua abaixo.`;
+}

@@ -1,30 +1,36 @@
-export { createIntegrationsServer } from '../chunk-KBPFBBI6.js';
-export { DEFAULT_MOUNT, handleIntegrationsRequest, json, fail as jsonFail, ok as jsonOk, nextIntegrationsHandlers } from '../chunk-EOY573Z7.js';
-export { INTEGRATION_TEST_RETRY_DELAY_MS, INTEGRATION_TEST_TIMEOUT_MS, runAllIntegrationHealthChecks, runIntegrationTest } from '../chunk-E56VZ34Q.js';
-export { CronJobRunError, FAST_JOB_LEASE_MS, FAST_SCHEDULER_TICK_MS, JOB_LEASE_MS, SCHEDULER_TICK_MS, registerBuiltInJobs, registerInternalJob, rescheduleJobs, runFastSchedulerTick, runJobNow, runSchedulerTick, startCronScheduler, syncJobState, tickReference } from '../chunk-CCP65FDH.js';
-import '../chunk-HHTV7N4Z.js';
-export { ExplorerError, executeExplorerOperation, getExplorerSpec } from '../chunk-3XHBAQFX.js';
-export { INTEGRATION_AUDIT_ENTITY, IntegrationUpdateError, RUNNING_STALE_MS, getIntegrationDetail, jobsToReschedule, listIntegrationLogs, listIntegrations, runIntegrationEnableHook, toCronStateDto, toHealth, updateIntegration } from '../chunk-65ML55RK.js';
-export { resolveExplorerTarget } from '../chunk-VX7R3AIB.js';
-export { loadOpenApiSpec } from '../chunk-TWNKD5KK.js';
-import '../chunk-MKP27QKB.js';
-export { OpenApiSpecError, parseOpenApiSpec } from '../chunk-NI2G532Q.js';
-import '../chunk-LR4BEZ2D.js';
-export { AcaoAuditoria, dbConnect, failResponse, isDomainError, logger, loggerFor, okResponse, parseBody, publishAppEvent, recordAudit, route, runAfterResponse, systemActorId, validationErrorResponse } from '../chunk-2LBP6FIX.js';
-import '../chunk-UJLNOKYF.js';
-export { DomainError } from '../chunk-N7TAZHQI.js';
-import '../chunk-IBDQQWD7.js';
-import '../chunk-GFI45FWE.js';
-import '../chunk-G4XK5KMJ.js';
-import '../chunk-DP2IQZJR.js';
-export { chunkForPusher, debugFetch, drainIntegrationDebug, integrationDebug } from '../chunk-F4GPHRGW.js';
-export { defineIntegrationServer, extendIntegrationServer } from '../chunk-WUBXSXG6.js';
-export { IntegrationTestError, describeFetchError, fail, stepSignal, warnResult } from '../chunk-Z22ZR6DJ.js';
-export { CRONS_INTEGRATION_ID, activeApiKeyOf, buildResolvedIntegration, coercePublicValue, defaultInternalBaseUrl, getIntegration, getIntegrationConfig, getInternalBaseUrl, isIntegrationConfigured, managedSwaggerUrl, resolvePublicField, selectedApiKeysOf } from '../chunk-62TZ7HHC.js';
-import '../chunk-3I6XUUYS.js';
-import '../chunk-OACSSSDB.js';
-export { DEFAULT_SECRET_BOX_ENV, SECRET_BOX_VERSION, SecretBoxDecryptError, SecretBoxKeyError, createSecretBox, isEncryptedSecret, resolveSecretBoxKey } from '../chunk-UWQZKCPX.js';
-export { activeRegistry, getDefinition, invalidateDynamicIntegrations, requireDefinition, serverAdapterFor } from '../chunk-UXG6YCBH.js';
-export { INTEGRATION_CACHE_TTL_MS, invalidateStoredIntegrations, loadStoredIntegration, loadStoredIntegrations } from '../chunk-WN4Q32RQ.js';
-export { hasRuntime, readEnv, runtime, setRuntime } from '../chunk-2TOXMUPB.js';
-import '../chunk-MIQ6VNEW.js';
+import { setRuntime } from "./runtime.js";
+import { getIntegration, getIntegrationConfig } from "./config.js";
+import { handleIntegrationsRequest, nextIntegrationsHandlers } from "./router.js";
+export * from "./runtime.js";
+export * from "./services.js";
+export * from "./adapter.js";
+export * from "./tester.js";
+export * from "./secret-box.js";
+export * from "./store-types.js";
+export { loadStoredIntegrations, loadStoredIntegration, invalidateStoredIntegrations, INTEGRATION_CACHE_TTL_MS } from "./store.js";
+export * from "./config.js";
+export * from "./debug.js";
+export { activeRegistry, getDefinition, requireDefinition, serverAdapterFor, invalidateDynamicIntegrations } from "./registry-runtime.js";
+export * from "./service.js";
+export * from "./test-runner.js";
+export { registerInternalJob, registerBuiltInJobs, runSchedulerTick, runFastSchedulerTick, runJobNow, rescheduleJobs, syncJobState, tickReference, startCronScheduler, CronJobRunError, SCHEDULER_TICK_MS, FAST_SCHEDULER_TICK_MS, JOB_LEASE_MS, FAST_JOB_LEASE_MS, } from "./scheduler.js";
+export { handleIntegrationsRequest, nextIntegrationsHandlers, json, ok as jsonOk, fail as jsonFail, DEFAULT_MOUNT } from "./router.js";
+export { ExplorerError, executeExplorerOperation, getExplorerSpec } from "./openapi/explorer-service.js";
+export { resolveExplorerTarget } from "./openapi/adapters.js";
+export { OpenApiSpecError, parseOpenApiSpec } from "./openapi/parser.js";
+export { loadOpenApiSpec } from "./openapi/spec-source.js";
+/**
+ * Instância da central no servidor. Chame UMA vez por processo (ex.: `src/lib/integrations/runtime.ts`)
+ * com as dependências do app. Devolve as funções já tipadas pelo mapa de valores do app.
+ */
+export function createIntegrationsServer(deps) {
+    setRuntime(deps);
+    return {
+        deps,
+        registry: deps.registry,
+        getIntegration: (id) => getIntegration(id),
+        getIntegrationConfig: (id) => getIntegrationConfig(id),
+        handle: handleIntegrationsRequest,
+        nextHandlers: nextIntegrationsHandlers,
+    };
+}

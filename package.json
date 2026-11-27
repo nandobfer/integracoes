@@ -39,113 +39,113 @@
             "default": "./dist/react/index.js"
         },
         "./pusher": {
-            "types": "./dist/pusher/index.d.ts",
-            "import": "./dist/pusher/index.js",
-            "default": "./dist/pusher/index.js"
+            "types": "./dist/integrations/pusher/index.d.ts",
+            "import": "./dist/integrations/pusher/index.js",
+            "default": "./dist/integrations/pusher/index.js"
         },
         "./pusher/server": {
-            "types": "./dist/pusher/server.d.ts",
-            "import": "./dist/pusher/server.js",
-            "default": "./dist/pusher/server.js"
+            "types": "./dist/integrations/pusher/server.d.ts",
+            "import": "./dist/integrations/pusher/server.js",
+            "default": "./dist/integrations/pusher/server.js"
         },
         "./pusher/react": {
-            "types": "./dist/pusher/react.d.ts",
-            "import": "./dist/pusher/react.js",
-            "default": "./dist/pusher/react.js"
+            "types": "./dist/integrations/pusher/react.d.ts",
+            "import": "./dist/integrations/pusher/react.js",
+            "default": "./dist/integrations/pusher/react.js"
         },
         "./smtp": {
-            "types": "./dist/smtp/index.d.ts",
-            "import": "./dist/smtp/index.js",
-            "default": "./dist/smtp/index.js"
+            "types": "./dist/integrations/smtp/index.d.ts",
+            "import": "./dist/integrations/smtp/index.js",
+            "default": "./dist/integrations/smtp/index.js"
         },
         "./smtp/server": {
-            "types": "./dist/smtp/server.d.ts",
-            "import": "./dist/smtp/server.js",
-            "default": "./dist/smtp/server.js"
+            "types": "./dist/integrations/smtp/server.d.ts",
+            "import": "./dist/integrations/smtp/server.js",
+            "default": "./dist/integrations/smtp/server.js"
         },
         "./storage-s3": {
-            "types": "./dist/storage-s3/index.d.ts",
-            "import": "./dist/storage-s3/index.js",
-            "default": "./dist/storage-s3/index.js"
+            "types": "./dist/integrations/storage-s3/index.d.ts",
+            "import": "./dist/integrations/storage-s3/index.js",
+            "default": "./dist/integrations/storage-s3/index.js"
         },
         "./storage-s3/server": {
-            "types": "./dist/storage-s3/server.d.ts",
-            "import": "./dist/storage-s3/server.js",
-            "default": "./dist/storage-s3/server.js"
+            "types": "./dist/integrations/storage-s3/server.d.ts",
+            "import": "./dist/integrations/storage-s3/server.js",
+            "default": "./dist/integrations/storage-s3/server.js"
         },
         "./github": {
-            "types": "./dist/github/index.d.ts",
-            "import": "./dist/github/index.js",
-            "default": "./dist/github/index.js"
+            "types": "./dist/integrations/github/index.d.ts",
+            "import": "./dist/integrations/github/index.js",
+            "default": "./dist/integrations/github/index.js"
         },
         "./github/server": {
-            "types": "./dist/github/server.d.ts",
-            "import": "./dist/github/server.js",
-            "default": "./dist/github/server.js"
+            "types": "./dist/integrations/github/server.d.ts",
+            "import": "./dist/integrations/github/server.js",
+            "default": "./dist/integrations/github/server.js"
         },
         "./crons": {
-            "types": "./dist/crons/index.d.ts",
-            "import": "./dist/crons/index.js",
-            "default": "./dist/crons/index.js"
+            "types": "./dist/integrations/crons/index.d.ts",
+            "import": "./dist/integrations/crons/index.js",
+            "default": "./dist/integrations/crons/index.js"
         },
         "./crons/server": {
-            "types": "./dist/crons/server.d.ts",
-            "import": "./dist/crons/server.js",
-            "default": "./dist/crons/server.js"
+            "types": "./dist/integrations/crons/server.d.ts",
+            "import": "./dist/integrations/crons/server.js",
+            "default": "./dist/integrations/crons/server.js"
         },
         "./crons/react": {
-            "types": "./dist/crons/react.d.ts",
-            "import": "./dist/crons/react.js",
-            "default": "./dist/crons/react.js"
+            "types": "./dist/integrations/crons/react.d.ts",
+            "import": "./dist/integrations/crons/react.js",
+            "default": "./dist/integrations/crons/react.js"
         },
         "./internal-api": {
-            "types": "./dist/internal-api/index.d.ts",
-            "import": "./dist/internal-api/index.js",
-            "default": "./dist/internal-api/index.js"
+            "types": "./dist/integrations/internal-api/index.d.ts",
+            "import": "./dist/integrations/internal-api/index.js",
+            "default": "./dist/integrations/internal-api/index.js"
         },
         "./internal-api/server": {
-            "types": "./dist/internal-api/server.d.ts",
-            "import": "./dist/internal-api/server.js",
-            "default": "./dist/internal-api/server.js"
+            "types": "./dist/integrations/internal-api/server.d.ts",
+            "import": "./dist/integrations/internal-api/server.js",
+            "default": "./dist/integrations/internal-api/server.js"
         },
         "./internal-api/react": {
-            "types": "./dist/internal-api/react.d.ts",
-            "import": "./dist/internal-api/react.js",
-            "default": "./dist/internal-api/react.js"
+            "types": "./dist/integrations/internal-api/react.d.ts",
+            "import": "./dist/integrations/internal-api/react.js",
+            "default": "./dist/integrations/internal-api/react.js"
         },
         "./ia": {
-            "types": "./dist/ia/index.d.ts",
-            "import": "./dist/ia/index.js",
-            "default": "./dist/ia/index.js"
+            "types": "./dist/integrations/ia/index.d.ts",
+            "import": "./dist/integrations/ia/index.js",
+            "default": "./dist/integrations/ia/index.js"
         },
         "./ia/server": {
-            "types": "./dist/ia/server.d.ts",
-            "import": "./dist/ia/server.js",
-            "default": "./dist/ia/server.js"
+            "types": "./dist/integrations/ia/server.d.ts",
+            "import": "./dist/integrations/ia/server.js",
+            "default": "./dist/integrations/ia/server.js"
         },
         "./ia/react": {
-            "types": "./dist/ia/react.d.ts",
-            "import": "./dist/ia/react.js",
-            "default": "./dist/ia/react.js"
+            "types": "./dist/integrations/ia/react.d.ts",
+            "import": "./dist/integrations/ia/react.js",
+            "default": "./dist/integrations/ia/react.js"
         },
-        "./package.json": "./package.json",
         "./modules/*": {
-            "types": "./dist/modules/*.d.ts",
-            "import": "./dist/modules/*.js",
-            "default": "./dist/modules/*.js"
-        }
+            "types": "./dist/*.d.ts",
+            "import": "./dist/*.js",
+            "default": "./dist/*.js"
+        },
+        "./package.json": "./package.json"
     },
     "files": [
-        "dist",
-        "README.md",
         "CHANGELOG.md",
-        "LICENSE"
+        "LICENSE",
+        "README.md",
+        "dist"
     ],
     "engines": {
         "node": ">=20"
     },
     "scripts": {
-        "build": "tsup && tsc -p tsconfig.modules.json",
+        "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/finalize-dist.mjs",
         "typecheck": "tsc --noEmit",
         "lint": "eslint .",
         "test": "vitest run"
@@ -195,7 +195,6 @@
         "react-hook-form": "^7.92.0",
         "recharts": "^3.11.1",
         "sonner": "^2.0.8",
-        "tsup": "^8.5.1",
         "typescript": "^5.9.3",
         "typescript-eslint": "^8.74.0",
         "vitest": "^5.1.2",

@@ -1,0 +1,26 @@
+"use client";
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { motion } from "framer-motion";
+import { isCardManagedField } from "../../../index.js";
+import { useClientAdapter } from "../../provider.js";
+import { ApiDocsCard } from "./ApiDocsCard.js";
+import { CronJobsCard } from "./CronJobsCard.js";
+import { DetailActions } from "./DetailActions.js";
+import { DetailHeader } from "./DetailHeader.js";
+import { GeneralCard } from "./GeneralCard.js";
+import { PublicFieldsCard } from "./PublicFieldsCard.js";
+import { SecretFieldsCard } from "./SecretFieldsCard.js";
+/** Formulário de configuração da integração (coluna da esquerda). */
+export function EditorForm(props) {
+    const { def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore } = props;
+    const Cards = useClientAdapter(def)?.cards;
+    const setPublic = (key, value) => setDraft((prev) => ({ ...prev, publicValues: { ...prev.publicValues, [key]: value } }));
+    const secretFields = def.secretFields.filter((field) => !isCardManagedField(field));
+    const regularFields = def.publicFields.filter((field) => field.kind !== "cron-jobs" && !field.group);
+    const jobsField = def.publicFields.find((field) => field.kind === "cron-jobs");
+    return (_jsxs(motion.form, { initial: { opacity: 0, x: -24 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -24 }, transition: { duration: 0.22, ease: "easeOut" }, className: "flex min-w-0 flex-col gap-6", onSubmit: (event) => {
+            event.preventDefault();
+            if (dirty)
+                void onSave();
+        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), _jsx(GeneralCard, { draft: draft, setDraft: setDraft }), _jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: dirty, onExplore: onExplore ?? (() => undefined) }), Cards && _jsx(Cards, { ...props }), regularFields.length > 0 && (_jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic })), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft }), jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, canRun: true })), _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] }, "form"));
+}

@@ -1,6 +1,5 @@
 "use client"
 
-import "@xterm/xterm/css/xterm.css"
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react"
 import type { Terminal } from "@xterm/xterm"
 import type { FitAddon } from "@xterm/addon-fit"
@@ -162,10 +161,12 @@ export const IntegrationConsole = forwardRef<IntegrationConsoleHandle, Integrati
             let observer: ResizeObserver | null = null
 
             void (async () => {
+                // O CSS também entra sob demanda: importado no topo, quebraria o Node ESM (testes dos apps).
                 const [{ Terminal }, { FitAddon }, { SearchAddon }] = await Promise.all([
                     import("@xterm/xterm"),
                     import("@xterm/addon-fit"),
                     import("@xterm/addon-search"),
+                    import("@xterm/xterm/css/xterm.css"),
                 ])
                 if (disposed || !containerRef.current) return
                 const term = new Terminal({

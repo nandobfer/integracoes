@@ -147,7 +147,6 @@ function useIntegrationTestStream(id, onEvent) {
 }
 
 // src/react/central/IntegrationConsole.tsx
-import "@xterm/xterm/css/xterm.css";
 import { forwardRef, useEffect as useEffect3, useImperativeHandle, useRef as useRef2 } from "react";
 import { jsx } from "react/jsx-runtime";
 var THEME = {
@@ -252,7 +251,8 @@ var IntegrationConsole = forwardRef(
         const [{ Terminal }, { FitAddon }, { SearchAddon }] = await Promise.all([
           import("@xterm/xterm"),
           import("@xterm/addon-fit"),
-          import("@xterm/addon-search")
+          import("@xterm/addon-search"),
+          import("@xterm/xterm/css/xterm.css")
         ]);
         if (disposed || !containerRef.current) return;
         const term = new Terminal({

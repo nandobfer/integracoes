@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- O CSS do xterm entra sob demanda junto com o terminal: o `/react` importa no Node ESM sem loader de CSS.
+
 ## 0.1.1
 
 - Imports `next/link.js` e `next/navigation.js`: o `dist` resolve no Node ESM (Vitest dos apps) sem inline.

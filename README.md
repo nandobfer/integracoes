@@ -11,7 +11,7 @@ dndicas e em qualquer outro projeto.
   Inteligência Artificial (8 provedores, provedores customizados OpenAI compatible, chaveiro com
   rodízio, consumo, custos com PTAX e models.dev).
 - **Dados compatíveis** com o núcleo que os três apps já usam: coleções `integration_configs`,
-  `integration_statuses`, `integration_logs` (TTL 48 h), `cron_job_states`, `api_tokens`, cifra
+  `integration_statuses`, `integration_logs` (TTL 48 h), `integration_cron_jobs`, `api_tokens`, cifra
   AES-256-GCM `{ v, iv, tag, ct }` com `INTEGRATIONS_ENCRYPTION_KEY` e precedência banco → ambiente → padrão.
 
 ## Instalação
@@ -20,12 +20,15 @@ O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é ver
 **tag imutável** `vX.Y.Z`:
 
 ```bash
-pnpm add github:nandobfer/integracoes#v0.1.0
+pnpm add github:nandobfer/integracoes#v0.2.4
 ```
 
 ```json
-{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.1.0" } }
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.2.4" } }
 ```
+
+A versão estável atual é a última entrada do `CHANGELOG.md` (e a tag mais recente do repositório); a cada release, os
+exemplos acima passam a apontar para ela.
 
 Com lockfile, o pnpm baixa o tarball do codeload do GitHub: a imagem Docker não precisa de `git`.
 

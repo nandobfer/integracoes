@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+
+- README: instalação pela versão estável atual (antes apontava para a `v0.1.0`) e o nome real da coleção das rotinas,
+  `integration_cron_jobs` (o mesmo do Opex).
+
 ## 0.2.3
 
 - Documentação e exemplo: o ponto de montagem `integrations` usa o catch-all **opcional** do Next

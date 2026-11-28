@@ -10,9 +10,9 @@ import { SecretValueInput, type SecretValueAction } from "../../../src/react/ui/
 vi.mock("framer-motion", () => framerMotionMock())
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-function Harness({ onReveal, disabled }: { onReveal?: () => Promise<string>; disabled?: boolean }) {
+function Harness({ onReveal, disabled, editBlockedReason }: { onReveal?: () => Promise<string>; disabled?: boolean; editBlockedReason?: string }) {
     const [action, setAction] = useState<SecretValueAction | undefined>()
-    return <SecretValueInput id="secret-password" label="Senha" configured statusLabel="Configurado" action={action} onChange={setAction} onReveal={onReveal} disabled={disabled} />
+    return <SecretValueInput id="secret-password" label="Senha" configured statusLabel="Configurado" action={action} onChange={setAction} onReveal={onReveal} disabled={disabled} editBlockedReason={editBlockedReason} />
 }
 
 describe("SecretValueInput", () => {
@@ -64,5 +64,33 @@ describe("SecretValueInput", () => {
         expect(screen.queryByRole("button", { name: "Visualizar" })).toBeNull()
         fireEvent.click(screen.getByText("Configurado"))
         expect(screen.queryByPlaceholderText("Novo valor para senha")).toBeNull()
+    })
+
+    it("não há botão de editar à parte (lápis): só o campo inteiro abre a edição, com o cursor de clique", () => {
+        render(<Harness onReveal={async () => "x"} />)
+        const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))
+        expect(names).toEqual(["Substituir senha", "Visualizar", "Limpar"])
+        const box = screen.getByRole("button", { name: "Substituir senha" })
+        expect(box.className).toContain("cursor-pointer")
+        fireEvent.keyDown(box, { key: " " })
+        expect(screen.getByPlaceholderText("Novo valor para senha")).toBeTruthy()
+    })
+
+    it("edição bloqueada: o próprio campo explica o motivo e não abre a edição", () => {
+        render(<Harness editBlockedReason="Configure a chave de criptografia" />)
+        const box = screen.getByRole("button", { name: "Substituir senha" })
+        expect(box.getAttribute("aria-disabled")).toBe("true")
+        expect(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent).toBe("Configure a chave de criptografia")
+        fireEvent.click(box)
+        fireEvent.keyDown(box, { key: "Enter" })
+        expect(screen.queryByPlaceholderText("Novo valor para senha")).toBeNull()
+    })
+
+    it("Limpar marca a remoção e Desfazer volta a manter o valor", () => {
+        render(<Harness />)
+        fireEvent.click(screen.getByRole("button", { name: "Limpar" }))
+        expect(screen.getByText("Será removido ao salvar")).toBeTruthy()
+        fireEvent.click(screen.getByRole("button", { name: "Desfazer" }))
+        expect(screen.getByText("Configurado")).toBeTruthy()
     })
 })

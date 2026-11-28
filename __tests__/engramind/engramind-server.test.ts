@@ -83,7 +83,7 @@ const adapter = () =>
     primaryAgent: { tokenKey: 'agentToken', label: 'Token do Agente X', contextChannel: 'meu-app/x/global' },
     canReadAppUniverse: canRead,
     forbiddenMessage: 'Sem acesso à rede.',
-    labelsFor: async (slugs) => Object.fromEntries(slugs.map((slug) => [slug, { name: `Nome de ${slug}` }])),
+    labelsFor: async (slugs) => Object.fromEntries(slugs.map((slug) => [slug, { title: `Nome de ${slug}`, hint: 'Canal' }])),
     writeManagedSecrets,
   })
 
@@ -183,7 +183,7 @@ describe('rede do app', () => {
   })
 
   it('rótulos: lista os canais com o token do app e usa os nomes do app', async () => {
-    expect(await appUniverseLabels()).toEqual({ 'meu-app/a': { name: 'Nome de meu-app/a' }, 'meu-app/b': { name: 'Nome de meu-app/b' } })
+    expect(await appUniverseLabels()).toEqual({ 'meu-app/a': { title: 'Nome de meu-app/a', hint: 'Canal' }, 'meu-app/b': { title: 'Nome de meu-app/b', hint: 'Canal' } })
   })
 
   it('rota dos rótulos repete a regra do app', async () => {

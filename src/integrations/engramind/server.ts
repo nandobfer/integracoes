@@ -18,6 +18,7 @@ import {
     type BootstrapDto,
     type BootstrapStepDto,
     type BootstrapStepStatus,
+    type EngramindChannelLabel,
     type EngramindConnectionDto,
     type PendingWriteDto,
 } from "./index"
@@ -92,7 +93,7 @@ export interface EngramindServerOptions {
     canReadAppUniverse(context: EngramindRequestContext): Promise<boolean>
     forbiddenMessage: string
     /** Rótulos legíveis dos canais (nomes do app, nunca o identificador técnico). */
-    labelsFor(slugs: readonly string[]): Promise<Record<string, { name: string; description?: string | null }>>
+    labelsFor(slugs: readonly string[]): Promise<Record<string, EngramindChannelLabel>>
     /** Grava (cifrados) os segredos gerados pela configuração automática. */
     writeManagedSecrets(values: Record<string, string | null>, actorId: string): Promise<void>
     /** Origem pública quando o campo está vazio (ex.: `NEXT_PUBLIC_APP_URL`). */
@@ -569,7 +570,7 @@ export async function listAppChannels(client: EngramindClient): Promise<string[]
 }
 
 /** Rótulos legíveis de todos os canais da rede do app (pelos nomes do app; nunca o id). */
-export async function appUniverseLabels(labelOptions: { client?: EngramindClient | null } = {}): Promise<Record<string, { name: string; description?: string | null }>> {
+export async function appUniverseLabels(labelOptions: { client?: EngramindClient | null } = {}): Promise<Record<string, EngramindChannelLabel>> {
     const client = labelOptions.client === undefined ? await engramindAppClient() : labelOptions.client
     if (!client) return {}
     return options().labelsFor(await listAppChannels(client))

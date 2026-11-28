@@ -1,4 +1,5 @@
-import { Schema, model, models, type Model } from "mongoose"
+// Importação padrão: o Mongoose é CJS e `models`/`model` não saem como export nomeado no ESM do Node.
+import mongoose, { Schema, type Model } from "mongoose"
 
 /**
  * Último catálogo de preços bom de cada fonte pública (ex.: `models.dev`). Só os preços usados;
@@ -20,7 +21,7 @@ const AiPriceCatalogSchema = new Schema<IAiPriceCatalog>(
 )
 
 if (process.env.NODE_ENV === "development") {
-    delete models.AiPriceCatalog
+    delete mongoose.models.AiPriceCatalog
 }
 
-export const AiPriceCatalog: Model<IAiPriceCatalog> = (models.AiPriceCatalog as Model<IAiPriceCatalog>) || model<IAiPriceCatalog>("AiPriceCatalog", AiPriceCatalogSchema)
+export const AiPriceCatalog: Model<IAiPriceCatalog> = (mongoose.models.AiPriceCatalog as Model<IAiPriceCatalog>) || mongoose.model<IAiPriceCatalog>("AiPriceCatalog", AiPriceCatalogSchema)

@@ -1,4 +1,5 @@
-import { Schema, model, models, type Model } from "mongoose"
+// Importação padrão: o Mongoose é CJS e `models`/`model` não saem como export nomeado no ESM do Node.
+import mongoose, { Schema, type Model } from "mongoose"
 
 /**
  * Cotação do dólar por dia (integração `fx_ptax`): PTAX de venda do Banco Central. Um documento por dia corrido
@@ -23,7 +24,7 @@ const FxRateDailySchema = new Schema<IFxRateDaily>(
 )
 
 if (process.env.NODE_ENV === "development") {
-    delete models.FxRateDaily
+    delete mongoose.models.FxRateDaily
 }
 
-export const FxRateDaily: Model<IFxRateDaily> = (models.FxRateDaily as Model<IFxRateDaily>) || model<IFxRateDaily>("FxRateDaily", FxRateDailySchema)
+export const FxRateDaily: Model<IFxRateDaily> = (mongoose.models.FxRateDaily as Model<IFxRateDaily>) || mongoose.model<IFxRateDaily>("FxRateDaily", FxRateDailySchema)

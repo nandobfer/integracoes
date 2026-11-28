@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1
+
+- `/engramind`: `labelsFor` e `appUniverseLabels` devolvem `EngramindChannelLabel` (`title`, `hint`, `prefix?`), o formato
+  do `ChannelLabel` que a rede do `@engramind/client` usa na aba Memórias (antes o tipo dizia `{ name, description }`
+  e os nomes legíveis não chegavam ao universo).
+- Mongoose por importação padrão nos models de `/fx-ptax`, `/models-dev` e `/ia`: `models`/`model` não saem como export
+  nomeado no ESM do Node, e o app que carrega o `dist` sem bundler (ex.: Vitest) quebrava ao importar o módulo. Teste de
+  guarda em `__tests__/compat/mongoose-esm.test.ts`.
+
 ## 0.7.0
 
 - **Nove integrações de domínio como módulos**, cada um com definição pura, `/server` e `/react`, ids e chaves de campo

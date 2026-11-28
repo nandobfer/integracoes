@@ -1,4 +1,5 @@
-import { Schema, model, models, type Model } from "mongoose"
+// Importação padrão: o Mongoose é CJS e `models`/`model` não saem como export nomeado no ESM do Node.
+import mongoose, { Schema, type Model } from "mongoose"
 
 /**
  * `ai_usage_logs`: uma linha por geração (tokens, custo, duração, resultado), retida 90 dias.
@@ -53,7 +54,7 @@ AiUsageLogSchema.index({ provider: 1, createdAt: -1 })
 AiUsageLogSchema.index({ provider: 1, apiKeyId: 1, createdAt: -1 })
 
 if (process.env.NODE_ENV === "development") {
-    delete models.AiUsageLog
+    delete mongoose.models.AiUsageLog
 }
 
-export const AiUsageLog: Model<IAiUsageLog> = (models.AiUsageLog as Model<IAiUsageLog>) || model<IAiUsageLog>("AiUsageLog", AiUsageLogSchema)
+export const AiUsageLog: Model<IAiUsageLog> = (mongoose.models.AiUsageLog as Model<IAiUsageLog>) || mongoose.model<IAiUsageLog>("AiUsageLog", AiUsageLogSchema)

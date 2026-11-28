@@ -116,3 +116,13 @@ export function engramindIntegration(options: EngramindDefinitionOptions = {}): 
     ]
     return defineLibraryIntegration({ id: ENGRAMIND_INTEGRATION_ID, name: "Engramind", description: "Rede de memórias dos agentes", streamsDebugOverPusher: true, publicFields, secretFields, ...overrides })
 }
+
+/**
+ * Rótulo legível de um canal na rede do app (o formato do `ChannelLabel` de `@engramind/client/react`): o título no
+ * lugar da ponta do slug, a dica e, opcional, o prefixo exibido. Nunca o identificador técnico.
+ */
+export interface EngramindChannelLabel {
+    title: string
+    hint: string
+    prefix?: string
+}

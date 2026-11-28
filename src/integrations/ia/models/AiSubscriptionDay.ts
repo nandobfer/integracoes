@@ -1,4 +1,5 @@
-import { Schema, model, models, type Model } from "mongoose"
+// Importação padrão: o Mongoose é CJS e `models`/`model` não saem como export nomeado no ESM do Node.
+import mongoose, { Schema, type Model } from "mongoose"
 
 /**
  * Uso total de uma assinatura de IA num dia UTC (OPE-203), lido das APIs de cota (OpenCode Go: custo do dia no
@@ -35,8 +36,8 @@ AiSubscriptionDaySchema.index({ provider: 1, account: 1, date: 1 }, { unique: tr
 AiSubscriptionDaySchema.index({ keyIds: 1, date: 1 })
 
 if (process.env.NODE_ENV === "development") {
-    delete models.AiSubscriptionDay
+    delete mongoose.models.AiSubscriptionDay
 }
 
 export const AiSubscriptionDay: Model<IAiSubscriptionDay> =
-    (models.AiSubscriptionDay as Model<IAiSubscriptionDay>) || model<IAiSubscriptionDay>("AiSubscriptionDay", AiSubscriptionDaySchema)
+    (mongoose.models.AiSubscriptionDay as Model<IAiSubscriptionDay>) || mongoose.model<IAiSubscriptionDay>("AiSubscriptionDay", AiSubscriptionDaySchema)

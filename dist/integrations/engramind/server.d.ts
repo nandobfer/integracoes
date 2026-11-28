@@ -1,7 +1,7 @@
 import { type DedupeStore, type EngramindClient, type WebhookEvent } from "@engramind/client/server";
 import { type IntegrationRoute, type IntegrationRouteContext, type IntegrationServerAdapter } from "../../server/adapter";
 import { type IntegrationTester } from "../../server/tester";
-import { type BootstrapDto, type BootstrapStepStatus, type EngramindConnectionDto, type PendingWriteDto } from "./index";
+import { type BootstrapDto, type BootstrapStepStatus, type EngramindChannelLabel, type EngramindConnectionDto, type PendingWriteDto } from "./index";
 export declare const BOOTSTRAP_LEASE_MS: number;
 export declare const BOOTSTRAP_BUSY_MESSAGE = "Outra configura\u00E7\u00E3o autom\u00E1tica est\u00E1 em andamento (em outra inst\u00E2ncia). Tente de novo em instantes.";
 export interface EngramindConnection {
@@ -83,10 +83,7 @@ export interface EngramindServerOptions {
     canReadAppUniverse(context: EngramindRequestContext): Promise<boolean>;
     forbiddenMessage: string;
     /** Rótulos legíveis dos canais (nomes do app, nunca o identificador técnico). */
-    labelsFor(slugs: readonly string[]): Promise<Record<string, {
-        name: string;
-        description?: string | null;
-    }>>;
+    labelsFor(slugs: readonly string[]): Promise<Record<string, EngramindChannelLabel>>;
     /** Grava (cifrados) os segredos gerados pela configuração automática. */
     writeManagedSecrets(values: Record<string, string | null>, actorId: string): Promise<void>;
     /** Origem pública quando o campo está vazio (ex.: `NEXT_PUBLIC_APP_URL`). */
@@ -197,9 +194,6 @@ export declare function listAppChannels(client: EngramindClient): Promise<string
 /** Rótulos legíveis de todos os canais da rede do app (pelos nomes do app; nunca o id). */
 export declare function appUniverseLabels(labelOptions?: {
     client?: EngramindClient | null;
-}): Promise<Record<string, {
-    name: string;
-    description?: string | null;
-}>>;
+}): Promise<Record<string, EngramindChannelLabel>>;
 export declare const ENGRAMIND_ROUTES: readonly IntegrationRoute[];
 export declare function engramindServer(extension: Omit<IntegrationServerAdapter, "id" | "kind"> & EngramindServerOptions): IntegrationServerAdapter;

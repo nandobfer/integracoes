@@ -1,4 +1,5 @@
-import { Schema, model, models, type Model } from "mongoose"
+// Importação padrão: o Mongoose é CJS e `models`/`model` não saem como export nomeado no ESM do Node.
+import mongoose, { Schema, type Model } from "mongoose"
 
 /**
  * Modelos de IA favoritos de um usuário do app (`ai_model_favorites`): a estrela das buscas de modelo.
@@ -24,7 +25,7 @@ const AiModelFavoriteSchema = new Schema<IAiModelFavorite>(
 AiModelFavoriteSchema.index({ userId: 1, provider: 1, model: 1 }, { unique: true })
 
 if (process.env.NODE_ENV === "development") {
-    delete models.AiModelFavorite
+    delete mongoose.models.AiModelFavorite
 }
 
-export const AiModelFavorite: Model<IAiModelFavorite> = (models.AiModelFavorite as Model<IAiModelFavorite>) || model<IAiModelFavorite>("AiModelFavorite", AiModelFavoriteSchema)
+export const AiModelFavorite: Model<IAiModelFavorite> = (mongoose.models.AiModelFavorite as Model<IAiModelFavorite>) || mongoose.model<IAiModelFavorite>("AiModelFavorite", AiModelFavoriteSchema)

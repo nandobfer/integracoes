@@ -1,4 +1,5 @@
-import { Schema, model, models, type Model } from "mongoose"
+// Importação padrão: o Mongoose é CJS e `models`/`model` não saem como export nomeado no ESM do Node.
+import mongoose, { Schema, type Model } from "mongoose"
 import type { ListCost, TokenDetails } from "../ai/pricing/types"
 
 /**
@@ -73,8 +74,8 @@ AiConsumptionSchema.index({ origin: 1, createdAt: -1 })
 AiConsumptionSchema.index({ apiKeyId: 1, createdAt: 1 })
 
 if (process.env.NODE_ENV === "development") {
-    delete models.AiConsumption
+    delete mongoose.models.AiConsumption
 }
 
 export const AiConsumption: Model<IAiConsumption> =
-    (models.AiConsumption as Model<IAiConsumption>) || model<IAiConsumption>("AiConsumption", AiConsumptionSchema)
+    (mongoose.models.AiConsumption as Model<IAiConsumption>) || mongoose.model<IAiConsumption>("AiConsumption", AiConsumptionSchema)

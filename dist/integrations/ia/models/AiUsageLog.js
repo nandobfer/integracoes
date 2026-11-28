@@ -1,4 +1,5 @@
-import { Schema, model, models } from "mongoose";
+// Importação padrão: o Mongoose é CJS e `models`/`model` não saem como export nomeado no ESM do Node.
+import mongoose, { Schema } from "mongoose";
 const AiUsageLogSchema = new Schema({
     feature: { type: String, required: true, index: true },
     provider: { type: String, required: true },
@@ -21,6 +22,6 @@ const AiUsageLogSchema = new Schema({
 AiUsageLogSchema.index({ provider: 1, createdAt: -1 });
 AiUsageLogSchema.index({ provider: 1, apiKeyId: 1, createdAt: -1 });
 if (process.env.NODE_ENV === "development") {
-    delete models.AiUsageLog;
+    delete mongoose.models.AiUsageLog;
 }
-export const AiUsageLog = models.AiUsageLog || model("AiUsageLog", AiUsageLogSchema);
+export const AiUsageLog = mongoose.models.AiUsageLog || mongoose.model("AiUsageLog", AiUsageLogSchema);

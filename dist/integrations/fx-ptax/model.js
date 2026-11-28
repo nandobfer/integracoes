@@ -1,4 +1,5 @@
-import { Schema, model, models } from "mongoose";
+// Importação padrão: o Mongoose é CJS e `models`/`model` não saem como export nomeado no ESM do Node.
+import mongoose, { Schema } from "mongoose";
 const FxRateDailySchema = new Schema({
     date: { type: String, required: true, unique: true },
     usdBrl: { type: Number, required: true },
@@ -6,6 +7,6 @@ const FxRateDailySchema = new Schema({
     fetchedAt: { type: Date, default: () => new Date() },
 }, { collection: "fx_rates_daily", versionKey: false });
 if (process.env.NODE_ENV === "development") {
-    delete models.FxRateDaily;
+    delete mongoose.models.FxRateDaily;
 }
-export const FxRateDaily = models.FxRateDaily || model("FxRateDaily", FxRateDailySchema);
+export const FxRateDaily = mongoose.models.FxRateDaily || mongoose.model("FxRateDaily", FxRateDailySchema);

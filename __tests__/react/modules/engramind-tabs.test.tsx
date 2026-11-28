@@ -20,7 +20,7 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
 vi.mock("@engramind/client/react", () => ({
     createHttpDataSource: () => ({}),
-    EngramindProvider: ({ children, channelLabels }: { children: ReactNode; channelLabels: Map<string, { name: string }> }) => <div data-testid="universe">{[...channelLabels.values()].map((label) => label.name).join(", ")}{children}</div>,
+    EngramindProvider: ({ children, channelLabels }: { children: ReactNode; channelLabels: Map<string, { title: string }> }) => <div data-testid="universe">{[...channelLabels.values()].map((label) => label.title).join(", ")}{children}</div>,
     EngramindNetwork: () => <div>rede</div>,
     ChannelDetail: ({ slug }: { slug: string }) => <div>{`canal ${slug}`}</div>,
 }))
@@ -59,7 +59,7 @@ describe("EngramindMemoriesTab", () => {
     })
 
     it("com canais: nomes legíveis, nunca o slug; e o destaque do guia", async () => {
-        const { wrap } = setup(() => ({ "meu-app/empresas/1": { name: "Acme" } }))
+        const { wrap } = setup(() => ({ "meu-app/empresas/1": { title: "Acme", hint: "Empresa" } }))
         const { container } = render(wrap(<EngramindMemoriesTab configured options={OPTIONS} />))
         await waitFor(() => expect(screen.getByTestId("universe").textContent).toContain("Acme"))
         expect(screen.getByText("rede")).toBeTruthy()
@@ -68,7 +68,7 @@ describe("EngramindMemoriesTab", () => {
 
     it("canal aberto pelo caminho da URL", async () => {
         nav.pathname = "/admin/integracoes/engramind/memorias/canais/meu-app%2Fempresas%2F1"
-        const { wrap } = setup(() => ({ "meu-app/empresas/1": { name: "Acme" } }))
+        const { wrap } = setup(() => ({ "meu-app/empresas/1": { title: "Acme", hint: "Empresa" } }))
         render(wrap(<EngramindMemoriesTab configured options={OPTIONS} />))
         await waitFor(() => expect(screen.getByText("canal meu-app/empresas/1")).toBeTruthy())
     })

@@ -163,6 +163,36 @@
             "types": "./dist/integrations/models-dev/server.d.ts",
             "import": "./dist/integrations/models-dev/server.js",
             "default": "./dist/integrations/models-dev/server.js"
+        },
+        "./exa": {
+            "types": "./dist/integrations/exa/index.d.ts",
+            "import": "./dist/integrations/exa/index.js",
+            "default": "./dist/integrations/exa/index.js"
+        },
+        "./exa/server": {
+            "types": "./dist/integrations/exa/server.d.ts",
+            "import": "./dist/integrations/exa/server.js",
+            "default": "./dist/integrations/exa/server.js"
+        },
+        "./exa/react": {
+            "types": "./dist/integrations/exa/react.d.ts",
+            "import": "./dist/integrations/exa/react.js",
+            "default": "./dist/integrations/exa/react.js"
+        },
+        "./auth": {
+            "types": "./dist/integrations/auth/index.d.ts",
+            "import": "./dist/integrations/auth/index.js",
+            "default": "./dist/integrations/auth/index.js"
+        },
+        "./auth/server": {
+            "types": "./dist/integrations/auth/server.d.ts",
+            "import": "./dist/integrations/auth/server.js",
+            "default": "./dist/integrations/auth/server.js"
+        },
+        "./auth/react": {
+            "types": "./dist/integrations/auth/react.d.ts",
+            "import": "./dist/integrations/auth/react.js",
+            "default": "./dist/integrations/auth/react.js"
         }
     },
     "files": [

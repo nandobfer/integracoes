@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import { COMMAND_CODE_ALPHA_URL, COMMAND_CODE_USER_AGENT } from "../../../ai/endpoints"
+import { COMMAND_CODE_ALPHA_URL, commandCodeUserAgent } from "../../../ai/endpoints"
 import { debugFetch, integrationDebug } from "../../../../../server/debug"
 import { CC_REQUEST_TIMEOUT_MS } from "../constants"
 import { ccAlphaStatusMessage, ccFormatMessage } from "../logic"
@@ -31,7 +31,7 @@ async function alphaGet<T>(apiKey: string, path: string, schema: z.ZodType<T>, s
     let res: Response
     try {
         res = await debugFetch(integrationDebug("ai_command_code"), LABEL, `${COMMAND_CODE_ALPHA_URL}${path}`, {
-            headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json", "User-Agent": COMMAND_CODE_USER_AGENT },
+            headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json", "User-Agent": commandCodeUserAgent() },
             cache: "no-store",
             signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         })

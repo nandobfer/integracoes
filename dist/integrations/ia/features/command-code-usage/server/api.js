@@ -1,4 +1,4 @@
-import { COMMAND_CODE_ALPHA_URL, COMMAND_CODE_USER_AGENT } from "../../../ai/endpoints.js";
+import { COMMAND_CODE_ALPHA_URL, commandCodeUserAgent } from "../../../ai/endpoints.js";
 import { debugFetch, integrationDebug } from "../../../../../server/debug.js";
 import { CC_REQUEST_TIMEOUT_MS } from "../constants.js";
 import { ccAlphaStatusMessage, ccFormatMessage } from "../logic.js";
@@ -27,7 +27,7 @@ async function alphaGet(apiKey, path, schema, signal) {
     let res;
     try {
         res = await debugFetch(integrationDebug("ai_command_code"), LABEL, `${COMMAND_CODE_ALPHA_URL}${path}`, {
-            headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json", "User-Agent": COMMAND_CODE_USER_AGENT },
+            headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json", "User-Agent": commandCodeUserAgent() },
             cache: "no-store",
             signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });

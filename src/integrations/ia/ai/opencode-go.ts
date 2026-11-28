@@ -5,7 +5,7 @@ import { loggerFor } from "../../../server/services"
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder, type AiProviderKey } from "./api-keys"
 import { AiProviderError } from "./errors"
 import { opencodeGoStatusMessage } from "./opencode-go-errors"
-import { OPENCODE_GO_API_URL, OPENCODE_GO_USER_AGENT } from "./endpoints"
+import { OPENCODE_GO_API_URL, opencodeGoUserAgent } from "./endpoints"
 import { opencodeGoMonthlyAllowances, opencodeGoRoute, toOpencodeGoModels, type OpencodeGoRawModel } from "./opencode-go-models"
 import { addStepCost, createOpencodeGoCostScanner, type AiStepCost } from "./provider-cost"
 import type { AiModelDto } from "./providers"
@@ -46,7 +46,7 @@ async function loadCatalog(signal?: AbortSignal, fresh = false, key?: string): P
     if (!fresh && catalogCache && Date.now() - catalogCache.at < CATALOG_CACHE_MS) return catalogCache.list
     const call = (apiKey: string) =>
         debugFetch(integrationDebug("ai_opencode_go"), LABEL, `${OPENCODE_GO_API_URL}/models`, {
-            headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": OPENCODE_GO_USER_AGENT },
+            headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": opencodeGoUserAgent() },
             cache: "no-store",
             signal,
         })
@@ -123,7 +123,7 @@ export async function verifyOpencodeGoKey(signal?: AbortSignal, key?: AiProvider
                 headers: {
                     Authorization: `Bearer ${attempt.apiKey}`,
                     "Content-Type": "application/json",
-                    "User-Agent": OPENCODE_GO_USER_AGENT,
+                    "User-Agent": opencodeGoUserAgent(),
                     "x-opencode-session": `opex-probe-${randomUUID()}`,
                 },
                 body: JSON.stringify({ model: OPENCODE_GO_PROBE_MODEL, messages: [{ role: "user", content: "." }], max_tokens: 1 }),
@@ -171,7 +171,7 @@ function opencodeGoFetch(session: string, onCost: (cost: AiStepCost) => void): t
     const debug = integrationDebug("ai_opencode_go")
     return async (input, init) => {
         const headers = new Headers(init?.headers)
-        headers.set("User-Agent", OPENCODE_GO_USER_AGENT)
+        headers.set("User-Agent", opencodeGoUserAgent())
         headers.set("x-opencode-session", session)
         const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
         // O `next` do fetch do Next.js não vale aqui (e não casa com o tipo do debugFetch).

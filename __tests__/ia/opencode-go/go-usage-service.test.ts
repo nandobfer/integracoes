@@ -102,7 +102,7 @@ afterEach(() => vi.useRealTimers())
 const query = { from: '2026-11-06T03:00:00.000Z', to: '2026-11-17T02:59:59.999Z' }
 
 describe('getOpencodeGoUsage', () => {
-  it('lê a assinatura com a chave em uso, User-Agent do Opex e sem dados de pagamento no DTO', async () => {
+  it('lê a assinatura com a chave em uso, User-Agent do app e sem dados de pagamento no DTO', async () => {
     const dto = await getOpencodeGoUsage(query)
     expect(dto.state).toBe('ok')
     expect(dto.keyName).toBe('Chave principal')
@@ -118,7 +118,7 @@ describe('getOpencodeGoUsage', () => {
     }
     for (const [, init] of mocks.fetch.mock.calls as [string, RequestInit][]) {
       const headers = init.headers as Record<string, string>
-      expect(headers['User-Agent']).toMatch(/^Opex \(opencode-go/)
+      expect(headers['User-Agent']).toMatch(/^integracoes \(opencode-go/)
       expect(headers.Authorization).toBe('Bearer oc_sk_secret')
     }
   })

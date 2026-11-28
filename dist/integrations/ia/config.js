@@ -5,6 +5,12 @@
  */
 let appName = "app";
 export const AI_CONSUMPTION_ORIGIN_LABELS = {};
+const DEFAULT_USER_AGENT = { name: "integracoes", url: "https://github.com/nandobfer/integracoes" };
+let userAgent = DEFAULT_USER_AGENT;
+/** `User-Agent` do app para um provedor (ex.: `Opex (opencode-go; +https://github.com/nandobfer/opex)`). */
+export function aiUserAgent(product) {
+    return `${userAgent.name} (${product}${userAgent.url ? `; +${userAgent.url}` : ""})`;
+}
 const keyRingNotes = {};
 export function aiKeyRingNote(provider) {
     return keyRingNotes[provider];
@@ -16,6 +22,8 @@ export function configureIa(config) {
         Object.assign(AI_CONSUMPTION_ORIGIN_LABELS, config.originLabels);
     if (config.keyRingNotes)
         Object.assign(keyRingNotes, config.keyRingNotes);
+    if (config.userAgent)
+        userAgent = { name: config.userAgent.name.trim() || DEFAULT_USER_AGENT.name, url: config.userAgent.url?.trim() || undefined };
 }
 export function aiAppName() {
     return appName;

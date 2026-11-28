@@ -4,7 +4,7 @@ import { loggerFor } from "../../../server/services"
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder, type AiProviderKey } from "./api-keys"
 import { commandCodeStatusMessage, isCommandCodeUpgradeRequired } from "./command-code-errors"
 import { commandCodeRoute, joinCommandCodeCatalog, toCommandCodeModels, type CommandCodeClientModel, type CommandCodeRawModel, type CommandCodeRoutingModel } from "./command-code-models"
-import { COMMAND_CODE_API_URL, COMMAND_CODE_USER_AGENT } from "./endpoints"
+import { COMMAND_CODE_API_URL, commandCodeUserAgent } from "./endpoints"
 import { AiProviderError } from "./errors"
 import type { AiModelDto } from "./providers"
 
@@ -39,7 +39,7 @@ async function readCatalogList<T>(path: string, signal?: AbortSignal): Promise<T
     let res: Response
     try {
         res = await debugFetch(integrationDebug("ai_command_code"), LABEL, `${COMMAND_CODE_API_URL}${path}`, {
-            headers: { Accept: "application/json", "User-Agent": COMMAND_CODE_USER_AGENT },
+            headers: { Accept: "application/json", "User-Agent": commandCodeUserAgent() },
             cache: "no-store",
             signal,
         })
@@ -117,7 +117,7 @@ export async function verifyCommandCodeKey(signal?: AbortSignal, key?: AiProvide
         const call = (attempt: AiProviderKey) =>
             debugFetch(integrationDebug("ai_command_code"), LABEL, `${COMMAND_CODE_API_URL}/chat/completions`, {
                 method: "POST",
-                headers: { Authorization: `Bearer ${attempt.apiKey}`, "Content-Type": "application/json", "User-Agent": COMMAND_CODE_USER_AGENT },
+                headers: { Authorization: `Bearer ${attempt.apiKey}`, "Content-Type": "application/json", "User-Agent": commandCodeUserAgent() },
                 body: JSON.stringify({ model: COMMAND_CODE_PROBE_MODEL, messages: [{ role: "user", content: "." }], max_tokens: 1 }),
                 cache: "no-store",
                 signal,
@@ -141,7 +141,7 @@ function commandCodeFetch(): typeof fetch {
     const debug = integrationDebug("ai_command_code")
     return async (input, init) => {
         const headers = new Headers(init?.headers)
-        headers.set("User-Agent", COMMAND_CODE_USER_AGENT)
+        headers.set("User-Agent", commandCodeUserAgent())
         const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
         // O `next` do fetch do Next.js não vale aqui (e não casa com o tipo do debugFetch).
         const request: Omit<RequestInit, "next"> & { next?: unknown } = { ...init, headers }

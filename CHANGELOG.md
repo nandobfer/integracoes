@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- `configureIa({ userAgent: { name, url? } })`: o `User-Agent` das chamadas ao OpenCode Go e ao Command Code identifica o app consumidor; sem configuração vale a identidade neutra da biblioteca (`integracoes (...)`). Saem as constantes `OPENCODE_GO_USER_AGENT`/`COMMAND_CODE_USER_AGENT` (agora `opencodeGoUserAgent()`/`commandCodeUserAgent()`).
+- Mínimos das dependências de par ajustados às versões validadas (e usadas nos testes da biblioteca): `@aws-sdk/*` 3.1149.0, `@tanstack/react-query` 5.104.1, `@tanstack/react-virtual` 3.14.13, `mongoose` 9.11.0, `react-hook-form` 7.89.0, `@hookform/resolvers` 5.9.1 e `recharts` 3.10.1.
+
 ## 0.2.1
 
 - `aiTextProviderIdWith(mensagem)` e `aiProviderIdIn(lista, { error })`: a mensagem de recusa do provedor vem do app.

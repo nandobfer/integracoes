@@ -32,7 +32,7 @@ vi.mock('@nandobfer/integracoes/modules/server/debug', () => ({
 
 import { streamText } from 'ai'
 import { clearOpencodeGoCatalogCache, createOpencodeGoModel, listOpencodeGoModels, opencodeGoAllowances, verifyOpencodeGoKey } from '@nandobfer/integracoes/modules/integrations/ia/ai/opencode-go'
-import { OPENCODE_GO_USER_AGENT } from '@nandobfer/integracoes/modules/integrations/ia/ai/endpoints'
+import { opencodeGoUserAgent } from '@nandobfer/integracoes/modules/integrations/ia/ai/endpoints'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const sse = (events: unknown[]) =>
@@ -86,7 +86,7 @@ describe('listOpencodeGoModels', () => {
 
     const [url, init] = mocks.fetch.mock.calls[0]!
     expect(url).toBe('https://opencode.ai/inference/go/openai/v1/models')
-    expect((init.headers as Record<string, string>)['User-Agent']).toBe(OPENCODE_GO_USER_AGENT)
+    expect((init.headers as Record<string, string>)['User-Agent']).toBe(opencodeGoUserAgent())
   })
 
   it('sem chave em uso no chaveiro: erro acionável em pt-BR e nenhuma chamada (listagem, conferência e geração)', async () => {
@@ -180,7 +180,7 @@ describe('createOpencodeGoModel', () => {
     expect(call[0]).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions')
     const headers = call[1].headers as Headers
     expect(headers.get('x-opencode-session')).toBe('opex-agent-abc')
-    expect(headers.get('user-agent')).toBe(OPENCODE_GO_USER_AGENT)
+    expect(headers.get('user-agent')).toBe(opencodeGoUserAgent())
     expect(headers.get('authorization')).toBe('Bearer oc_sk_teste')
     const body = JSON.parse(call[1].body as string)
     expect(body).toMatchObject({ model: 'deepseek-v4.1-flash', stream: true, reasoning_effort: 'max' })

@@ -1,11 +1,11 @@
-import { OPENCODE_CONSOLE_API_URL, OPENCODE_GO_USER_AGENT } from "../../../ai/endpoints.js";
+import { OPENCODE_CONSOLE_API_URL, opencodeGoUserAgent } from "../../../ai/endpoints.js";
 import { debugFetch, integrationDebug } from "../../../../../server/debug.js";
 import { GO_REQUEST_TIMEOUT_MS } from "../go-constants.js";
 import { GO_CONSOLE_FORMAT_MESSAGE, goConsoleStatusMessage } from "../go-logic.js";
 import { goCostByDaySchema, goModelsPageSchema, goStatusSchema } from "../go-schemas.js";
 /**
  * Cliente da API do Console do OpenCode Go (SOMENTE servidor, OPE-167), com a chave `oc_sk_` do chaveiro.
- * Toda chamada leva o `User-Agent` do Opex (sem ele o Cloudflare responde 403 "Error 1010") e prazo próprio.
+ * Toda chamada leva o `User-Agent` do app (`configureIa({ userAgent })`) (sem ele o Cloudflare responde 403 "Error 1010") e prazo próprio.
  * O debug registra só método, URL, cabeçalhos mascarados e status: o corpo (com dados de pagamento no
  * `go/status`) não é logado, e o Zod descarta o que não é usado.
  */
@@ -24,7 +24,7 @@ async function consoleGet(apiKey, path, signal) {
     let res;
     try {
         res = await debugFetch(integrationDebug("ai_opencode_go"), LABEL, `${OPENCODE_CONSOLE_API_URL}${path}`, {
-            headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json", "User-Agent": OPENCODE_GO_USER_AGENT },
+            headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json", "User-Agent": opencodeGoUserAgent() },
             cache: "no-store",
             signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });

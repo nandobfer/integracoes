@@ -15,6 +15,19 @@ export interface IaConfig {
     originLabels?: Record<string, string>
     /** Aviso extra no card "Chaves de API" de um provedor (ex.: "O Engramind recebe a chave principal"). */
     keyRingNotes?: Record<string, string>
+    /**
+     * Identidade do app no `User-Agent` das chamadas ao OpenCode Go e ao Command Code (eles exigem um
+     * `User-Agent` próprio de cada cliente). Sem ela vale a identidade neutra da biblioteca.
+     */
+    userAgent?: { name: string; url?: string }
+}
+
+const DEFAULT_USER_AGENT = { name: "integracoes", url: "https://github.com/nandobfer/integracoes" }
+let userAgent: { name: string; url?: string } = DEFAULT_USER_AGENT
+
+/** `User-Agent` do app para um provedor (ex.: `Opex (opencode-go; +https://github.com/nandobfer/opex)`). */
+export function aiUserAgent(product: "opencode-go" | "command-code"): string {
+    return `${userAgent.name} (${product}${userAgent.url ? `; +${userAgent.url}` : ""})`
 }
 
 const keyRingNotes: Record<string, string> = {}
@@ -27,6 +40,7 @@ export function configureIa(config: IaConfig): void {
     if (config.appName) appName = config.appName
     if (config.originLabels) Object.assign(AI_CONSUMPTION_ORIGIN_LABELS, config.originLabels)
     if (config.keyRingNotes) Object.assign(keyRingNotes, config.keyRingNotes)
+    if (config.userAgent) userAgent = { name: config.userAgent.name.trim() || DEFAULT_USER_AGENT.name, url: config.userAgent.url?.trim() || undefined }
 }
 
 export function aiAppName(): string {

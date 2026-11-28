@@ -43,6 +43,9 @@ A configuração pura vale no servidor e no navegador. Chame `configureIa` no m�
 
 - `appName`: o nome do app nos textos;
 - `originLabels`: os rótulos das origens de consumo;
-- `keyRingNotes`: o aviso extra no card Chaves de API.
+- `keyRingNotes`: o aviso extra no card Chaves de API;
+- `userAgent` (`{ name, url? }`): a identidade do app no `User-Agent` das chamadas ao OpenCode Go e ao Command Code, que
+  exigem um `User-Agent` próprio de cada cliente (ex.: `Opex (opencode-go; +https://github.com/nandobfer/opex)`). Sem
+  ela vale a identidade neutra da biblioteca (`integracoes (opencode-go; +https://github.com/nandobfer/integracoes)`).
 
 No servidor, `configureIaServer({ onPrimaryKeyChanged })` liga o gancho de troca da chave principal (o Opex sincroniza o Engramind).

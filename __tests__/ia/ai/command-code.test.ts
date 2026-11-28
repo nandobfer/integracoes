@@ -30,7 +30,7 @@ vi.mock('@nandobfer/integracoes/modules/server/debug', () => ({
 
 import { streamText } from 'ai'
 import { clearCommandCodeCatalogCache, commandCodeModelInputs, createCommandCodeModel, listCommandCodeModels, verifyCommandCodeKey } from '@nandobfer/integracoes/modules/integrations/ia/ai/command-code'
-import { COMMAND_CODE_USER_AGENT } from '@nandobfer/integracoes/modules/integrations/ia/ai/endpoints'
+import { commandCodeUserAgent } from '@nandobfer/integracoes/modules/integrations/ia/ai/endpoints'
 import { describeAiError, prepareModel } from '@nandobfer/integracoes/modules/integrations/ia/ai/stream'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -74,7 +74,7 @@ describe('listCommandCodeModels', () => {
     expect(models.find((model) => model.id === 'deepseek/deepseek-v4-flash')?.free).toBe(true)
     const [url, init] = mocks.fetch.mock.calls[0]!
     expect(url).toBe('https://api.commandcode.ai/provider/v1/models')
-    expect((init.headers as Record<string, string>)['User-Agent']).toBe(COMMAND_CODE_USER_AGENT)
+    expect((init.headers as Record<string, string>)['User-Agent']).toBe(commandCodeUserAgent())
     // O catálogo é público: não leva a chave.
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
   })

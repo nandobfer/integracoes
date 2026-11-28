@@ -1,11 +1,17 @@
-import type { AiDeepseekValues, ModelsDevValues } from "../../values"
+import type { AiDeepseekValues } from "../../values"
 import { loggerFor } from "../../../../server/services"
 import type { AiBilling } from "../provider-cost"
 import { commandCodePrice, type CommandCodePricing } from "./command-code"
 import { listCostOf, missingCost, reportedListCost } from "./compute"
 import { DEEPSEEK_DEFAULT_HOLIDAYS_TEXT, deepseekPrice, parseHolidayList } from "./deepseek"
-import { isModelsDevProvider, modelsDevPrice, parseModelsDevCatalog, type ModelsDevCatalog } from "./models-dev"
+import { isModelsDevProvider, modelsDevPrice } from "./models-dev"
+import { loadModelsDevCatalog, persistCatalogCopy, resetPriceCatalogsForTests, storedCatalogCopy, type CatalogCopy } from "../../../models-dev/server"
 import type { ListCost, ModelPrice, TokenBreakdown } from "./types"
+import { configureModelsDev } from "../../../models-dev/server"
+import { iaModels } from "../../models"
+
+// As cópias dos catálogos usam o modelo trocável do `/ia` (`configureIaServer({ models })`).
+configureModelsDev({ model: () => iaModels().AiPriceCatalog })
 
 /**
  * Custo de tabela no servidor (OPE-203). `createStepPricer` carrega a tabela do provedor UMA vez por turno — com
@@ -16,92 +22,13 @@ import type { ListCost, ModelPrice, TokenBreakdown } from "./types"
 
 const log = () => loggerFor({ module: "ai", feature: "pricing" })
 
-export const PRICE_CATALOG_TIMEOUT_MS = 8_000
-const MODELS_DEV_TTL_MS = 6 * 60 * 60_000
-const PERSIST_EVERY_MS = 60 * 60_000
-
-interface CatalogCopy<T> {
-    data: T
-    at: string
-}
-
-interface PricingStore {
-    modelsDev: (CatalogCopy<ModelsDevCatalog> & { loadedAt: number }) | null
-    persistedAt: Map<string, number>
-}
-
-const globalStore = globalThis as typeof globalThis & { __aiPricingStore?: PricingStore }
-const store = (): PricingStore => (globalStore.__aiPricingStore ??= { modelsDev: null, persistedAt: new Map() })
-
-/** Somente testes: zera as cópias em memória. */
-export function resetPricingCacheForTests(): void {
-    globalStore.__aiPricingStore = undefined
-}
+export { PRICE_CATALOG_TIMEOUT_MS, loadModelsDevCatalog } from "../../../models-dev/server"
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-function withTimeout(signal: AbortSignal | undefined, ms: number): AbortSignal {
-    const timeout = AbortSignal.timeout(ms)
-    return signal ? AbortSignal.any([signal, timeout]) : timeout
-}
-
-async function persistCopy(source: string, data: unknown): Promise<void> {
-    const state = store()
-    if (Date.now() - (state.persistedAt.get(source) ?? 0) < PERSIST_EVERY_MS) return
-    state.persistedAt.set(source, Date.now())
-    try {
-        const [{ dbConnect }, { iaModels }] = await Promise.all([import("../../../../server/services"), import("../../models")])
-        const { AiPriceCatalog } = iaModels()
-        await dbConnect()
-        await AiPriceCatalog.updateOne({ source }, { $set: { data, fetchedAt: new Date() } }, { upsert: true })
-    } catch (error) {
-        log().warn({ source, err: errorText(error) }, "[ai] falha ao gravar a cópia do catálogo de preços")
-    }
-}
-
-async function storedCopy<T>(source: string): Promise<CatalogCopy<T> | null> {
-    try {
-        const [{ dbConnect }, { iaModels }] = await Promise.all([import("../../../../server/services"), import("../../models")])
-        const { AiPriceCatalog } = iaModels()
-        await dbConnect()
-        const doc = await AiPriceCatalog.findOne({ source }).lean()
-        return doc?.data ? { data: doc.data as T, at: new Date(doc.fetchedAt).toISOString() } : null
-    } catch (error) {
-        log().warn({ source, err: errorText(error) }, "[ai] cópia do catálogo de preços indisponível no banco")
-        return null
-    }
-}
-
-/** Catálogo do models.dev (Anthropic, OpenAI, Gemini): memória por 6 h; falhou, a última cópia boa. */
-export async function loadModelsDevCatalog(signal?: AbortSignal, options: { fresh?: boolean } = {}): Promise<CatalogCopy<ModelsDevCatalog> | null> {
-    const state = store()
-    if (!options.fresh && state.modelsDev && Date.now() - state.modelsDev.loadedAt < MODELS_DEV_TTL_MS) return state.modelsDev
-    try {
-        const [{ getIntegrationConfig }, { debugFetch, integrationDebug }] = await Promise.all([import("../../../../server/config"), import("../../../../server/debug")])
-        const { apiUrl } = await getIntegrationConfig<ModelsDevValues>("models_dev")
-        const res = await debugFetch(integrationDebug("models_dev"), "models.dev", apiUrl, { headers: { Accept: "application/json" }, cache: "no-store", signal: withTimeout(signal, PRICE_CATALOG_TIMEOUT_MS) })
-        if (!res.ok) throw new Error(`O models.dev respondeu HTTP ${res.status}`)
-        const catalog = parseModelsDevCatalog(await res.json())
-        if (!Object.values(catalog).some((models) => models && Object.keys(models).length)) throw new Error("Catálogo do models.dev sem os provedores esperados")
-        const copy = { data: catalog, at: new Date().toISOString(), loadedAt: Date.now() }
-        state.modelsDev = copy
-        void persistCopy("models.dev", catalog)
-        return copy
-    } catch (error) {
-        if (signal?.aborted) throw error
-        if (state.modelsDev) {
-            log().warn({ err: errorText(error) }, "[ai] models.dev indisponível; usando o último catálogo de preços lido")
-            return state.modelsDev
-        }
-        const stored = await storedCopy<ModelsDevCatalog>("models.dev")
-        if (stored) {
-            log().warn({ err: errorText(error), at: stored.at }, "[ai] models.dev indisponível; usando a cópia do catálogo de preços gravada no banco")
-            state.modelsDev = { ...stored, loadedAt: 0 }
-            return stored
-        }
-        log().warn({ err: errorText(error) }, "[ai] models.dev indisponível e sem cópia anterior: passos sem preço")
-        return null
-    }
+/** Somente testes: zera as cópias em memória. */
+export function resetPricingCacheForTests(): void {
+    resetPriceCatalogsForTests()
 }
 
 /** Preços do Command Code pelo catálogo da geração (prazo e cópia em memória dele); sem ele, a cópia do banco. */
@@ -109,10 +36,10 @@ export async function loadCommandCodePricing(signal?: AbortSignal): Promise<Cata
     const { commandCodePricingCatalog } = await import("../command-code")
     const live = await commandCodePricingCatalog(signal)
     if (live && Object.keys(live.pricing).length) {
-        void persistCopy("command-code", live.pricing)
+        void persistCatalogCopy("command-code", live.pricing)
         return { data: live.pricing, at: live.at }
     }
-    const stored = await storedCopy<Record<string, CommandCodePricing>>("command-code")
+    const stored = await storedCatalogCopy<Record<string, CommandCodePricing>>("command-code")
     if (stored) log().warn({ at: stored.at }, "[ai] catálogo do Command Code sem preços; usando a cópia gravada no banco")
     else log().warn("[ai] catálogo do Command Code indisponível e sem cópia anterior: passos sem preço")
     return stored

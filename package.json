@@ -143,7 +143,27 @@
             "import": "./dist/*.js",
             "default": "./dist/*.js"
         },
-        "./package.json": "./package.json"
+        "./package.json": "./package.json",
+        "./fx-ptax": {
+            "types": "./dist/integrations/fx-ptax/index.d.ts",
+            "import": "./dist/integrations/fx-ptax/index.js",
+            "default": "./dist/integrations/fx-ptax/index.js"
+        },
+        "./fx-ptax/server": {
+            "types": "./dist/integrations/fx-ptax/server.d.ts",
+            "import": "./dist/integrations/fx-ptax/server.js",
+            "default": "./dist/integrations/fx-ptax/server.js"
+        },
+        "./models-dev": {
+            "types": "./dist/integrations/models-dev/index.d.ts",
+            "import": "./dist/integrations/models-dev/index.js",
+            "default": "./dist/integrations/models-dev/index.js"
+        },
+        "./models-dev/server": {
+            "types": "./dist/integrations/models-dev/server.d.ts",
+            "import": "./dist/integrations/models-dev/server.js",
+            "default": "./dist/integrations/models-dev/server.js"
+        }
     },
     "files": [
         "CHANGELOG.md",

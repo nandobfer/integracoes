@@ -13,7 +13,9 @@ import { modelFavoriteSchema } from "./features/ai/model-favorites/schemas"
 import { opencodeUsageQuerySchema } from "./features/ai/opencode-usage"
 import { isUsageProviderId, usageQuerySchema } from "./features/ai/provider-usage"
 import { testAiHub, testAnthropic, testCommandCode, testDeepseek, testGemini, testJev, testOpencode, testOpencodeGo, testOpenai } from "./features/ai/server/testers"
-import { testFxPtax, testModelsDev } from "./features/ai-billing/server/testers"
+import "./features/ai-billing/server/fx"
+import { fxPtaxServer } from "../fx-ptax/server"
+import { modelsDevServer } from "../models-dev/server"
 import { AI_HUB_ID, AI_SUBSCRIPTION_DAYS_JOB_ID, COMMAND_CODE_USAGE_JOB_ID, FX_PTAX_JOB_ID, OPENCODE_GO_USAGE_JOB_ID } from "./index"
 
 /**
@@ -241,7 +243,7 @@ export function aiServerAdapters(options: AiServerOptions = {}): IntegrationServ
 }
 
 export function aiCostServerAdapters(): IntegrationServerAdapter[] {
-    return [defineIntegrationServer({ id: "fx_ptax", tester: testFxPtax }), defineIntegrationServer({ id: "models_dev", tester: testModelsDev })]
+    return [fxPtaxServer(), modelsDevServer()]
 }
 
 export { streamAi, prepareModel, samplingOptions, describeAiError, type AiStreamRequest, type AiUsage, type AiStreamEvent, type PreparedModel } from "./ai/stream"

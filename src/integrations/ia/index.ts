@@ -2,7 +2,9 @@ import type { CronJobDeclaration } from "../../core/crons"
 import { defineLibraryIntegration, extendDefinition, type IntegrationDefinition } from "../../core/definition"
 import type { PublicFieldDef, SecretFieldDef } from "../../core/fields"
 import { DEEPSEEK_DEFAULT_HOLIDAYS_TEXT } from "./ai/pricing/deepseek"
-import { FX_PTAX_DEFAULT_URL, MODELS_DEV_DEFAULT_CATALOG_URL, OPENCODE_DEFAULT_URL } from "./constants"
+import { OPENCODE_DEFAULT_URL } from "./constants"
+import { FX_PTAX_JOB_ID, fxPtaxIntegration } from "../fx-ptax"
+import { modelsDevIntegration } from "../models-dev"
 
 /**
  * Integração "Inteligência Artificial" (subpath `/ia`) — parte PURA: o hub `ai`, os provedores
@@ -25,7 +27,7 @@ export const AI_HUB_ID = "ai"
 
 export const OPENCODE_GO_USAGE_JOB_ID = "opencode-go-usage-refresh"
 export const COMMAND_CODE_USAGE_JOB_ID = "command-code-usage-refresh"
-export const FX_PTAX_JOB_ID = "fx-ptax-daily"
+export { FX_PTAX_JOB_ID } from "../fx-ptax"
 export const AI_SUBSCRIPTION_DAYS_JOB_ID = "ai-subscription-days"
 
 const keyRing = (description: string, label = "API key"): SecretFieldDef => ({ key: "apiKey", label, description, required: true, keyRing: true })
@@ -184,24 +186,7 @@ export function aiIntegrations(options: AiIntegrationsOptions = {}): Integration
     ]
 }
 
-/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev. */
+/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev (integrações próprias). */
 export function aiCostIntegrations(): IntegrationDefinition[] {
-    return [
-        defineLibraryIntegration({
-            id: "fx_ptax",
-            name: "Cotação do dólar (PTAX)",
-            description: "PTAX de venda do Banco Central, gravada por dia, para os custos de IA em R$",
-            streamsDebugOverPusher: true,
-            publicFields: [{ key: "baseUrl", label: "URL do serviço PTAX", description: "Serviço OData do Banco Central (Olinda)", kind: "url", defaultValue: FX_PTAX_DEFAULT_URL, placeholder: FX_PTAX_DEFAULT_URL, required: true }],
-            secretFields: [],
-        }),
-        defineLibraryIntegration({
-            id: "models_dev",
-            name: "Preços de modelos (models.dev)",
-            description: "Catálogo público de preços por modelo (Anthropic, OpenAI, Gemini) para o custo de tabela",
-            streamsDebugOverPusher: true,
-            publicFields: [{ key: "apiUrl", label: "URL do catálogo", description: "JSON com os modelos e os preços por 1M de tokens", kind: "url", defaultValue: MODELS_DEV_DEFAULT_CATALOG_URL, placeholder: MODELS_DEV_DEFAULT_CATALOG_URL, required: true }],
-            secretFields: [],
-        }),
-    ]
+    return [fxPtaxIntegration(), modelsDevIntegration()]
 }

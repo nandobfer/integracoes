@@ -28,15 +28,10 @@ export interface AiCustomProviderValues extends AiApiKeyValues {
     baseUrl?: string
 }
 
-export interface FxPtaxValues {
-    baseUrl: string
-    [key: string]: unknown
-}
+import type { FxPtaxValues } from "../fx-ptax"
+import type { ModelsDevValues } from "../models-dev"
 
-export interface ModelsDevValues {
-    apiUrl: string
-    [key: string]: unknown
-}
+export type { FxPtaxValues, ModelsDevValues }
 
 /** Mapa id → valores das integrações de IA da biblioteca (para o `ConfigMap` do app). */
 export interface AiIntegrationConfigMap {

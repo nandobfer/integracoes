@@ -1,6 +1,6 @@
 import { type IntegrationRoute, type IntegrationRouteContext, type IntegrationServerAdapter } from "../../server/adapter";
 import { type IntegrationTester } from "../../server/tester";
-import { type PerfixGroupOptionDto, type PerfixOverviewDto, type PerfixRoleDto, type PerfixScopeDto, type PerfixSignupSettingsDto, type PerfixSignupSettingsInput, type PerfixUpdateCheck, type PerfixVersionDto } from "./index";
+import { type PerfixCatalogDto, type PerfixGroupOptionDto, type PerfixOverviewDto, type PerfixRoleDto, type PerfixScopeDto, type PerfixSignupSettingsDto, type PerfixSignupSettingsInput, type PerfixUpdateCheck, type PerfixVersionDto } from "./index";
 /**
  * Servidor da integração Perfix. O app injeta o que é dele — o catálogo (`permissionCount`), os escopos, os perfis
  * (globais e de cada grupo), os grupos que quem pede alcança e o perfil padrão dos novos usuários (com as regras dele)
@@ -16,7 +16,10 @@ export interface PerfixServerOptions {
     scopes(): PerfixScopeDto[] | Promise<PerfixScopeDto[]>;
     /** Perfis globais, na ordem da hierarquia (topo primeiro). */
     roles(): Promise<PerfixRoleDto[]>;
-    /** Grupos com perfis próprios (no app, as empresas) que quem pede alcança; sem o contexto, todos (teste). */
+    /**
+     * Grupos com perfis próprios (no app, as empresas) que quem pede alcança. Chamada só pela rota `perfix/visao-geral`,
+     * com o contexto da requisição; o teste de conexão (que roda também no agendador, sem requisição) não a chama.
+     */
     groups(context?: PerfixRequestContext): Promise<PerfixGroupOptionDto[]>;
     /** Perfis de um grupo; fora do alcance ou inexistente lança o 404 genérico do app (`DomainError`). */
     groupRoles(groupId: string, context: PerfixRequestContext): Promise<PerfixRoleDto[]>;
@@ -53,12 +56,14 @@ export declare function checkPerfixUpdate(ref: string, input?: {
 }): Promise<PerfixUpdateCheck>;
 /** Versão em uso e a verificação de versão nova. */
 export declare function getPerfixVersion(): Promise<PerfixVersionDto>;
-/** Visão geral: catálogo, escopos, perfis globais e os grupos que quem pede alcança. */
+/** Catálogo, escopos e perfis globais, sem os grupos: não depende de sessão nem de requisição. */
+export declare function getPerfixCatalog(): Promise<PerfixCatalogDto>;
+/** Visão geral: o catálogo e os grupos que quem pede alcança. */
 export declare function getPerfixOverview(context?: PerfixRequestContext): Promise<PerfixOverviewDto>;
 /** O administrador (acesso total) existe e está ativo? */
 export declare function hasActiveAdministrator(roles: readonly PerfixRoleDto[]): boolean;
 /**
- * Teste: catálogo carregado, perfis acessíveis, administrador ativo, perfil padrão válido (aviso quando não estiver:
+ * Teste (botão e agendador, sem requisição: não lê os grupos): catálogo carregado, perfis acessíveis, administrador ativo, perfil padrão válido (aviso quando não estiver:
  * o cadastro fica fechado) e GitHub acessível para verificar versão nova (aviso quando não estiver).
  */
 export declare const testPerfix: IntegrationTester;

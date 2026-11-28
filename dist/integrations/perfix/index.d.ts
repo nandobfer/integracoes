@@ -46,10 +46,13 @@ export interface PerfixGroupOptionDto {
     nome: string;
     slug: string;
 }
-export interface PerfixOverviewDto {
+/** Catálogo, escopos e perfis globais: não dependem de quem pede (servem ao teste e ao agendador). */
+export interface PerfixCatalogDto {
     permissoes: number;
     escopos: PerfixScopeDto[];
     perfisGlobais: PerfixRoleDto[];
+}
+export interface PerfixOverviewDto extends PerfixCatalogDto {
     empresas: PerfixGroupOptionDto[];
 }
 /** Perfil padrão dos novos usuários (quem se cadastra sozinho). `null` = cadastro fechado. */

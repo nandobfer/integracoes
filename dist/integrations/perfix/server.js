@@ -83,11 +83,16 @@ export async function getPerfixVersion() {
         : { status: "error", checkedAt: new Date().toISOString(), message: "Não foi possível identificar o commit fixado no package.json" };
     return { ...installed, repository, update };
 }
-/** Visão geral: catálogo, escopos, perfis globais e os grupos que quem pede alcança. */
-export async function getPerfixOverview(context) {
+/** Catálogo, escopos e perfis globais, sem os grupos: não depende de sessão nem de requisição. */
+export async function getPerfixCatalog() {
     const app = options();
-    const [permissoes, escopos, perfisGlobais, empresas] = await Promise.all([app.permissionCount(), app.scopes(), app.roles(), app.groups(context)]);
-    return { permissoes, escopos, perfisGlobais, empresas };
+    const [permissoes, escopos, perfisGlobais] = await Promise.all([app.permissionCount(), app.scopes(), app.roles()]);
+    return { permissoes, escopos, perfisGlobais };
+}
+/** Visão geral: o catálogo e os grupos que quem pede alcança. */
+export async function getPerfixOverview(context) {
+    const [catalog, empresas] = await Promise.all([getPerfixCatalog(), options().groups(context)]);
+    return { ...catalog, empresas };
 }
 /** O administrador (acesso total) existe e está ativo? */
 export function hasActiveAdministrator(roles) {
@@ -95,11 +100,11 @@ export function hasActiveAdministrator(roles) {
     return roles.some((role) => role.ativo && isAdmin(role));
 }
 /**
- * Teste: catálogo carregado, perfis acessíveis, administrador ativo, perfil padrão válido (aviso quando não estiver:
+ * Teste (botão e agendador, sem requisição: não lê os grupos): catálogo carregado, perfis acessíveis, administrador ativo, perfil padrão válido (aviso quando não estiver:
  * o cadastro fica fechado) e GitHub acessível para verificar versão nova (aviso quando não estiver).
  */
 export const testPerfix = async ({ emit }) => {
-    const overview = await getPerfixOverview().catch((error) => fail(`Não foi possível ler os perfis: ${error instanceof Error ? error.message : String(error)}`));
+    const overview = await getPerfixCatalog().catch((error) => fail(`Não foi possível ler os perfis: ${error instanceof Error ? error.message : String(error)}`));
     emit("success", `Catálogo carregado: ${overview.permissoes} permissões e ${overview.escopos.length} escopos`);
     emit("success", `${overview.perfisGlobais.length} perfil(is) global(is) na hierarquia`);
     if (!hasActiveAdministrator(overview.perfisGlobais))

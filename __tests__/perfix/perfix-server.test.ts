@@ -9,7 +9,7 @@ vi.mock('@nandobfer/integracoes/modules/server/services', async (original) => ({
 
 import { DomainError } from '@nandobfer/integracoes'
 import { perfixIntegration } from '@nandobfer/integracoes/modules/integrations/perfix'
-import { checkPerfixUpdate, perfixServer, resetPerfixUpdateCache, testPerfix } from '@nandobfer/integracoes/modules/integrations/perfix/server'
+import { checkPerfixUpdate, getPerfixCatalog, perfixServer, resetPerfixUpdateCache, testPerfix } from '@nandobfer/integracoes/modules/integrations/perfix/server'
 
 const role = (id: string, extra: Record<string, unknown> = {}) => ({ id, nome: id, slug: id, cor: null, ativo: true, posicao: 1, acessoTotal: false, permissoes: 3, escopos: [], ...extra })
 
@@ -85,6 +85,14 @@ describe('rotas', () => {
   })
 })
 
+describe('catálogo', () => {
+  it('permissões, escopos e perfis globais sem chamar os grupos', async () => {
+    adapter()
+    await expect(getPerfixCatalog()).resolves.toEqual({ permissoes: 120, escopos: [expect.objectContaining({ name: 'empresa' })], perfisGlobais: [expect.objectContaining({ id: 'admin' })] })
+    expect(app.groups).not.toHaveBeenCalled()
+  })
+})
+
 describe('versão nova', () => {
   it('usa o repositório e a identidade do app e guarda 1 h em cache', async () => {
     adapter()
@@ -118,6 +126,24 @@ describe('teste de conexão', () => {
     app.signupSettings.read.mockResolvedValueOnce({ defaultRoleId: null, version: 1, roleOptions: [], closedReason: null })
     const result = await testPerfix(context())
     expect(result).toMatchObject({ status: 'warn', message: expect.stringContaining('cadastro de novos usuários fechado') })
+  })
+
+  it('roda sem requisição (agendador): não lê os grupos, que dependem da sessão de quem pede', async () => {
+    adapter()
+    app.groups.mockRejectedValue(new Error('`headers` was called outside a request scope'))
+    try {
+      await expect(testPerfix(context())).resolves.toEqual({ status: 'warn', message: 'Perfix carregado, com aviso: GitHub inacessível' })
+      expect(app.groups).not.toHaveBeenCalled()
+    } finally {
+      app.groups.mockReset()
+      app.groups.mockImplementation(async () => [{ id: 'g1', nome: 'Acme', slug: 'acme' }])
+    }
+  })
+
+  it('falha real ao ler os perfis reprova com a mensagem do app', async () => {
+    adapter()
+    app.roles.mockRejectedValueOnce(new Error('banco fora'))
+    await expect(testPerfix(context())).rejects.toThrow('Não foi possível ler os perfis: banco fora')
   })
 
   it('sem administrador ativo: reprova', async () => {

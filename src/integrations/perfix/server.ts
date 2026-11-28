@@ -10,6 +10,7 @@ import {
     PERFIX_INTEGRATION_ID,
     pinnedRefOf,
     shortRef,
+    type PerfixCatalogDto,
     type PerfixGroupOptionDto,
     type PerfixLatestTag,
     type PerfixOverviewDto,
@@ -41,7 +42,10 @@ export interface PerfixServerOptions {
     scopes(): PerfixScopeDto[] | Promise<PerfixScopeDto[]>
     /** Perfis globais, na ordem da hierarquia (topo primeiro). */
     roles(): Promise<PerfixRoleDto[]>
-    /** Grupos com perfis próprios (no app, as empresas) que quem pede alcança; sem o contexto, todos (teste). */
+    /**
+     * Grupos com perfis próprios (no app, as empresas) que quem pede alcança. Chamada só pela rota `perfix/visao-geral`,
+     * com o contexto da requisição; o teste de conexão (que roda também no agendador, sem requisição) não a chama.
+     */
     groups(context?: PerfixRequestContext): Promise<PerfixGroupOptionDto[]>
     /** Perfis de um grupo; fora do alcance ou inexistente lança o 404 genérico do app (`DomainError`). */
     groupRoles(groupId: string, context: PerfixRequestContext): Promise<PerfixRoleDto[]>
@@ -137,11 +141,17 @@ export async function getPerfixVersion(): Promise<PerfixVersionDto> {
     return { ...installed, repository, update }
 }
 
-/** Visão geral: catálogo, escopos, perfis globais e os grupos que quem pede alcança. */
-export async function getPerfixOverview(context?: PerfixRequestContext): Promise<PerfixOverviewDto> {
+/** Catálogo, escopos e perfis globais, sem os grupos: não depende de sessão nem de requisição. */
+export async function getPerfixCatalog(): Promise<PerfixCatalogDto> {
     const app = options()
-    const [permissoes, escopos, perfisGlobais, empresas] = await Promise.all([app.permissionCount(), app.scopes(), app.roles(), app.groups(context)])
-    return { permissoes, escopos, perfisGlobais, empresas }
+    const [permissoes, escopos, perfisGlobais] = await Promise.all([app.permissionCount(), app.scopes(), app.roles()])
+    return { permissoes, escopos, perfisGlobais }
+}
+
+/** Visão geral: o catálogo e os grupos que quem pede alcança. */
+export async function getPerfixOverview(context?: PerfixRequestContext): Promise<PerfixOverviewDto> {
+    const [catalog, empresas] = await Promise.all([getPerfixCatalog(), options().groups(context)])
+    return { ...catalog, empresas }
 }
 
 /** O administrador (acesso total) existe e está ativo? */
@@ -151,11 +161,11 @@ export function hasActiveAdministrator(roles: readonly PerfixRoleDto[]): boolean
 }
 
 /**
- * Teste: catálogo carregado, perfis acessíveis, administrador ativo, perfil padrão válido (aviso quando não estiver:
+ * Teste (botão e agendador, sem requisição: não lê os grupos): catálogo carregado, perfis acessíveis, administrador ativo, perfil padrão válido (aviso quando não estiver:
  * o cadastro fica fechado) e GitHub acessível para verificar versão nova (aviso quando não estiver).
  */
 export const testPerfix: IntegrationTester = async ({ emit }) => {
-    const overview = await getPerfixOverview().catch((error: unknown) => fail(`Não foi possível ler os perfis: ${error instanceof Error ? error.message : String(error)}`))
+    const overview = await getPerfixCatalog().catch((error: unknown) => fail(`Não foi possível ler os perfis: ${error instanceof Error ? error.message : String(error)}`))
     emit("success", `Catálogo carregado: ${overview.permissoes} permissões e ${overview.escopos.length} escopos`)
     emit("success", `${overview.perfisGlobais.length} perfil(is) global(is) na hierarquia`)
     if (!hasActiveAdministrator(overview.perfisGlobais)) fail("O perfil Administrador (acesso total) não está ativo: rode o bootstrap do administrador")

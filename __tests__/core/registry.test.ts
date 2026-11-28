@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { defineIntegration } from "../../src/core/definition"
 import { createIntegrationRegistry } from "../../src/core/registry"
 
-const base = { defaultEnvironment: "externo", streamsDebugOverPusher: true, publicFields: [], secretFields: [] } as const
+const base = { streamsDebugOverPusher: true, publicFields: [], secretFields: [] } as const
 
 const registry = createIntegrationRegistry({
     integrations: [

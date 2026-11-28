@@ -11,7 +11,6 @@ export const exemploIntegration = defineIntegration({
     id: "exemplo",
     name: "Exemplo",
     description: "Serviço de exemplo",          // uma linha; a tabela trunca o excedente
-    defaultEnvironment: "externo",
     streamsDebugOverPusher: true,
     publicFields: [
         { key: "baseUrl", label: "URL base", kind: "url", required: true, urlOriginOnly: true },
@@ -32,6 +31,15 @@ Campos opcionais:
 | `explorer`, `managedSwaggerPath` e `defaultSwagger` | Configuram a documentação OpenAPI. |
 | `permissions` | Recebe chaves opacas que o `authorize` do app interpreta. |
 | `cronJobs` | Declara as rotinas internas com as capacidades `scope`, `retentionDays` e `integration`. |
+
+**Origem.** A lista de integrações mostra de onde vem cada adaptador: **"Biblioteca"** para as definições
+publicadas aqui (todas saem com `source: "library"`) e **"Próprio"** para as do app, criadas com
+`defineIntegration` (sem `source`, vale `app`). Estender uma definição da biblioteca (`extendDefinition`)
+mantém "Biblioteca".
+
+**Debug sempre ativo.** Não existe ambiente nem modo debug: todo evento de `integrationDebug(id)` vai para o
+console do servidor, para `integration_logs` (TTL de 48 h) e, com `streamsDebugOverPusher`, para o canal
+`private-integration-{id}`. Segredos e chaves sensíveis são mascarados antes de qualquer destino.
 
 Campos de segredo:
 

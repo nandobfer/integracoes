@@ -43,8 +43,7 @@ const item = (id: IntegrationListItemDto["id"], health: IntegrationListItemDto["
     path: `/integracoes/${id}`,
     configured: true,
     description: "",
-    environment: "interno",
-    debugMode: false,
+    source: "library",
     health,
 })
 

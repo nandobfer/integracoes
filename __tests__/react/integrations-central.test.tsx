@@ -17,7 +17,7 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/integracoes", useSearchParams: () => new URLSearchParams() }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-const base = { defaultEnvironment: "externo", streamsDebugOverPusher: true, publicFields: [], secretFields: [] } as const
+const base = { streamsDebugOverPusher: true, publicFields: [], secretFields: [] } as const
 const registry = createIntegrationRegistry({
     integrations: [
         defineIntegration({ ...base, id: "ai", name: "Inteligência Artificial", description: "Hub", path: "ia" }),
@@ -29,11 +29,30 @@ const registry = createIntegrationRegistry({
 
 const health = { status: "ok", checkedAt: null, latencyMs: null, message: null } as const
 const item = (id: string, name: string, path: string, extra: Partial<IntegrationListItemDto> = {}): IntegrationListItemDto =>
-    ({ id, name, description: name, environment: "externo", debugMode: false, health, path, configured: true, ...extra }) as IntegrationListItemDto
+    ({ id, name, description: name, source: "library", health, path, configured: true, ...extra }) as IntegrationListItemDto
+
+const exemploDetail = {
+    id: "exemplo",
+    name: "Exemplo",
+    description: "Adaptador do app",
+    definition: registry.get("exemplo"),
+    publicValues: {},
+    secrets: {},
+    encryptionKeyConfigured: true,
+    stored: true,
+    health,
+    swaggerUrl: null,
+    explorerAuth: null,
+}
 
 function renderCentral(slug: string[], clients = [] as ReturnType<typeof defineIntegrationClient>[]) {
-    const list = [item("ai", "Inteligência Artificial", "/integracoes/ia"), item("ai_gemini", "Gemini", "/integracoes/ia/gemini", { parent: "ai" }), item("exemplo", "Exemplo", "/integracoes/exemplo", { configured: false })]
-    const api = { get: vi.fn(async () => ({ data: { success: true, data: list } })), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as IntegrationsHttpClient
+    const list = [item("ai", "Inteligência Artificial", "/integracoes/ia"), item("ai_gemini", "Gemini", "/integracoes/ia/gemini", { parent: "ai" }), item("exemplo", "Exemplo", "/integracoes/exemplo", { configured: false, source: "app" })]
+    const get = vi.fn(async (url: string) => {
+        if (url === "/integrations") return { data: { success: true, data: list } }
+        if (url === "/integrations/exemplo") return { data: { success: true, data: exemploDetail } }
+        return { data: { success: true, data: [] } }
+    })
+    const api = { get, post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as IntegrationsHttpClient
     return render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
             <IntegrationsProvider registry={registry} clients={clients} api={api}>
@@ -51,6 +70,25 @@ describe("IntegrationsCentral", () => {
         expect(screen.queryByText("Gemini")).toBeNull()
         expect(screen.getAllByText("Google Drive").length).toBeGreaterThan(0)
         expect(screen.getAllByText(/Em desenvolvimento/i).length).toBeGreaterThan(0)
+    })
+
+    it("o badge mostra a origem do adaptador e o debug fica sempre disponível", async () => {
+        renderCentral([])
+        expect(await screen.findByText("Biblioteca")).toBeTruthy()
+        expect(screen.getByText("Próprio")).toBeTruthy()
+        expect(screen.queryByText("Interno")).toBeNull()
+        expect(screen.queryByText("Externo")).toBeNull()
+        const debugButtons = screen.getAllByRole("button", { name: "Debug" })
+        expect(debugButtons).toHaveLength(2)
+        for (const button of debugButtons) expect(button.hasAttribute("disabled")).toBe(false)
+    })
+
+    it("o editor padrão não tem Ambiente nem Modo debug", async () => {
+        renderCentral(["exemplo"])
+        expect(await screen.findByText("Documentação da API")).toBeTruthy()
+        expect(screen.queryByText("Ambiente")).toBeNull()
+        expect(screen.queryByText(/Modo debug/)).toBeNull()
+        expect(screen.queryByRole("switch", { name: "Modo debug" })).toBeNull()
     })
 
     it("abre a página própria declarada pelo adaptador (subcaminho com parâmetro)", async () => {

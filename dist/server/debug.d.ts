@@ -12,13 +12,8 @@ export interface IntegrationDebugger {
 export declare function chunkForPusher(lines: IntegrationLogLine[], maxBytes?: number): IntegrationLogLine[][];
 /** Espera os eventos de debug em andamento serem gravados (scripts, antes de desconectar do banco). */
 export declare function drainIntegrationDebug(): Promise<void>;
-/**
- * `always`: grava mesmo com o debug desligado (logs operacionais que a tela sempre mostra, ex.: as
- * centrais de desenvolvimento do Opex).
- */
-export declare function integrationDebug(id: string, options?: {
-    always?: boolean;
-}): IntegrationDebugger;
+/** Debugger da integração: todo evento é registrado (console, `integration_logs` e realtime). */
+export declare function integrationDebug(id: string): IntegrationDebugger;
 /**
  * `fetch` instrumentado: loga requisição (método, URL, cabeçalhos mascarados) e resposta
  * (status, duração). O corpo da resposta não é lido aqui para não consumir o stream.

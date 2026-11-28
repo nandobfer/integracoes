@@ -1,6 +1,7 @@
 import { dbConnect, recordAudit, AcaoAuditoria, runAfterResponse } from "../../../../../server/services.js";
 import { iaServerHooks } from "../../../server-config.js";
 import { Integration } from "../../../../../mongoose/core-models.js";
+import { LEGACY_DOC_DEFAULTS } from "../../../../../core/fields.js";
 import { createAuditContext } from "../../../../../mongoose/audit-fields.js";
 import { DomainError } from "../../../../../server/services.js";
 import { SecretBoxKeyError } from "../../../../../server/secret-box.js";
@@ -110,8 +111,8 @@ async function ensureIntegrationDoc(provider, actorId) {
     const integrationId = integrationOf(provider);
     if (await Integration.exists({ integrationId }))
         return;
-    const def = await requireDefinition(integrationId);
-    const doc = new Integration({ integrationId, environment: def.defaultEnvironment, debugMode: false, publicValues: {}, secretValues: {} });
+    await requireDefinition(integrationId);
+    const doc = new Integration({ integrationId, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} });
     doc.set("_auditContext", createAuditContext(actorId));
     await doc.save();
 }

@@ -9,3 +9,10 @@ O Zaturno tem uma cópia do mesmo núcleo: as mesmas coleções, a mesma cifra e
 5. **Abas por caminho**: o Zaturno usa `/[id]/[aba]/[secao]`. Declare as abas no `editor` do adaptador de cliente e mantenha o catch-all `[[...slug]]`. O resto do caminho chega como `rest` em `pages` (`path: ":aba/:secao"`).
 6. **Rotas**: substitua as pastas de `src/app/api/integrations/**` pelo catch-all `nextHandlers("integrations")`. As rotas específicas viram `routes` dos adaptadores.
 7. **Testes**: use `createTestRuntime` de `/testing` no lugar dos mocks da store.
+
+## Ambiente e modo debug
+
+A central não tem mais a escolha Interno/Externo nem o switch de modo debug: o debug é sempre ativo e todo
+evento das integrações é registrado (console, `integration_logs` com TTL de 48 h e o canal da integração). Ao
+migrar, apague o switch e o campo de ambiente das telas próprias; os campos `environment` e `debugMode` dos
+documentos antigos continuam no banco e não são lidos.

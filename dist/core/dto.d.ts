@@ -1,5 +1,5 @@
 import type { IntegrationDefinition } from "./definition";
-import type { IntegrationEnvironment, PublicFieldValue } from "./fields";
+import type { IntegrationSource, PublicFieldValue } from "./fields";
 import type { IntegrationLogLevel, IntegrationLogLine } from "./log-format";
 /** `warn`: acessível com restrição (ex.: fonte em manutenção programada) — não é defeito. */
 export type IntegrationHealthStatus = "ok" | "warn" | "error" | "unknown";
@@ -22,8 +22,8 @@ export interface IntegrationListItemDto {
     id: string;
     name: string;
     description: string;
-    environment: IntegrationEnvironment;
-    debugMode: boolean;
+    /** Origem do adaptador: `library` (biblioteca) ou `app` (próprio do app). */
+    source: IntegrationSource;
     health: IntegrationHealthDto;
     /** Integração-filha (ex.: provedor de IA): fora da lista principal, dentro da página da mãe. */
     parent?: string;
@@ -57,8 +57,6 @@ export interface IntegrationDetailDto {
     description: string;
     /** Definição pura da integração (inclusive das criadas em tempo de execução). */
     definition: IntegrationDefinition;
-    environment: IntegrationEnvironment;
-    debugMode: boolean;
     publicValues: Record<string, PublicFieldValue | null>;
     secrets: Record<string, IntegrationSecretStateDto>;
     encryptionKeyConfigured: boolean;

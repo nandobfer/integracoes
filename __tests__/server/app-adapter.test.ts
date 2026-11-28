@@ -11,7 +11,6 @@ const exemplo = defineIntegration({
     id: "exemplo",
     name: "Exemplo",
     description: "Serviço de exemplo do app",
-    defaultEnvironment: "externo",
     streamsDebugOverPusher: true,
     publicFields: [{ key: "baseUrl", label: "URL base", kind: "url", required: true, urlOriginOnly: true }],
     secretFields: [{ key: "token", label: "Token", required: true }],

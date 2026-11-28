@@ -1,4 +1,4 @@
-import { defineIntegration, type IntegrationDefinition } from "../../core/definition"
+import { defineLibraryIntegration, type IntegrationDefinition } from "../../core/definition"
 
 /** Integração Storage S3: armazenamento de arquivos em MinIO/S3 compatível. */
 
@@ -16,11 +16,10 @@ export interface StorageS3Values {
 }
 
 export function storageS3Integration(overrides: Partial<Omit<IntegrationDefinition, "id">> = {}): IntegrationDefinition {
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: STORAGE_S3_INTEGRATION_ID,
         name: "Storage S3",
         description: "Armazenamento de arquivos em MinIO/S3 compatível",
-        defaultEnvironment: "interno",
         streamsDebugOverPusher: true,
         publicFields: [
             { key: "endpoint", label: "Endpoint", kind: "url", required: true },

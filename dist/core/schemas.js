@@ -132,8 +132,6 @@ export function buildIntegrationUpdateSchema(def) {
             secretShape[field.key] = secretActionSchema.optional();
     return z
         .object({
-        environment: z.enum(["interno", "externo"]).optional(),
-        debugMode: z.boolean().optional(),
         swaggerUrl: swaggerUrlSchema.optional(),
         publicValues: z.object(publicShape).strict().optional(),
         secrets: z.object(secretShape).strict().optional(),

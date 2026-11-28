@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { defineIntegration, type IntegrationDefinition } from "../../../core/definition"
+import { defineLibraryIntegration, type IntegrationDefinition } from "../../../core/definition"
 import { AI_CUSTOM_SLUG_PATTERN, customAiIntegrationId, customAiProviderId } from "../ai/providers"
 
 /**
@@ -107,12 +107,11 @@ export function uniqueCustomSlug(base: string, taken: ReadonlySet<string>): stri
 
 /** Definição da integração-filha de um provedor customizado. */
 export function customProviderDefinition(provider: Pick<AiCustomProviderDto, "slug" | "name" | "baseUrl">): IntegrationDefinition {
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: customAiIntegrationId(provider.slug),
         kind: AI_CUSTOM_PROVIDER_KIND,
         name: provider.name,
         description: `Provedor OpenAI compatible em ${provider.baseUrl}`,
-        defaultEnvironment: "externo",
         parent: "ai",
         path: `ia/${customAiProviderId(provider.slug)}`,
         streamsDebugOverPusher: true,

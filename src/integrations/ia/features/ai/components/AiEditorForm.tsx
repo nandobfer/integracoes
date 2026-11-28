@@ -4,9 +4,7 @@ import { useMemo, useState, type ComponentType } from "react"
 import { motion } from "framer-motion"
 import { BrainCircuit, type LucideIcon } from "lucide-react"
 import type { IntegrationEditorFormProps } from "../../../../../react/adapter"
-import { DetailActions } from "../../../../../react/central/detail/DetailActions"
 import { DetailHeader } from "../../../../../react/central/detail/DetailHeader"
-import { GeneralCard } from "../../../../../react/central/detail/GeneralCard"
 import { IntegrationTabs, type IntegrationTabDef } from "../../../../../react/central/tabs/IntegrationTabs"
 import { useIntegrationTab, type TabAliases } from "../../../../../react/central/tabs/useIntegrationTab"
 import { AiProvidersTab } from "./AiProvidersTab"
@@ -38,11 +36,11 @@ export interface AiHubOptions {
 const noop = () => undefined
 
 /**
- * Página "Inteligência Artificial": aba Provedores (lista dos provedores, provedores customizados e
- * as opções gerais do hub) e as abas extras do app. Links antigos de abas abrem a atual (`aliases`).
+ * Página "Inteligência Artificial": aba Provedores (lista dos provedores e
+ * os provedores customizados) e as abas extras do app. Links antigos de abas abrem a atual (`aliases`).
  * Trocar de aba com alterações pede descarte.
  */
-export function AiEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, tabs = [], aliases, useHubEffects = noop }: IntegrationEditorFormProps & AiHubOptions) {
+export function AiEditorForm({ def, data, dirty, onSave, onUndo, tabs = [], aliases, useHubEffects = noop }: IntegrationEditorFormProps & AiHubOptions) {
     useHubEffects()
     const [tabDirty, setTabDirty] = useState(false)
     const [resetKey, setResetKey] = useState(0)
@@ -79,8 +77,6 @@ export function AiEditorForm({ def, data, draft, setDraft, dirty, pending, onSav
                 {tab === AI_PROVIDERS_TAB_ID && (
                     <>
                         <AiProvidersTab />
-                        <GeneralCard draft={draft} setDraft={setDraft} />
-                        <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />
                     </>
                 )}
                 {tabs.map(({ id, component: Tab }) => (tab === id ? <Tab key={`${id}-${resetKey}`} onDirtyChange={setTabDirty} /> : null))}

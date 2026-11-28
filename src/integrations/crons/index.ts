@@ -1,4 +1,4 @@
-import { defineIntegration, type IntegrationDefinition } from "../../core/definition"
+import { defineLibraryIntegration, type IntegrationDefinition } from "../../core/definition"
 import { HEALTH_CHECK_JOB_ID, type CronJobConfig, type CronJobDeclaration } from "../../core/crons"
 
 /**
@@ -30,11 +30,10 @@ export function cronsIntegration(options: { cronSecretDescription?: string; inte
     // A verificação de status vem primeiro (ou onde o app a puser na lista); um id não se repete.
     const declared = [HEALTH_CHECK_JOB, ...jobs].filter((declaration, index, all) => all.findIndex((other) => other.job.id === declaration.job.id) === index)
     if (jobs.some((declaration) => declaration.job.id === HEALTH_CHECK_JOB.job.id)) declared.splice(0, declared.length, ...jobs)
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: CRONS_ID,
         name: "Crons",
         description: "Rotinas agendadas executadas pelo próprio app",
-        defaultEnvironment: "interno",
         streamsDebugOverPusher: true,
         publicFields: [
             { key: "schedulerEnabled", label: "Agendador ativo", description: "Desligado, nenhuma rotina é disparada", kind: "boolean", defaultValue: true },

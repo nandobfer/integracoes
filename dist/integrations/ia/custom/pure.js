@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineIntegration } from "../../../core/definition.js";
+import { defineLibraryIntegration } from "../../../core/definition.js";
 import { AI_CUSTOM_SLUG_PATTERN, customAiIntegrationId, customAiProviderId } from "../ai/providers.js";
 /**
  * Provedores de IA customizados (OpenAI compatible), criados pela tela "Adicionar provedor
@@ -77,12 +77,11 @@ export function uniqueCustomSlug(base, taken) {
 }
 /** Definição da integração-filha de um provedor customizado. */
 export function customProviderDefinition(provider) {
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: customAiIntegrationId(provider.slug),
         kind: AI_CUSTOM_PROVIDER_KIND,
         name: provider.name,
         description: `Provedor OpenAI compatible em ${provider.baseUrl}`,
-        defaultEnvironment: "externo",
         parent: "ai",
         path: `ia/${customAiProviderId(provider.slug)}`,
         streamsDebugOverPusher: true,

@@ -3,10 +3,16 @@
  * Módulo PURO: a tela usa as mesmas definições para desenhar o formulário e o servidor para validar,
  * resolver padrões e decidir o que cifrar.
  */
-export const INTEGRATION_ENVIRONMENT_LABELS = {
-    interno: "Interno",
-    externo: "Externo",
+export const INTEGRATION_SOURCE_LABELS = {
+    library: "Biblioteca",
+    app: "Próprio",
 };
+/**
+ * Valores que todo documento novo de `integration_configs` continua gravando. O app não usa mais o
+ * ambiente nem o modo debug (o debug é sempre ativo), mas versões anteriores que leem o mesmo banco
+ * exigem `environment` no schema delas: os campos ficam só por compatibilidade.
+ */
+export const LEGACY_DOC_DEFAULTS = { environment: "externo", debugMode: false };
 /** Campos gravados só pela rota do próprio card ou pela configuração automática (fora do detalhe e do PATCH genérico). */
 export const isCardManagedField = (field) => field.group === "card" || field.managed === true;
 /** Valor de um campo para a condição: vazio cai no default do campo controlador. */

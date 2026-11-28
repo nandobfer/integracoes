@@ -4,8 +4,18 @@
  * resolver padrões e decidir o que cifrar.
  */
 import type { CronJobConfig } from "./crons";
-export type IntegrationEnvironment = "interno" | "externo";
-export declare const INTEGRATION_ENVIRONMENT_LABELS: Record<IntegrationEnvironment, string>;
+/** Origem do adaptador: publicado na biblioteca ou só do app ("próprio"). */
+export type IntegrationSource = "library" | "app";
+export declare const INTEGRATION_SOURCE_LABELS: Record<IntegrationSource, string>;
+/**
+ * Valores que todo documento novo de `integration_configs` continua gravando. O app não usa mais o
+ * ambiente nem o modo debug (o debug é sempre ativo), mas versões anteriores que leem o mesmo banco
+ * exigem `environment` no schema delas: os campos ficam só por compatibilidade.
+ */
+export declare const LEGACY_DOC_DEFAULTS: {
+    readonly environment: "externo";
+    readonly debugMode: false;
+};
 /**
  * `token`: texto visível com ações Copiar e Gerar novo token (ex.: token entregue a clientes).
  * `textarea`: texto longo (até 2000 caracteres). `select`: um dos `options` em lista suspensa.

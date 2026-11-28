@@ -47,11 +47,6 @@ export declare const secretActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>], "action">;
 export type SecretAction = z.infer<typeof secretActionSchema>;
 export declare function buildIntegrationUpdateSchema(def: Pick<IntegrationDefinition, "publicFields" | "secretFields">): z.ZodObject<{
-    environment: z.ZodOptional<z.ZodEnum<{
-        interno: "interno";
-        externo: "externo";
-    }>>;
-    debugMode: z.ZodOptional<z.ZodBoolean>;
     swaggerUrl: z.ZodOptional<z.ZodString>;
     publicValues: z.ZodOptional<z.ZodObject<{
         [x: string]: z.ZodTypeAny<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>;
@@ -61,8 +56,6 @@ export declare function buildIntegrationUpdateSchema(def: Pick<IntegrationDefini
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export interface IntegrationUpdateInput {
-    environment?: "interno" | "externo";
-    debugMode?: boolean;
     /** `""` limpa. */
     swaggerUrl?: string;
     publicValues?: Record<string, unknown>;

@@ -1,4 +1,4 @@
-import { defineIntegration } from "../../core/definition.js";
+import { defineLibraryIntegration } from "../../core/definition.js";
 import { HEALTH_CHECK_JOB_ID } from "../../core/crons.js";
 /**
  * Integração Crons: o agendador interno do app (liga/desliga, URL base interna, segredo das rotas
@@ -19,11 +19,10 @@ export function cronsIntegration(options = {}) {
     const declared = [HEALTH_CHECK_JOB, ...jobs].filter((declaration, index, all) => all.findIndex((other) => other.job.id === declaration.job.id) === index);
     if (jobs.some((declaration) => declaration.job.id === HEALTH_CHECK_JOB.job.id))
         declared.splice(0, declared.length, ...jobs);
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: CRONS_ID,
         name: "Crons",
         description: "Rotinas agendadas executadas pelo próprio app",
-        defaultEnvironment: "interno",
         streamsDebugOverPusher: true,
         publicFields: [
             { key: "schedulerEnabled", label: "Agendador ativo", description: "Desligado, nenhuma rotina é disparada", kind: "boolean", defaultValue: true },

@@ -1,4 +1,4 @@
-import type { IntegrationEnvironment, PublicFieldValue } from "../core/fields"
+import type { PublicFieldValue } from "../core/fields"
 import type { EncryptedSecret } from "./secret-box"
 
 /** Uma chave de API nomeada do chaveiro de uma integração. O segredo fica cifrado e nunca sai do servidor. */
@@ -15,8 +15,10 @@ export interface StoredApiKey {
 
 export interface StoredIntegration {
     integrationId: string
-    environment: IntegrationEnvironment
-    debugMode: boolean
+    /** Legado (`LEGACY_DOC_DEFAULTS`): gravado por compatibilidade, nunca lido pela central. */
+    environment?: string
+    /** Legado: o debug é sempre ativo; o campo fica só por compatibilidade. */
+    debugMode?: boolean
     swaggerUrl?: string | null
     publicValues: Record<string, PublicFieldValue>
     secretValues: Record<string, EncryptedSecret | null>

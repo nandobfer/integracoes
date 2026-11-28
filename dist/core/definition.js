@@ -3,6 +3,14 @@ export const EXPLORER_INTERNAL_BASE_URL = "internal";
 export function defineIntegration(definition) {
     return definition;
 }
+/** Definição publicada pela biblioteca (uso interno): marca a origem `library`. */
+export function defineLibraryIntegration(definition) {
+    return { ...definition, source: "library" };
+}
+/** Origem efetiva da definição (`app` quando não declarada). */
+export function integrationSource(definition) {
+    return definition.source ?? "app";
+}
 /** Acrescenta ou troca partes de uma definição existente (ex.: campos extras de um app), sem copiá-la. */
 export function extendDefinition(definition, extension) {
     return {

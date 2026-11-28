@@ -1,6 +1,7 @@
 import type { LanguageModel } from "ai"
 import { createAuditContext } from "../../../mongoose/audit-fields"
 import { Integration } from "../../../mongoose/core-models"
+import { LEGACY_DOC_DEFAULTS } from "../../../core/fields"
 import { debugFetch, integrationDebug } from "../../../server/debug"
 import { invalidateDynamicIntegrations } from "../../../server/registry-runtime"
 import { AcaoAuditoria, DomainError, dbConnect, loggerFor, publishAppEvent, recordAudit } from "../../../server/services"
@@ -104,7 +105,7 @@ export async function createCustomProvider(raw: unknown, actorId: string): Promi
     const doc = await AiCustomProvider.create({ slug, name: parsed.data.name, baseUrl: parsed.data.baseUrl, manualModels: parsed.data.manualModels, createdBy: actorId, updatedBy: actorId })
     const integrationId = customAiIntegrationId(slug)
     if (!(await Integration.exists({ integrationId }))) {
-        const config = new Integration({ integrationId, environment: "externo", debugMode: false, publicValues: {}, secretValues: {} })
+        const config = new Integration({ integrationId, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} })
         config.set("_auditContext", createAuditContext(actorId))
         await config.save()
     }

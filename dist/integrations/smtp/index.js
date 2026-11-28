@@ -1,14 +1,13 @@
-import { defineIntegration } from "../../core/definition.js";
+import { defineLibraryIntegration } from "../../core/definition.js";
 /** Integração SMTP: envio de e-mails transacionais. */
 export const SMTP_INTEGRATION_ID = "smtp";
 /** `fromPlaceholder`: exemplo do campo Remetente (ex.: `Opex <nao-responda@exemplo.com>`). */
 export function smtpIntegration(options = {}) {
     const { fromPlaceholder = "App <nao-responda@exemplo.com>", ...overrides } = options;
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: SMTP_INTEGRATION_ID,
         name: "SMTP",
         description: "Envio de e-mails transacionais",
-        defaultEnvironment: "interno",
         streamsDebugOverPusher: true,
         publicFields: [
             { key: "host", label: "Host", kind: "text", required: true },

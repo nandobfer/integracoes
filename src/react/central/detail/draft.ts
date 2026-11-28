@@ -1,12 +1,10 @@
-import { isCardManagedField, type IntegrationEnvironment, type PublicFieldDef, type PublicFieldValue } from "../../../index"
+import { isCardManagedField, type PublicFieldDef, type PublicFieldValue } from "../../../index"
 import type { IntegrationUpdateInput, SecretAction } from "../../../core/schemas"
 import type { IntegrationDetailDto } from "../../../core/dto"
 
 export type PublicDraft = Record<string, PublicFieldValue | "">
 
 export interface Draft {
-    environment: IntegrationEnvironment
-    debugMode: boolean
     swaggerUrl: string
     publicValues: PublicDraft
     secrets: Record<string, SecretAction | undefined>
@@ -15,7 +13,7 @@ export interface Draft {
 export function draftFrom(detail: IntegrationDetailDto): Draft {
     const publicValues: PublicDraft = {}
     for (const [key, value] of Object.entries(detail.publicValues)) publicValues[key] = value ?? ""
-    return { environment: detail.environment, debugMode: detail.debugMode, swaggerUrl: detail.swaggerUrl ?? "", publicValues, secrets: {} }
+    return { swaggerUrl: detail.swaggerUrl ?? "", publicValues, secrets: {} }
 }
 
 /** Diferença entre o rascunho e o salvo, no formato do PATCH. Número vazio vira ausente. */
@@ -25,8 +23,6 @@ export function buildIntegrationPatch(
     draft: Draft,
 ): IntegrationUpdateInput {
     const patch: IntegrationUpdateInput = {}
-    if (draft.environment !== detail.environment) patch.environment = draft.environment
-    if (draft.debugMode !== detail.debugMode) patch.debugMode = draft.debugMode
     // Documentação gerenciada (servida pelo app) nunca vai no PATCH — o servidor recusa.
     if (!detail.swaggerUrlManaged && draft.swaggerUrl.trim() !== (detail.swaggerUrl ?? "")) patch.swaggerUrl = draft.swaggerUrl.trim()
 

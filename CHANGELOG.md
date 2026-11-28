@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- **Sem ambiente nem modo debug.** Saem `defaultEnvironment` e `debugEnv` de `IntegrationDefinition`,
+  `IntegrationEnvironment`/`INTEGRATION_ENVIRONMENT_LABELS`, os campos `environment`/`debugMode` dos DTOs e do
+  PATCH (o schema estrito recusa os dois), o `GeneralCard`, o `EnvironmentBadge` e o `DEBUG_DISABLED_REASON`.
+- **Debug sempre ativo:** `integrationDebug(id)` registra todo evento (console, `integration_logs` e realtime);
+  a opção `{ always }` saiu. O botão de logs fica sempre disponível na lista, no submenu e na página.
+- **Origem do adaptador:** `IntegrationDefinition.source` (`library` | `app`), `defineLibraryIntegration`,
+  `integrationSource()`, `INTEGRATION_SOURCE_LABELS` e o campo `source` em `IntegrationListItemDto`. A lista
+  mostra o `SourceBadge` ("Biblioteca" ou "Próprio") no lugar do badge de ambiente.
+- **Compatibilidade de banco:** documentos novos gravam `LEGACY_DOC_DEFAULTS` (`environment: "externo"`,
+  `debugMode: false`) para versões anteriores que leem o mesmo banco; nenhum dado é apagado.
+- **Migração:** remova `defaultEnvironment`/`debugEnv` das definições do app e o `GeneralCard` das telas
+  próprias; `IntegrationRowActions` não recebe mais `integration`.
+
 ## 0.2.4
 
 - README: instalação pela versão estável atual (antes apontava para a `v0.1.0`) e o nome real da coleção das rotinas,

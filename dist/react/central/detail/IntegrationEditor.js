@@ -28,16 +28,14 @@ export function IntegrationEditor({ id, data }) {
     // Explorador substitui o formulário na coluna da esquerda (o debug segue à direita).
     const [exploring, setExploring] = useState(false);
     const gridRef = useRef(null);
-    // Logs do modo debug abertos pelo botão do título: começam fechados e abrir/fechar não grava nada.
+    // Logs de debug (sempre ativos) abertos pelo botão do título: começam fechados e abrir/fechar não grava nada.
     const [debugOpen, setDebugOpen] = useState(false);
     const [openFor, setOpenFor] = useState(id);
-    // Ajustes durante o render (sem efeito): outra integração ou debug desligado fecham os logs.
+    // Ajuste durante o render (sem efeito): outra integração fecha os logs.
     if (openFor !== id) {
         setOpenFor(id);
         setDebugOpen(false);
     }
-    if (!data.debugMode && debugOpen)
-        setDebugOpen(false);
     // Tela estreita: os logs abrem na janela; a coluna ao lado do formulário só existe a partir de `xl`.
     const narrow = useMediaQuery(DEBUG_DIALOG_MEDIA_QUERY);
     const columnOpen = debugOpen && !narrow;
@@ -45,7 +43,7 @@ export function IntegrationEditor({ id, data }) {
     // Debug ocupa exatamente a área visível do <main> rolável: a última linha sempre aparece.
     const debugHeight = useScrollViewportHeight(gridRef, columnOpen);
     const { logsCardRef, logsMaximized, setLogsMaximized } = useLogsMaximized(columnOpen);
-    const debugToggle = useMemo(() => ({ available: data.debugMode, open: debugOpen, toggle: () => setDebugOpen((open) => !open), panelId }), [data.debugMode, debugOpen, panelId]);
+    const debugToggle = useMemo(() => ({ available: true, open: debugOpen, toggle: () => setDebugOpen((open) => !open), panelId }), [debugOpen, panelId]);
     const patch = useMemo(() => buildIntegrationPatch(def.publicFields, data, draft), [data, def.publicFields, draft]);
     const dirty = Object.keys(patch).length > 0;
     /** Salva o rascunho; `true` se salvou. */

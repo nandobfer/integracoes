@@ -23,8 +23,8 @@ export interface AiHubOptions {
     useHubEffects?: () => void;
 }
 /**
- * Página "Inteligência Artificial": aba Provedores (lista dos provedores, provedores customizados e
- * as opções gerais do hub) e as abas extras do app. Links antigos de abas abrem a atual (`aliases`).
+ * Página "Inteligência Artificial": aba Provedores (lista dos provedores e
+ * os provedores customizados) e as abas extras do app. Links antigos de abas abrem a atual (`aliases`).
  * Trocar de aba com alterações pede descarte.
  */
-export declare function AiEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, tabs, aliases, useHubEffects }: IntegrationEditorFormProps & AiHubOptions): import("react").JSX.Element;
+export declare function AiEditorForm({ def, data, dirty, onSave, onUndo, tabs, aliases, useHubEffects }: IntegrationEditorFormProps & AiHubOptions): import("react").JSX.Element;

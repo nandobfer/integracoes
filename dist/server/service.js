@@ -1,6 +1,6 @@
 import { coreModels } from "./core-models.js";
-import { defaultSwaggerUrl, isActivatable } from "../core/definition.js";
-import { findMissingConditionalField, isCardManagedField } from "../core/fields.js";
+import { defaultSwaggerUrl, integrationSource, isActivatable } from "../core/definition.js";
+import { findMissingConditionalField, isCardManagedField, LEGACY_DOC_DEFAULTS } from "../core/fields.js";
 import { scheduleSignature } from "../core/schedule.js";
 import { buildResolvedIntegration, getIntegration, isIntegrationConfigured, managedSwaggerUrl } from "./config.js";
 import { activeRegistry, requireDefinition, serverAdapterFor } from "./registry-runtime.js";
@@ -52,8 +52,7 @@ export async function listIntegrations() {
             id: def.id,
             name: def.name,
             description: def.description,
-            environment: resolved.environment,
-            debugMode: resolved.debugMode,
+            source: integrationSource(def),
             health: toHealth(statusById.get(def.id)),
             ...(def.parent ? { parent: def.parent } : {}),
             ...(def.kind ? { kind: def.kind } : {}),
@@ -123,8 +122,6 @@ export async function getIntegrationDetail(id) {
         name: def.name,
         description: def.description,
         definition: def,
-        environment: resolved.environment,
-        debugMode: resolved.debugMode,
         publicValues,
         secrets,
         encryptionKeyConfigured: runtime().secretBox.isConfigured(),
@@ -150,16 +147,6 @@ export async function updateIntegration(id, input, actorId) {
     const $set = {};
     const previousData = {};
     const newData = {};
-    if (input.environment !== undefined && input.environment !== before.environment) {
-        $set.environment = input.environment;
-        previousData.environment = before.environment;
-        newData.environment = input.environment;
-    }
-    if (input.debugMode !== undefined && input.debugMode !== before.debugMode) {
-        $set.debugMode = input.debugMode;
-        previousData.debugMode = before.debugMode;
-        newData.debugMode = input.debugMode;
-    }
     if (input.swaggerUrl !== undefined && def.managedSwaggerPath) {
         throw new IntegrationUpdateError("A documentação desta integração é servida pelo próprio app e não pode ser alterada");
     }
@@ -219,7 +206,7 @@ export async function updateIntegration(id, input, actorId) {
     if (Object.keys($set).length > 0) {
         if (!stored) {
             // Primeiro salvamento (sem seed): materializa o documento com o estado efetivo atual.
-            const doc = new Integration({ integrationId: id, environment: before.environment, debugMode: before.debugMode, publicValues: {}, secretValues: {} });
+            const doc = new Integration({ integrationId: id, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} });
             doc.set("_auditContext", createAuditContext(actorId));
             await doc.save();
         }

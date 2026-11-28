@@ -4,7 +4,7 @@
  */
 export declare const DEBUG_DIALOG_MEDIA_QUERY = "(max-width: 1279px)";
 export interface IntegrationDebugToggle {
-    /** Modo debug salvo na integração (`data.debugMode`): sem ele, o botão não aparece. */
+    /** Botão de logs disponível (o debug é sempre ativo; `false` só fora de uma integração configurável). */
     available: boolean;
     open: boolean;
     toggle: () => void;

@@ -4,15 +4,11 @@ export function draftFrom(detail) {
     const publicValues = {};
     for (const [key, value] of Object.entries(detail.publicValues))
         publicValues[key] = value ?? "";
-    return { environment: detail.environment, debugMode: detail.debugMode, swaggerUrl: detail.swaggerUrl ?? "", publicValues, secrets: {} };
+    return { swaggerUrl: detail.swaggerUrl ?? "", publicValues, secrets: {} };
 }
 /** Diferença entre o rascunho e o salvo, no formato do PATCH. Número vazio vira ausente. */
 export function buildIntegrationPatch(fields, detail, draft) {
     const patch = {};
-    if (draft.environment !== detail.environment)
-        patch.environment = draft.environment;
-    if (draft.debugMode !== detail.debugMode)
-        patch.debugMode = draft.debugMode;
     // Documentação gerenciada (servida pelo app) nunca vai no PATCH — o servidor recusa.
     if (!detail.swaggerUrlManaged && draft.swaggerUrl.trim() !== (detail.swaggerUrl ?? ""))
         patch.swaggerUrl = draft.swaggerUrl.trim();

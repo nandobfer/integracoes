@@ -40,7 +40,7 @@ export function createTestRuntime(options) {
     const logger = memoryLogger();
     const realtime = memoryRealtime();
     let configs = options.configs ?? {};
-    const toMap = () => new Map(Object.entries(configs).map(([id, value]) => [id, { integrationId: id, environment: "externo", debugMode: false, publicValues: {}, secretValues: {}, ...value }]));
+    const toMap = () => new Map(Object.entries(configs).map(([id, value]) => [id, { integrationId: id, publicValues: {}, secretValues: {}, ...value }]));
     const deps = {
         registry,
         adapters: options.adapters ?? [],

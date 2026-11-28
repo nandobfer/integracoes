@@ -7,7 +7,6 @@ const smtp = defineIntegration({
     id: "smtp",
     name: "SMTP",
     description: "E-mail",
-    defaultEnvironment: "interno",
     streamsDebugOverPusher: true,
     publicFields: [
         { key: "host", label: "Host", kind: "text", env: ["SMTP_HOST"], required: true },
@@ -22,7 +21,6 @@ const gemini = defineIntegration({
     id: "ai_gemini",
     name: "Gemini",
     description: "IA",
-    defaultEnvironment: "externo",
     streamsDebugOverPusher: true,
     publicFields: [],
     secretFields: [{ key: "apiKey", label: "API key", required: true, keyRing: true }],

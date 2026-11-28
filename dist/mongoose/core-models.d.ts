@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Document, type InferSchemaType, type Model, type Types } from "mongoose";
-import type { IntegrationEnvironment, PublicFieldValue } from "../core/fields";
+import type { PublicFieldValue } from "../core/fields";
 import type { IntegrationHealthStatus } from "../core/dto";
 import type { IntegrationLogLevel } from "../core/log-format";
 import type { EncryptedSecret } from "../server/secret-box";
@@ -19,7 +19,9 @@ export declare function reuseModel<T>(name: string, schema: Schema): Model<T>;
  */
 export interface IIntegration extends Document {
     integrationId: string;
-    environment: IntegrationEnvironment;
+    /** Legado (`LEGACY_DOC_DEFAULTS`): gravado por compatibilidade com versões anteriores, não lido. */
+    environment: "interno" | "externo";
+    /** Legado: o debug é sempre ativo; o campo fica só por compatibilidade. */
     debugMode: boolean;
     swaggerUrl?: string | null;
     publicValues: Record<string, PublicFieldValue>;

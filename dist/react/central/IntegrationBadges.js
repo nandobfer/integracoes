@@ -3,7 +3,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { motion } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip.js";
 import { cn } from "../lib/utils.js";
-import { INTEGRATION_ENVIRONMENT_LABELS } from "../../index.js";
+import { INTEGRATION_SOURCE_LABELS } from "../../index.js";
 import { formatLogTimestamp } from "../../core/log-format.js";
 const STATUS_STYLE = {
     ok: { dot: "bg-emerald-500", ring: "bg-emerald-500/40", label: "Conectado" },
@@ -21,8 +21,7 @@ export function IntegrationStatusDot({ health }) {
                                 // Tween: spring não aceita mais de dois keyframes.
                                 transition: { duration: 0.45, ease: "easeOut", times: [0, 0.6, 1] } }, `${health.status}:${health.checkedAt ?? ""}`)] }) }), _jsxs(TooltipContent, { className: "max-w-xs", children: [_jsx("p", { className: "font-medium", children: style.label }), health.message && _jsx("p", { className: "text-xs opacity-80", children: health.message }), health.checkedAt && (_jsxs("p", { className: "mt-1 text-xs opacity-70", children: [health.source === "scheduler" ? "Verificação automática" : "Teste manual", " em", " ", formatLogTimestamp(health.checkedAt).slice(0, 19), health.latencyMs !== undefined ? ` · ${health.latencyMs} ms` : ""] }))] })] }) }));
 }
-export function EnvironmentBadge({ environment }) {
-    return (_jsx("span", { className: cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", environment === "interno"
-            ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-            : "bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300"), children: INTEGRATION_ENVIRONMENT_LABELS[environment] }));
+/** Origem do adaptador da integração: "Biblioteca" (publicado na lib) ou "Próprio" (só do app). */
+export function SourceBadge({ source }) {
+    return (_jsx("span", { className: cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", source === "library" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"), children: INTEGRATION_SOURCE_LABELS[source] }));
 }

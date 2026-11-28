@@ -9,7 +9,7 @@ import { runtime } from "./runtime"
 /**
  * Debug estruturado das integrações.
  *
- * Só atua com `debugMode` ligado na integração. Cada evento:
+ * Sempre ativo em toda integração (não há modo debug a ligar). Cada evento:
  *   1. vai para o console do servidor, colorido e com data/hora;
  *   2. é persistido em `integration_logs` (TTL de 48h) — é o que o botão "Atualizar" lê;
  *   3. é retransmitido pelo realtime em `private-integration-{id}`, agrupado a cada 500 ms.
@@ -109,11 +109,10 @@ async function persist(line: IntegrationLogLine): Promise<void> {
     }
 }
 
-async function emit(id: string, level: IntegrationLogLevel, message: string, data: unknown, always: boolean): Promise<void> {
+async function emit(id: string, level: IntegrationLogLevel, message: string, data: unknown): Promise<void> {
     const def = await getDefinition(id)
     if (!def) return
     const resolved = await getIntegration(id)
-    if (!resolved.debugMode && !always) return
 
     const secrets = knownSecretsOf(resolved.values as Record<string, unknown>, def.secretFields.map((f) => f.key))
     const line: IntegrationLogLine = {
@@ -136,8 +135,8 @@ async function emit(id: string, level: IntegrationLogLevel, message: string, dat
 
 const pending = new Set<Promise<void>>()
 
-function fire(id: string, level: IntegrationLogLevel, message: string, data: unknown, always: boolean): void {
-    const task = emit(id, level, message, data, always).catch(() => undefined)
+function fire(id: string, level: IntegrationLogLevel, message: string, data: unknown): void {
+    const task = emit(id, level, message, data).catch(() => undefined)
     pending.add(task)
     void task.finally(() => pending.delete(task))
 }
@@ -155,20 +154,16 @@ function describeError(error: unknown): unknown {
     return error
 }
 
-/**
- * `always`: grava mesmo com o debug desligado (logs operacionais que a tela sempre mostra, ex.: as
- * centrais de desenvolvimento do Opex).
- */
-export function integrationDebug(id: string, options: { always?: boolean } = {}): IntegrationDebugger {
-    const always = options.always === true
+/** Debugger da integração: todo evento é registrado (console, `integration_logs` e realtime). */
+export function integrationDebug(id: string): IntegrationDebugger {
     return {
-        info: (message, data) => fire(id, "info", message, data, always),
-        step: (message, data) => fire(id, "step", message, data, always),
-        request: (message, data) => fire(id, "request", message, data, always),
-        response: (message, data) => fire(id, "response", message, data, always),
-        success: (message, data) => fire(id, "success", message, data, always),
-        warn: (message, data) => fire(id, "warn", message, data, always),
-        error: (message, error, data) => fire(id, "error", message, error === undefined ? data : { error: describeError(error), ...(data ? { context: data } : {}) }, always),
+        info: (message, data) => fire(id, "info", message, data),
+        step: (message, data) => fire(id, "step", message, data),
+        request: (message, data) => fire(id, "request", message, data),
+        response: (message, data) => fire(id, "response", message, data),
+        success: (message, data) => fire(id, "success", message, data),
+        warn: (message, data) => fire(id, "warn", message, data),
+        error: (message, error, data) => fire(id, "error", message, error === undefined ? data : { error: describeError(error), ...(data ? { context: data } : {}) }),
     }
 }
 

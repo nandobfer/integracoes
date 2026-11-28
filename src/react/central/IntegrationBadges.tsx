@@ -3,7 +3,7 @@
 import { motion } from "framer-motion"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import { cn } from "../lib/utils"
-import { INTEGRATION_ENVIRONMENT_LABELS, type IntegrationEnvironment } from "../../index"
+import { INTEGRATION_SOURCE_LABELS, type IntegrationSource } from "../../index"
 import { formatLogTimestamp } from "../../core/log-format"
 import type { IntegrationHealthDto } from "../../core/dto"
 
@@ -86,17 +86,16 @@ export function IntegrationStatusDot({ health }: { health: IntegrationHealthDto 
     )
 }
 
-export function EnvironmentBadge({ environment }: { environment: IntegrationEnvironment }) {
+/** Origem do adaptador da integração: "Biblioteca" (publicado na lib) ou "Próprio" (só do app). */
+export function SourceBadge({ source }: { source: IntegrationSource }) {
     return (
         <span
             className={cn(
                 "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
-                environment === "interno"
-                    ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-                    : "bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300",
+                source === "library" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
             )}
         >
-            {INTEGRATION_ENVIRONMENT_LABELS[environment]}
+            {INTEGRATION_SOURCE_LABELS[source]}
         </span>
     )
 }

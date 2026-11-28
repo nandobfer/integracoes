@@ -11,7 +11,7 @@ vi.mock("../../src/integrations/ia/custom/model", () => ({
 import { invalidateCustomProviders, listCustomModels, testCustomProvider } from "../../src/integrations/ia/custom/server"
 import { customProviderDefinition } from "../../src/integrations/ia/custom/pure"
 
-const hub = defineIntegration({ id: "ai", name: "IA", description: "Hub", defaultEnvironment: "externo", path: "ia", streamsDebugOverPusher: true, publicFields: [], secretFields: [] })
+const hub = defineIntegration({ id: "ai", name: "IA", description: "Hub", path: "ia", streamsDebugOverPusher: true, publicFields: [], secretFields: [] })
 const now = new Date("2026-11-27T12:00:00Z")
 
 function setup(manualModels: Record<string, unknown>[]) {

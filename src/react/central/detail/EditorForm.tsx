@@ -8,7 +8,6 @@ import { ApiDocsCard } from "./ApiDocsCard"
 import { CronJobsCard } from "./CronJobsCard"
 import { DetailActions } from "./DetailActions"
 import { DetailHeader } from "./DetailHeader"
-import { GeneralCard } from "./GeneralCard"
 import { PublicFieldsCard } from "./PublicFieldsCard"
 import { SecretFieldsCard } from "./SecretFieldsCard"
 
@@ -37,8 +36,6 @@ export function EditorForm(props: IntegrationEditorFormProps) {
             }}
         >
             <DetailHeader def={def} data={data} hasAnySecret={def.secretFields.length > 0} />
-
-            <GeneralCard draft={draft} setDraft={setDraft} />
 
             <ApiDocsCard data={data} draft={draft} setDraft={setDraft} dirty={dirty} onExplore={onExplore ?? (() => undefined)} />
 

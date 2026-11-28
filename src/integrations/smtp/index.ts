@@ -1,4 +1,4 @@
-import { defineIntegration, type IntegrationDefinition } from "../../core/definition"
+import { defineLibraryIntegration, type IntegrationDefinition } from "../../core/definition"
 
 /** Integração SMTP: envio de e-mails transacionais. */
 
@@ -16,11 +16,10 @@ export interface SmtpValues {
 /** `fromPlaceholder`: exemplo do campo Remetente (ex.: `Opex <nao-responda@exemplo.com>`). */
 export function smtpIntegration(options: { fromPlaceholder?: string } & Partial<Omit<IntegrationDefinition, "id">> = {}): IntegrationDefinition {
     const { fromPlaceholder = "App <nao-responda@exemplo.com>", ...overrides } = options
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: SMTP_INTEGRATION_ID,
         name: "SMTP",
         description: "Envio de e-mails transacionais",
-        defaultEnvironment: "interno",
         streamsDebugOverPusher: true,
         publicFields: [
             { key: "host", label: "Host", kind: "text", required: true },

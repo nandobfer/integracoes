@@ -1,4 +1,4 @@
-import { defineIntegration, type IntegrationDefinition } from "../../core/definition"
+import { defineLibraryIntegration, type IntegrationDefinition } from "../../core/definition"
 
 /** Integração GitHub: token de acesso e URL da API. O que o app faz com os repositórios é extensão do app. */
 
@@ -12,11 +12,10 @@ export interface GithubValues {
 }
 
 export function githubIntegration(overrides: Partial<Omit<IntegrationDefinition, "id">> = {}): IntegrationDefinition {
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: GITHUB_INTEGRATION_ID,
         name: "GitHub",
         description: "Repositórios, issues e pull requests pela API do GitHub",
-        defaultEnvironment: "externo",
         streamsDebugOverPusher: true,
         publicFields: [
             {

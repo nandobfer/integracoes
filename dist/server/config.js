@@ -5,10 +5,6 @@ import { requireDefinition, serverAdapterFor } from "./registry-runtime.js";
 import { readEnv, runtime } from "./runtime.js";
 import { isEncryptedSecret } from "./secret-box.js";
 import { loadStoredIntegration } from "./store.js";
-function envFlag(names) {
-    const value = readEnv(names)?.toLowerCase();
-    return value === "true" || value === "1";
-}
 export function coercePublicValue(field, raw) {
     if (raw === undefined || raw === null)
         return undefined;
@@ -112,16 +108,12 @@ export function buildResolvedIntegration(def, stored) {
     const adapter = serverAdapterFor(def);
     if (adapter?.resolveValues)
         values = adapter.resolveValues(values);
-    const environment = stored?.environment ?? def.defaultEnvironment;
-    const debugMode = stored ? stored.debugMode === true : envFlag(def.debugEnv);
     const version = createHash("sha1")
-        .update(JSON.stringify([environment, debugMode, values]))
+        .update(JSON.stringify(values))
         .digest("hex")
         .slice(0, 12);
     return {
         id: def.id,
-        environment,
-        debugMode,
         swaggerUrl: stored?.swaggerUrl?.trim() || undefined,
         values: values,
         version,

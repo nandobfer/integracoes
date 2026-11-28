@@ -18,7 +18,6 @@ describe("rotinas declaradas pelo adaptador", () => {
             id: "crons",
             name: "Crons",
             description: "Rotinas",
-            defaultEnvironment: "interno",
             streamsDebugOverPusher: true,
             publicFields: [{ key: "jobs", label: "Rotinas", kind: "cron-jobs", defaultValue: [{ id: "exemplo-sync", label: "Sincronizar", kind: "internal", schedule: { type: "interval", minutes: 5 }, enabled: true }] }],
             secretFields: [],

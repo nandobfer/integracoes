@@ -49,7 +49,6 @@ export * from "./central/detail/DetailActions.js";
 export * from "./central/detail/DetailHeader.js";
 export * from "./central/detail/EditorForm.js";
 export * from "./central/detail/ExplorerPane.js";
-export * from "./central/detail/GeneralCard.js";
 export * from "./central/detail/IntegrationEditor.js";
 export * from "./central/detail/LogsPanel.js";
 export * from "./central/detail/PublicFieldsCard.js";

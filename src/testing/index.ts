@@ -70,7 +70,7 @@ export function createTestRuntime(options: TestRuntimeOptions): TestRuntime {
     let configs = options.configs ?? {}
     const toMap = () =>
         new Map<string, StoredIntegration>(
-            Object.entries(configs).map(([id, value]) => [id, { integrationId: id, environment: "externo", debugMode: false, publicValues: {}, secretValues: {}, ...value } as StoredIntegration]),
+            Object.entries(configs).map(([id, value]) => [id, { integrationId: id, publicValues: {}, secretValues: {}, ...value } as StoredIntegration]),
         )
     const deps: IntegrationsServerDeps = {
         registry,

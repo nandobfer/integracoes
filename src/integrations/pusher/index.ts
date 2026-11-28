@@ -1,4 +1,4 @@
-import { defineIntegration, type IntegrationDefinition } from "../../core/definition"
+import { defineLibraryIntegration, type IntegrationDefinition } from "../../core/definition"
 import type { FieldOption } from "../../core/fields"
 
 /** Integração Pusher (ou servidor próprio compatível, ex.: Soketi): eventos em tempo real das telas. */
@@ -37,11 +37,10 @@ export interface PusherClientConfig {
 }
 
 export function pusherIntegration(overrides: Partial<Omit<IntegrationDefinition, "id">> = {}): IntegrationDefinition {
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: PUSHER_INTEGRATION_ID,
         name: "Pusher",
         description: "Eventos em tempo real para as telas do app",
-        defaultEnvironment: "externo",
         streamsDebugOverPusher: false,
         publicFields: [
             {

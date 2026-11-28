@@ -1,5 +1,5 @@
 import { type IntegrationDefinition } from "../core/definition";
-import { type IntegrationEnvironment, type PublicFieldDef, type PublicFieldValue } from "../core/fields";
+import { type PublicFieldDef, type PublicFieldValue } from "../core/fields";
 import type { SecretSource } from "../core/dto";
 import type { StoredApiKey, StoredIntegration } from "./store-types";
 /**
@@ -11,8 +11,6 @@ import type { StoredApiKey, StoredIntegration } from "./store-types";
  */
 export interface ResolvedIntegration<Values = Record<string, unknown>> {
     id: string;
-    environment: IntegrationEnvironment;
-    debugMode: boolean;
     /** Documentação Swagger (OpenAPI 3.x) cadastrada; sem fallback do ambiente. */
     swaggerUrl?: string;
     values: Values;

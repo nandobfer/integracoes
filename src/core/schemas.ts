@@ -144,8 +144,6 @@ export function buildIntegrationUpdateSchema(def: Pick<IntegrationDefinition, "p
 
     return z
         .object({
-            environment: z.enum(["interno", "externo"]).optional(),
-            debugMode: z.boolean().optional(),
             swaggerUrl: swaggerUrlSchema.optional(),
             publicValues: z.object(publicShape).strict().optional(),
             secrets: z.object(secretShape).strict().optional(),
@@ -154,8 +152,6 @@ export function buildIntegrationUpdateSchema(def: Pick<IntegrationDefinition, "p
 }
 
 export interface IntegrationUpdateInput {
-    environment?: "interno" | "externo"
-    debugMode?: boolean
     /** `""` limpa. */
     swaggerUrl?: string
     publicValues?: Record<string, unknown>

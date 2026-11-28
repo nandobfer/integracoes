@@ -47,7 +47,6 @@ export * from "./central/detail/DetailActions";
 export * from "./central/detail/DetailHeader";
 export * from "./central/detail/EditorForm";
 export * from "./central/detail/ExplorerPane";
-export * from "./central/detail/GeneralCard";
 export * from "./central/detail/IntegrationEditor";
 export * from "./central/detail/LogsPanel";
 export * from "./central/detail/PublicFieldsCard";

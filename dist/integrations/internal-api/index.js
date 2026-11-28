@@ -1,4 +1,4 @@
-import { defineIntegration, EXPLORER_INTERNAL_BASE_URL } from "../../core/definition.js";
+import { defineLibraryIntegration, EXPLORER_INTERNAL_BASE_URL } from "../../core/definition.js";
 /**
  * Integração API interna: documentação (OpenAPI servida pelo próprio app) e tokens de sistema dos
  * endpoints públicos. O caminho da especificação é do app; os tokens e o catálogo de escopos são
@@ -9,11 +9,10 @@ export const INTERNAL_API_ID = "internal_api";
 export const API_TOKENS_UPDATED_EVENT = "api-tokens-updated";
 export function internalApiIntegration(options) {
     const { specPath, ...overrides } = options;
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: INTERNAL_API_ID,
         name: "API interna",
         description: "Documentação e tokens dos endpoints públicos do app (acesso por token)",
-        defaultEnvironment: "interno",
         explorer: { baseUrlField: EXPLORER_INTERNAL_BASE_URL, authLabel: "Bearer com o token de sistema informado abaixo (não é salvo)" },
         managedSwaggerPath: specPath,
         streamsDebugOverPusher: true,

@@ -1,4 +1,4 @@
-import { defineIntegration, extendDefinition } from "../../core/definition.js";
+import { defineLibraryIntegration, extendDefinition } from "../../core/definition.js";
 import { DEEPSEEK_DEFAULT_HOLIDAYS_TEXT } from "./ai/pricing/deepseek.js";
 import { FX_PTAX_DEFAULT_URL, MODELS_DEV_DEFAULT_CATALOG_URL, OPENCODE_DEFAULT_URL } from "./constants.js";
 /**
@@ -31,11 +31,10 @@ export const AI_CRON_JOBS = [
 ];
 /** Hub, provedores fixos e fontes de custo, na ordem da lista. */
 export function aiIntegrations(options = {}) {
-    const opencode = defineIntegration({
+    const opencode = defineLibraryIntegration({
         id: "ai_opencode",
         name: "OpenCode",
         description: "Servidor OpenCode 2.x: modelos e agentes das suas contas e assinaturas",
-        defaultEnvironment: "interno",
         streamsDebugOverPusher: true,
         parent: AI_HUB_ID,
         path: "ia/opencode",
@@ -60,11 +59,10 @@ export function aiIntegrations(options = {}) {
         secretFields: [{ key: "password", label: "Senha do servidor", description: "OPENCODE_PASSWORD do opencode serve (usuário opencode, autenticação Basic)", required: true }],
     });
     return [
-        defineIntegration({
+        defineLibraryIntegration({
             id: AI_HUB_ID,
             name: "Inteligência Artificial",
             description: options.hubDescription ?? "Provedores de IA (OpenCode, Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go, JEV) e as features do app que os usam",
-            defaultEnvironment: "externo",
             path: "ia",
             streamsDebugOverPusher: true,
             publicFields: [],
@@ -77,44 +75,40 @@ export function aiIntegrations(options = {}) {
                 secretFields: [...opencode.secretFields, ...(options.opencode.secretFields ?? [])],
             })
             : opencode,
-        defineIntegration({
+        defineLibraryIntegration({
             id: "ai_gemini",
             name: "Gemini",
             description: "Modelos Google Gemini pela API do Google AI Studio",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             parent: AI_HUB_ID,
             path: "ia/gemini",
             publicFields: [],
             secretFields: [keyRing("Chave do Google AI Studio (aistudio.google.com/apikey); gerenciada na lista Chaves de API (várias em uso, uma principal)")],
         }),
-        defineIntegration({
+        defineLibraryIntegration({
             id: "ai_anthropic",
             name: "Anthropic",
             description: "Modelos Claude pela API da Anthropic",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             parent: AI_HUB_ID,
             path: "ia/anthropic",
             publicFields: [],
             secretFields: [keyRing("Chave do Claude Console (platform.claude.com/settings/keys); gerenciada na lista Chaves de API (várias em uso, uma principal)")],
         }),
-        defineIntegration({
+        defineLibraryIntegration({
             id: "ai_openai",
             name: "OpenAI",
             description: "Modelos GPT e da série o pela API da OpenAI",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             parent: AI_HUB_ID,
             path: "ia/openai",
             publicFields: [],
             secretFields: [keyRing("Chave da plataforma OpenAI (platform.openai.com/api-keys); gerenciada na lista Chaves de API (várias em uso, uma principal)")],
         }),
-        defineIntegration({
+        defineLibraryIntegration({
             id: "ai_deepseek",
             name: "DeepSeek",
             description: "Modelos DeepSeek pela API da DeepSeek",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             parent: AI_HUB_ID,
             path: "ia/deepseek",
@@ -130,11 +124,10 @@ export function aiIntegrations(options = {}) {
             ],
             secretFields: [keyRing("Chave da plataforma DeepSeek (platform.deepseek.com/api_keys); gerenciada na lista Chaves de API (várias em uso, uma principal)")],
         }),
-        defineIntegration({
+        defineLibraryIntegration({
             id: "ai_opencode_go",
             name: "OpenCode Go",
             description: "Modelos da assinatura OpenCode Go pela API do gateway, sem sessão do OpenCode no host",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             parent: AI_HUB_ID,
             path: "ia/opencode-go",
@@ -143,11 +136,10 @@ export function aiIntegrations(options = {}) {
                 keyRing("Chave oc_sk_… da assinatura Go (opencode.ai › Go); gerenciada na lista Chaves de API (várias em uso, uma principal). DeepSeek V4.1 Flash e V4 Pro exigem a região Global em Settings › Privacy", "Chave do OpenCode Go"),
             ],
         }),
-        defineIntegration({
+        defineLibraryIntegration({
             id: "ai_command_code",
             name: "Command Code",
             description: "Modelos do Command Code (Claude, GPT, Gemini e abertos) pela Provider API, sem sessão do OpenCode no host",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             parent: AI_HUB_ID,
             path: "ia/command-code",
@@ -156,11 +148,10 @@ export function aiIntegrations(options = {}) {
                 keyRing("Chave do Studio do Command Code (commandcode.ai › Studio › API keys; a mesma da CLI); gerenciada na lista Chaves de API (várias em uso, uma principal). O plano Go não tem acesso à API", "Chave do Command Code"),
             ],
         }),
-        defineIntegration({
+        defineLibraryIntegration({
             id: "ai_jev",
             name: "JEV",
             description: "Modelo TypeSafe (JEV) de decisão estruturada, não de geração de texto",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             parent: AI_HUB_ID,
             path: "ia/jev",
@@ -172,20 +163,18 @@ export function aiIntegrations(options = {}) {
 /** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev. */
 export function aiCostIntegrations() {
     return [
-        defineIntegration({
+        defineLibraryIntegration({
             id: "fx_ptax",
             name: "Cotação do dólar (PTAX)",
             description: "PTAX de venda do Banco Central, gravada por dia, para os custos de IA em R$",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             publicFields: [{ key: "baseUrl", label: "URL do serviço PTAX", description: "Serviço OData do Banco Central (Olinda)", kind: "url", defaultValue: FX_PTAX_DEFAULT_URL, placeholder: FX_PTAX_DEFAULT_URL, required: true }],
             secretFields: [],
         }),
-        defineIntegration({
+        defineLibraryIntegration({
             id: "models_dev",
             name: "Preços de modelos (models.dev)",
             description: "Catálogo público de preços por modelo (Anthropic, OpenAI, Gemini) para o custo de tabela",
-            defaultEnvironment: "externo",
             streamsDebugOverPusher: true,
             publicFields: [{ key: "apiUrl", label: "URL do catálogo", description: "JSON com os modelos e os preços por 1M de tokens", kind: "url", defaultValue: MODELS_DEV_DEFAULT_CATALOG_URL, placeholder: MODELS_DEV_DEFAULT_CATALOG_URL, required: true }],
             secretFields: [],

@@ -1,6 +1,7 @@
 import { dbConnect, recordAudit, AcaoAuditoria, runAfterResponse } from "../../../../../server/services"
 import { iaServerHooks } from "../../../server-config"
 import { Integration } from "../../../../../mongoose/core-models"
+import { LEGACY_DOC_DEFAULTS } from "../../../../../core/fields"
 import { createAuditContext } from "../../../../../mongoose/audit-fields"
 import { DomainError } from "../../../../../server/services"
 import { SecretBoxKeyError, type EncryptedSecret } from "../../../../../server/secret-box"
@@ -132,8 +133,8 @@ function assertUniqueName(doc: KeyRingDoc | null, name: string, ignoreId?: strin
 async function ensureIntegrationDoc(provider: AiApiKeyProviderId, actorId: string): Promise<void> {
     const integrationId = integrationOf(provider)
     if (await Integration.exists({ integrationId })) return
-    const def = await requireDefinition(integrationId)
-    const doc = new Integration({ integrationId, environment: def.defaultEnvironment, debugMode: false, publicValues: {}, secretValues: {} })
+    await requireDefinition(integrationId)
+    const doc = new Integration({ integrationId, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} })
     doc.set("_auditContext", createAuditContext(actorId))
     await doc.save()
 }

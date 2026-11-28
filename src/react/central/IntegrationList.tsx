@@ -10,11 +10,9 @@ import { Badge } from "../ui/badge"
 import { InDevelopmentBadge } from "../ui/in-development-badge"
 import { useIntegrationsRegistry } from "../provider"
 import { useTopLevelIntegrations } from "../hooks/useTopLevelIntegrations"
-import { EnvironmentBadge, IntegrationStatusDot } from "./IntegrationBadges"
+import { IntegrationStatusDot, SourceBadge } from "./IntegrationBadges"
 import { IntegrationActionDialogs, useIntegrationActionDialogs } from "./IntegrationActionDialogs"
 import { IntegrationRowActions } from "./IntegrationRowActions"
-
-export { DEBUG_DISABLED_REASON } from "./IntegrationRowActions"
 
 /**
  * Lista das integrações. Cada linha é um card clicável (o próprio link navega para a página da
@@ -59,7 +57,7 @@ export function IntegrationList() {
                                     <span className="min-w-0 flex-1">
                                         <span className="flex flex-wrap items-center gap-2 font-medium">
                                             {integration.name}
-                                            <EnvironmentBadge environment={integration.environment} />
+                                            <SourceBadge source={integration.source} />
                                             {!integration.configured && (
                                                 <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
                                                     Não configurado
@@ -72,7 +70,7 @@ export function IntegrationList() {
                                     </span>
                                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
                                 </Link>
-                                <IntegrationRowActions integration={integration} onTest={() => dialogs.openTest(integration.id)} onDebug={() => dialogs.openDebug(integration.id)} />
+                                <IntegrationRowActions onTest={() => dialogs.openTest(integration.id)} onDebug={() => dialogs.openDebug(integration.id)} />
                             </motion.li>
                         ))}
                         {inDevelopment.map((item) => (

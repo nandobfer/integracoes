@@ -8,7 +8,6 @@ import type { IntegrationEditorFormProps } from "../../../../../react/adapter"
 import { aiProviderOfIntegration, isCustomAiProviderId, type AiProviderId } from "../../../ai/providers"
 import { DetailActions } from "../../../../../react/central/detail/DetailActions"
 import { DetailHeader } from "../../../../../react/central/detail/DetailHeader"
-import { GeneralCard } from "../../../../../react/central/detail/GeneralCard"
 import { PublicFieldsCard } from "../../../../../react/central/detail/PublicFieldsCard"
 import { SecretFieldsCard } from "../../../../../react/central/detail/SecretFieldsCard"
 import { IntegrationTabs, type IntegrationTabDef } from "../../../../../react/central/tabs/IntegrationTabs"
@@ -87,7 +86,6 @@ export function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pendin
             <IntegrationTabs tabs={tabs} active={tab} onSelect={requestTab} pendingTab={pendingTab} onConfirmDiscard={confirmDiscard} onCancelDiscard={cancelDiscard} label="Seções do provedor de IA">
                 {tab === "configuracao" && (
                     <>
-                        <GeneralCard draft={draft} setDraft={setDraft} />
                         {provider && isCustomAiProviderId(provider.id) && <CustomProviderCard providerId={provider.id} />}
                         {keyRingProvider && provider && <ApiKeysCard provider={keyRingProvider} providerName={provider.name} />}
                         {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} />}

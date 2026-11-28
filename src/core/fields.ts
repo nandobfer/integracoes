@@ -6,12 +6,20 @@
 
 import type { CronJobConfig } from "./crons"
 
-export type IntegrationEnvironment = "interno" | "externo"
+/** Origem do adaptador: publicado na biblioteca ou só do app ("próprio"). */
+export type IntegrationSource = "library" | "app"
 
-export const INTEGRATION_ENVIRONMENT_LABELS: Record<IntegrationEnvironment, string> = {
-    interno: "Interno",
-    externo: "Externo",
+export const INTEGRATION_SOURCE_LABELS: Record<IntegrationSource, string> = {
+    library: "Biblioteca",
+    app: "Próprio",
 }
+
+/**
+ * Valores que todo documento novo de `integration_configs` continua gravando. O app não usa mais o
+ * ambiente nem o modo debug (o debug é sempre ativo), mas versões anteriores que leem o mesmo banco
+ * exigem `environment` no schema delas: os campos ficam só por compatibilidade.
+ */
+export const LEGACY_DOC_DEFAULTS = { environment: "externo", debugMode: false } as const
 
 /**
  * `token`: texto visível com ações Copiar e Gerar novo token (ex.: token entregue a clientes).

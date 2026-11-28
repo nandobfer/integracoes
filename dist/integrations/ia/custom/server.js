@@ -1,5 +1,6 @@
 import { createAuditContext } from "../../../mongoose/audit-fields.js";
 import { Integration } from "../../../mongoose/core-models.js";
+import { LEGACY_DOC_DEFAULTS } from "../../../core/fields.js";
 import { debugFetch, integrationDebug } from "../../../server/debug.js";
 import { invalidateDynamicIntegrations } from "../../../server/registry-runtime.js";
 import { AcaoAuditoria, DomainError, dbConnect, loggerFor, publishAppEvent, recordAudit } from "../../../server/services.js";
@@ -83,7 +84,7 @@ export async function createCustomProvider(raw, actorId) {
     const doc = await AiCustomProvider.create({ slug, name: parsed.data.name, baseUrl: parsed.data.baseUrl, manualModels: parsed.data.manualModels, createdBy: actorId, updatedBy: actorId });
     const integrationId = customAiIntegrationId(slug);
     if (!(await Integration.exists({ integrationId }))) {
-        const config = new Integration({ integrationId, environment: "externo", debugMode: false, publicValues: {}, secretValues: {} });
+        const config = new Integration({ integrationId, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} });
         config.set("_auditContext", createAuditContext(actorId));
         await config.save();
     }

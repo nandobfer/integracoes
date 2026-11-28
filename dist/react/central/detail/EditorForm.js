@@ -7,7 +7,6 @@ import { ApiDocsCard } from "./ApiDocsCard.js";
 import { CronJobsCard } from "./CronJobsCard.js";
 import { DetailActions } from "./DetailActions.js";
 import { DetailHeader } from "./DetailHeader.js";
-import { GeneralCard } from "./GeneralCard.js";
 import { PublicFieldsCard } from "./PublicFieldsCard.js";
 import { SecretFieldsCard } from "./SecretFieldsCard.js";
 /** Formulário de configuração da integração (coluna da esquerda). */
@@ -22,5 +21,5 @@ export function EditorForm(props) {
             event.preventDefault();
             if (dirty)
                 void onSave();
-        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), _jsx(GeneralCard, { draft: draft, setDraft: setDraft }), _jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: dirty, onExplore: onExplore ?? (() => undefined) }), Cards && _jsx(Cards, { ...props }), regularFields.length > 0 && (_jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic })), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft }), jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, canRun: true })), _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] }, "form"));
+        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), _jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: dirty, onExplore: onExplore ?? (() => undefined) }), Cards && _jsx(Cards, { ...props }), regularFields.length > 0 && (_jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic })), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft }), jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, canRun: true })), _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] }, "form"));
 }

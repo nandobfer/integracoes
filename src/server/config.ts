@@ -1,6 +1,6 @@
 import { createHash } from "crypto"
 import { defaultSwaggerUrl, type IntegrationDefinition } from "../core/definition"
-import { isConditionMet, isPublicFieldVisible, type IntegrationEnvironment, type PublicFieldDef, type PublicFieldValue } from "../core/fields"
+import { isConditionMet, isPublicFieldVisible, type PublicFieldDef, type PublicFieldValue } from "../core/fields"
 import type { CronJobConfig } from "../core/crons"
 import type { SecretSource } from "../core/dto"
 import { requireDefinition, serverAdapterFor } from "./registry-runtime"
@@ -19,8 +19,6 @@ import type { StoredApiKey, StoredIntegration } from "./store-types"
 
 export interface ResolvedIntegration<Values = Record<string, unknown>> {
     id: string
-    environment: IntegrationEnvironment
-    debugMode: boolean
     /** Documentação Swagger (OpenAPI 3.x) cadastrada; sem fallback do ambiente. */
     swaggerUrl?: string
     values: Values
@@ -31,11 +29,6 @@ export interface ResolvedIntegration<Values = Record<string, unknown>> {
     /** Segredos que existem no banco mas não puderam ser decifrados. */
     secretErrors: string[]
     stored: boolean
-}
-
-function envFlag(names: readonly string[] | undefined): boolean {
-    const value = readEnv(names)?.toLowerCase()
-    return value === "true" || value === "1"
 }
 
 export function coercePublicValue(field: PublicFieldDef, raw: unknown): PublicFieldValue | undefined {
@@ -148,17 +141,13 @@ export function buildResolvedIntegration<Values = Record<string, unknown>>(def: 
     const adapter = serverAdapterFor(def)
     if (adapter?.resolveValues) values = adapter.resolveValues(values)
 
-    const environment = stored?.environment ?? def.defaultEnvironment
-    const debugMode = stored ? stored.debugMode === true : envFlag(def.debugEnv)
     const version = createHash("sha1")
-        .update(JSON.stringify([environment, debugMode, values]))
+        .update(JSON.stringify(values))
         .digest("hex")
         .slice(0, 12)
 
     return {
         id: def.id,
-        environment,
-        debugMode,
         swaggerUrl: stored?.swaggerUrl?.trim() || undefined,
         values: values as Values,
         version,

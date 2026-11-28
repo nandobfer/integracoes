@@ -11,7 +11,6 @@ import { ApiDocsCard } from "./ApiDocsCard"
 import { CronJobsCard } from "./CronJobsCard"
 import { DetailActions } from "./DetailActions"
 import { DetailHeader } from "./DetailHeader"
-import { GeneralCard } from "./GeneralCard"
 import { PublicFieldsCard } from "./PublicFieldsCard"
 import { SecretFieldsCard } from "./SecretFieldsCard"
 import { IntegrationTabs, type IntegrationTabDef } from "../tabs/IntegrationTabs"
@@ -80,7 +79,6 @@ export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, on
             <IntegrationTabs tabs={tabs} active={tab} onSelect={requestTab} pendingTab={pendingTab} onConfirmDiscard={confirmDiscard} onCancelDiscard={cancelDiscard} label="Seções da integração Crons">
                 {tab === "geral" && (
                     <>
-                        <GeneralCard draft={draft} setDraft={setDraft} />
                         {regularFields.length > 0 && <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} />}
                         {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} />}
                         <ApiDocsCard data={data} draft={draft} setDraft={setDraft} dirty={dirty} onExplore={onExplore ?? (() => undefined)} />

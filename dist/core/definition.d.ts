@@ -1,5 +1,5 @@
 import type { CronJobDeclaration } from "./crons";
-import type { IntegrationEnvironment, PublicFieldDef, SecretFieldDef } from "./fields";
+import type { IntegrationSource, PublicFieldDef, SecretFieldDef } from "./fields";
 /**
  * Contrato de adaptador — parte PURA (serializável, usada pela tela e pelo servidor).
  *
@@ -35,7 +35,8 @@ export interface IntegrationDefinition {
     readonly name: string;
     /** Uma linha, curta — a tabela trunca o excedente. */
     readonly description: string;
-    readonly defaultEnvironment: IntegrationEnvironment;
+    /** Origem do adaptador. As definições da biblioteca saem com `library`; sem o campo, vale `app` (próprio). */
+    readonly source?: IntegrationSource;
     /** `in-development`: só a linha informativa na lista, sem configuração, teste, debug nem ações. */
     readonly status?: IntegrationStatusKind;
     /**
@@ -55,8 +56,6 @@ export interface IntegrationDefinition {
         readonly baseUrlField: string;
         readonly path: string;
     };
-    /** Variáveis legadas que ligavam o debug antes da tela. */
-    readonly debugEnv?: readonly string[];
     /** Pusher não retransmite os próprios logs de debug (recursão). */
     readonly streamsDebugOverPusher: boolean;
     readonly publicFields: readonly PublicFieldDef[];
@@ -66,6 +65,12 @@ export interface IntegrationDefinition {
     readonly cronJobs?: readonly CronJobDeclaration[];
 }
 export declare function defineIntegration<const D extends IntegrationDefinition>(definition: D): D;
+/** Definição publicada pela biblioteca (uso interno): marca a origem `library`. */
+export declare function defineLibraryIntegration<const D extends IntegrationDefinition>(definition: D): D & {
+    readonly source: "library";
+};
+/** Origem efetiva da definição (`app` quando não declarada). */
+export declare function integrationSource(definition: Pick<IntegrationDefinition, "id" | "source">): IntegrationSource;
 /** Acrescenta ou troca partes de uma definição existente (ex.: campos extras de um app), sem copiá-la. */
 export declare function extendDefinition<D extends IntegrationDefinition>(definition: D, extension: Partial<Omit<IntegrationDefinition, "id">>): D;
 /** Ativável: tem o campo público `active`. Desativada, fica fora do teste periódico e das suas rotinas. */

@@ -1,10 +1,8 @@
-import { type IntegrationEnvironment, type PublicFieldDef, type PublicFieldValue } from "../../../index";
+import { type PublicFieldDef, type PublicFieldValue } from "../../../index";
 import type { IntegrationUpdateInput, SecretAction } from "../../../core/schemas";
 import type { IntegrationDetailDto } from "../../../core/dto";
 export type PublicDraft = Record<string, PublicFieldValue | "">;
 export interface Draft {
-    environment: IntegrationEnvironment;
-    debugMode: boolean;
     swaggerUrl: string;
     publicValues: PublicDraft;
     secrets: Record<string, SecretAction | undefined>;

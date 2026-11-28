@@ -3,20 +3,18 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { BrainCircuit } from "lucide-react";
-import { DetailActions } from "../../../../../react/central/detail/DetailActions.js";
 import { DetailHeader } from "../../../../../react/central/detail/DetailHeader.js";
-import { GeneralCard } from "../../../../../react/central/detail/GeneralCard.js";
 import { IntegrationTabs } from "../../../../../react/central/tabs/IntegrationTabs.js";
 import { useIntegrationTab } from "../../../../../react/central/tabs/useIntegrationTab.js";
 import { AiProvidersTab } from "./AiProvidersTab.js";
 export const AI_PROVIDERS_TAB_ID = "provedores";
 const noop = () => undefined;
 /**
- * Página "Inteligência Artificial": aba Provedores (lista dos provedores, provedores customizados e
- * as opções gerais do hub) e as abas extras do app. Links antigos de abas abrem a atual (`aliases`).
+ * Página "Inteligência Artificial": aba Provedores (lista dos provedores e
+ * os provedores customizados) e as abas extras do app. Links antigos de abas abrem a atual (`aliases`).
  * Trocar de aba com alterações pede descarte.
  */
-export function AiEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, tabs = [], aliases, useHubEffects = noop }) {
+export function AiEditorForm({ def, data, dirty, onSave, onUndo, tabs = [], aliases, useHubEffects = noop }) {
     useHubEffects();
     const [tabDirty, setTabDirty] = useState(false);
     const [resetKey, setResetKey] = useState(0);
@@ -31,5 +29,5 @@ export function AiEditorForm({ def, data, draft, setDraft, dirty, pending, onSav
             event.preventDefault();
             if (tab === AI_PROVIDERS_TAB_ID && dirty)
                 void onSave();
-        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: false }), _jsxs(IntegrationTabs, { tabs: tabDefs, active: tab, onSelect: requestTab, pendingTab: pendingTab, onConfirmDiscard: confirmDiscard, onCancelDiscard: cancelDiscard, label: "Se\u00E7\u00F5es de Intelig\u00EAncia Artificial", children: [tab === AI_PROVIDERS_TAB_ID && (_jsxs(_Fragment, { children: [_jsx(AiProvidersTab, {}), _jsx(GeneralCard, { draft: draft, setDraft: setDraft }), _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] })), tabs.map(({ id, component: Tab }) => (tab === id ? _jsx(Tab, { onDirtyChange: setTabDirty }, `${id}-${resetKey}`) : null))] })] }, "form"));
+        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: false }), _jsxs(IntegrationTabs, { tabs: tabDefs, active: tab, onSelect: requestTab, pendingTab: pendingTab, onConfirmDiscard: confirmDiscard, onCancelDiscard: cancelDiscard, label: "Se\u00E7\u00F5es de Intelig\u00EAncia Artificial", children: [tab === AI_PROVIDERS_TAB_ID && (_jsx(_Fragment, { children: _jsx(AiProvidersTab, {}) })), tabs.map(({ id, component: Tab }) => (tab === id ? _jsx(Tab, { onDirtyChange: setTabDirty }, `${id}-${resetKey}`) : null))] })] }, "form"));
 }

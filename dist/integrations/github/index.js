@@ -1,13 +1,12 @@
-import { defineIntegration } from "../../core/definition.js";
+import { defineLibraryIntegration } from "../../core/definition.js";
 /** Integração GitHub: token de acesso e URL da API. O que o app faz com os repositórios é extensão do app. */
 export const GITHUB_INTEGRATION_ID = "github";
 export const GITHUB_DEFAULT_API_URL = "https://api.github.com";
 export function githubIntegration(overrides = {}) {
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: GITHUB_INTEGRATION_ID,
         name: "GitHub",
         description: "Repositórios, issues e pull requests pela API do GitHub",
-        defaultEnvironment: "externo",
         streamsDebugOverPusher: true,
         publicFields: [
             {

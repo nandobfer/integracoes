@@ -11,7 +11,7 @@ import { handleIntegrationsRequest, nextIntegrationsHandlers } from "../../src/s
 import { DomainError, okResponse, route } from "../../src/server/services"
 import { createTestRuntime } from "../../src/testing"
 
-const github = defineIntegration({ id: "github", name: "GitHub", description: "Repos", defaultEnvironment: "externo", streamsDebugOverPusher: true, publicFields: [], secretFields: [] })
+const github = defineIntegration({ id: "github", name: "GitHub", description: "Repos", streamsDebugOverPusher: true, publicFields: [], secretFields: [] })
 
 const adapter = defineIntegrationServer({
     id: "github",

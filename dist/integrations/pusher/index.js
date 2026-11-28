@@ -1,4 +1,4 @@
-import { defineIntegration } from "../../core/definition.js";
+import { defineLibraryIntegration } from "../../core/definition.js";
 /** Integração Pusher (ou servidor próprio compatível, ex.: Soketi): eventos em tempo real das telas. */
 export const PUSHER_INTEGRATION_ID = "pusher";
 export const PUSHER_MODE_OPTIONS = [
@@ -6,11 +6,10 @@ export const PUSHER_MODE_OPTIONS = [
     { value: "host", label: "Host próprio" },
 ];
 export function pusherIntegration(overrides = {}) {
-    return defineIntegration({
+    return defineLibraryIntegration({
         id: PUSHER_INTEGRATION_ID,
         name: "Pusher",
         description: "Eventos em tempo real para as telas do app",
-        defaultEnvironment: "externo",
         streamsDebugOverPusher: false,
         publicFields: [
             {

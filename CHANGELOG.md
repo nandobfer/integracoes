@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.2
+
+- **Filtros na lista de integrações:** cartão "Filtros" com o contador de registros, busca local tolerante a erro de
+  digitação e sem diferenciar acentos (nome, descrição e id), Origem (Biblioteca/Próprio), Situação da conexão e
+  Configuração, tudo na URL (`busca`, `origem`, `situacao`, `config`; valores padrão omitidos). "Em desenvolvimento" só
+  entra na busca; sem resultado, estado vazio com "Limpar filtros". A lista das filhas (`parentId`) fica sem filtros.
+  Destaque de guia `integrations.filters` pelo `slots.targetProps`. Regra pura em `integration-filters.ts`.
+- Componentes de lista exportados: `Search` (lupa, limpar, Enter busca, Esc limpa), `FilterCard` e `ListFilters`
+  (busca com pausa de 500 ms, filtros em linha que quebram, Limpar). `FilterGroup` ocupa a linha inteira no celular.
+
 ## 0.7.1
 
 - `/engramind`: `labelsFor` e `appUniverseLabels` devolvem `EngramindChannelLabel` (`title`, `hint`, `prefix?`), o formato

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.4
+
+- `/perfix`: o teste de conexão não lê mais os grupos (`groups`), que dependem da sessão de quem pede. Ele passa a
+  usar `getPerfixCatalog()` (novo: permissões, escopos e perfis globais, sem grupos) e funciona na verificação
+  periódica do agendador, sem requisição — antes, o app que lia `headers()` em `groups` deixava a integração vermelha a
+  cada tick. `getPerfixOverview(context)` (rota `perfix/visao-geral`) continua chamando `groups` com o contexto da
+  requisição. Tipo novo `PerfixCatalogDto`; `PerfixOverviewDto` o estende com `empresas`. Sem quebra.
+
 ## 0.7.3
 
 - `/engramind`: a rota `engramind/universo-rotulos` com o token do app recusado pelo Engramind (ex.: revogado) responde

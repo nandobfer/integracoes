@@ -1,5 +1,5 @@
 import { dbConnect } from "../../../server/services.js";
-import { IntegrationStatus } from "../../../mongoose/core-models.js";
+import { persistence } from "../../../server/persistence.js";
 import { requireDefinition } from "../../../server/registry-runtime.js";
 import { getIntegration, isIntegrationConfigured } from "../../../server/config.js";
 import { listAnthropicModels } from "./anthropic.js";
@@ -51,7 +51,7 @@ export async function getAiProviderStatuses() {
     const { listCustomProviders } = await import("../custom/server.js");
     await listCustomProviders();
     const providers = listAiProviders();
-    const statuses = (await IntegrationStatus.find({ integrationId: { $in: providers.map((p) => p.integrationId) } }).lean());
+    const statuses = await (await persistence()).statuses.list(providers.map((p) => p.integrationId));
     return Promise.all(providers.map(async (provider) => {
         const resolved = await getIntegration(provider.integrationId);
         const configured = isIntegrationConfigured(await requireDefinition(provider.integrationId), resolved);

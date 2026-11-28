@@ -1,5 +1,5 @@
+import { iaModels } from "../models"
 import { dbConnect } from "../../../server/services"
-import { AiUsageLog } from "../models/AiUsageLog"
 import { AcaoAuditoria, recordAudit } from "../../../server/services"
 import { loggerFor } from "../../../server/services"
 import { publishAppEvent, systemActorId } from "../../../server/services"
@@ -26,7 +26,7 @@ export async function recordJevUsage(input: JevUsageRecord): Promise<void> {
         await dbConnect()
         const { usage, apiKeyId, ...context } = input
         const metrics = normalizeJevUsage(usage)
-        const log = await AiUsageLog.create({ ...context, provider: "jev", apiKeyId: apiKeyId ?? null, ...metrics })
+        const log = await iaModels().AiUsageLog.create({ ...context, provider: "jev", apiKeyId: apiKeyId ?? null, ...metrics })
         await recordAudit({
             userId: systemActorId(),
             entidade: "UsoIA",

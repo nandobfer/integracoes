@@ -24,6 +24,7 @@ export * from "./central/DebugToggleIconButton.js";
 export * from "./central/IconAction.js";
 export * from "./central/IntegrationActionDialogs.js";
 export * from "./central/IntegrationBadges.js";
+export * from "./central/IntegrationIcon.js";
 export * from "./central/IntegrationConsole.js";
 export * from "./central/IntegrationDebugConsole.js";
 export * from "./central/IntegrationDebugDialog.js";

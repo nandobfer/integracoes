@@ -1,5 +1,5 @@
+import { iaModels } from "../../../models"
 import { dbConnect } from "../../../../../server/services"
-import { AiConsumption } from "../../../models/AiConsumption"
 import { getAiProvider, isAiProviderId } from "../../../ai/providers"
 import { loadStoredIntegration } from "../../../../../server/store"
 import { usageKeyMatch } from "../usage-key-filter"
@@ -63,7 +63,7 @@ export async function getProviderUsage(provider: string, query: UsageQuery): Pro
             : {}),
     }
     const [rows, first] = await Promise.all([
-        AiConsumption.aggregate<GroupRow>([
+        iaModels().AiConsumption.aggregate<GroupRow>([
             { $match: filter },
             {
                 $group: {
@@ -81,7 +81,7 @@ export async function getProviderUsage(provider: string, query: UsageQuery): Pro
             },
             { $sort: { costUsd: -1, requests: -1 } },
         ]),
-        AiConsumption.findOne({ provider }).sort({ createdAt: 1 }).select({ createdAt: 1 }).lean(),
+        iaModels().AiConsumption.findOne({ provider }).sort({ createdAt: 1 }).select({ createdAt: 1 }).lean(),
     ])
 
     const resources: ProviderUsageRow[] = rows.map((row) => ({

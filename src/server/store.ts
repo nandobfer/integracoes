@@ -1,5 +1,4 @@
-import { coreModels } from "./core-models"
-import { runtime } from "./runtime"
+import { persistence } from "./persistence"
 import type { StoredIntegration } from "./store-types"
 
 /**
@@ -13,11 +12,7 @@ let cache: { at: number; docs: Map<string, StoredIntegration> } | null = null
 let inflight: Promise<Map<string, StoredIntegration>> | null = null
 
 async function fetchAll(): Promise<Map<string, StoredIntegration>> {
-    const deps = runtime()
-    if (deps.loadConfigs) return deps.loadConfigs()
-    await deps.connect()
-    const { Integration } = await coreModels()
-    const docs = (await Integration.find({}).lean()) as unknown as StoredIntegration[]
+    const docs = await (await persistence()).configs.list()
     return new Map(docs.map((doc) => [doc.integrationId, doc]))
 }
 

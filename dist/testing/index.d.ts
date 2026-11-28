@@ -4,6 +4,8 @@ import type { IntegrationServerAdapter } from "../server/adapter";
 import { type AuditEntry, type IntegrationsLogger, type IntegrationsServerDeps } from "../server/runtime";
 import { type SecretBox } from "../server/secret-box";
 import type { StoredIntegration } from "../server/store-types";
+import { type MemoryPersistence } from "./memory-persistence";
+export { memoryPersistence, type MemoryPersistence, type MemoryPersistenceState } from "./memory-persistence";
 /**
  * Apoio aos testes dos apps e da biblioteca (Vitest/Jest): runtime em memória, sem banco nem rede.
  * Substitui o mock da store de integrações: as configurações vêm de `configs` (ou só do ambiente).
@@ -43,6 +45,8 @@ export interface TestRuntime {
     audits: AuditEntry[];
     logger: ReturnType<typeof memoryLogger>;
     realtime: ReturnType<typeof memoryRealtime>;
+    /** Persistência em memória do runtime (configurações, status, logs, rotinas). */
+    persistence: MemoryPersistence;
     /** Troca as configurações salvas (e limpa o cache). */
     setConfigs(configs: Record<string, Partial<StoredIntegration>>): void;
 }

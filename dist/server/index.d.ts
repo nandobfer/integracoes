@@ -7,6 +7,7 @@ export * from "./adapter";
 export * from "./tester";
 export * from "./secret-box";
 export * from "./store-types";
+export * from "./persistence";
 export { loadStoredIntegrations, loadStoredIntegration, invalidateStoredIntegrations, INTEGRATION_CACHE_TTL_MS } from "./store";
 export * from "./config";
 export * from "./debug";

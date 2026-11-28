@@ -22,6 +22,7 @@ export * from "./central/DebugToggleIconButton";
 export * from "./central/IconAction";
 export * from "./central/IntegrationActionDialogs";
 export * from "./central/IntegrationBadges";
+export * from "./central/IntegrationIcon";
 export * from "./central/IntegrationConsole";
 export * from "./central/IntegrationDebugConsole";
 export * from "./central/IntegrationDebugDialog";

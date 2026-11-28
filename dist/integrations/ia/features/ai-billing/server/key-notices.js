@@ -1,7 +1,6 @@
+import { iaModels } from "../../../models/index.js";
 import { aiAppName } from "../../../config.js";
 import { dbConnect } from "../../../../../server/services.js";
-import { AiConsumption } from "../../../models/AiConsumption.js";
-import { AiSubscriptionDay } from "../../../models/AiSubscriptionDay.js";
 import { autoExhaustionAt, creditsStartOf, creditsStateAt } from "../credits.js";
 import { cycleFor, dailyQuota } from "../cycle.js";
 import { hasSubscriptionApi } from "../effective.js";
@@ -25,7 +24,7 @@ export async function keyBillingNotices(provider, items, now = new Date()) {
     for (const [keyId, billing] of plans) {
         if (billing.mode === "credits") {
             const start = creditsStartOf(billing);
-            const rows = await AiConsumption.find({ apiKeyId: keyId, ...(start ? { createdAt: { $gte: new Date(`${start}T03:00:00Z`) } } : {}), "listCost.usd": { $ne: null } })
+            const rows = await iaModels().AiConsumption.find({ apiKeyId: keyId, ...(start ? { createdAt: { $gte: new Date(`${start}T03:00:00Z`) } } : {}), "listCost.usd": { $ne: null } })
                 .select({ createdAt: 1, "listCost.usd": 1 })
                 .lean();
             const used = rows.reduce((sum, row) => sum + row.listCost.usd, 0);
@@ -46,7 +45,7 @@ export async function keyBillingNotices(provider, items, now = new Date()) {
             dates.push(utcDateKey(new Date(ms)));
         let idleDays = 0;
         if (hasSubscriptionApi(provider)) {
-            const docs = await AiSubscriptionDay.find({ provider, keyIds: keyId, date: { $in: dates } }).lean();
+            const docs = await iaModels().AiSubscriptionDay.find({ provider, keyIds: keyId, date: { $in: dates } }).lean();
             const totals = new Map(docs.map((doc) => [doc.date, doc.total]));
             idleDays = dates.filter((date) => date !== today && totals.get(date) === 0).length;
             const latest = [...docs].sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -61,7 +60,7 @@ export async function keyBillingNotices(provider, items, now = new Date()) {
             }
         }
         else {
-            const rows = await AiConsumption.aggregate([
+            const rows = await iaModels().AiConsumption.aggregate([
                 { $match: { apiKeyId: keyId, createdAt: { $gte: new Date(`${cycle.start}T00:00:00Z`) } } },
                 { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } } } },
             ]);

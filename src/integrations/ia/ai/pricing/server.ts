@@ -50,7 +50,8 @@ async function persistCopy(source: string, data: unknown): Promise<void> {
     if (Date.now() - (state.persistedAt.get(source) ?? 0) < PERSIST_EVERY_MS) return
     state.persistedAt.set(source, Date.now())
     try {
-        const [{ dbConnect }, { AiPriceCatalog }] = await Promise.all([import("../../../../server/services"), import("../../models/AiPriceCatalog")])
+        const [{ dbConnect }, { iaModels }] = await Promise.all([import("../../../../server/services"), import("../../models")])
+        const { AiPriceCatalog } = iaModels()
         await dbConnect()
         await AiPriceCatalog.updateOne({ source }, { $set: { data, fetchedAt: new Date() } }, { upsert: true })
     } catch (error) {
@@ -60,7 +61,8 @@ async function persistCopy(source: string, data: unknown): Promise<void> {
 
 async function storedCopy<T>(source: string): Promise<CatalogCopy<T> | null> {
     try {
-        const [{ dbConnect }, { AiPriceCatalog }] = await Promise.all([import("../../../../server/services"), import("../../models/AiPriceCatalog")])
+        const [{ dbConnect }, { iaModels }] = await Promise.all([import("../../../../server/services"), import("../../models")])
+        const { AiPriceCatalog } = iaModels()
         await dbConnect()
         const doc = await AiPriceCatalog.findOne({ source }).lean()
         return doc?.data ? { data: doc.data as T, at: new Date(doc.fetchedAt).toISOString() } : null

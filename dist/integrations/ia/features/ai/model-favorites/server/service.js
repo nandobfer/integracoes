@@ -1,5 +1,5 @@
+import { iaModels } from "../../../../models/index.js";
 import { AcaoAuditoria, dbConnect, recordAudit } from "../../../../../../server/services.js";
-import { AiModelFavorite } from "../../../../models/AiModelFavorite.js";
 import { loggerFor } from "../../../../../../server/services.js";
 import { publishAppEvent } from "../../../../../../server/services.js";
 import { AI_MODEL_FAVORITES_AUDIT_ENTITY, AI_MODEL_FAVORITES_UPDATED_EVENT } from "../constants.js";
@@ -7,7 +7,7 @@ import { AI_MODEL_FAVORITES_AUDIT_ENTITY, AI_MODEL_FAVORITES_UPDATED_EVENT } fro
 const isDuplicateKey = (error) => typeof error === "object" && error !== null && error.code === 11000;
 export async function listModelFavorites(userId) {
     await dbConnect();
-    const docs = await AiModelFavorite.find({ userId }).sort({ createdAt: 1 }).lean();
+    const docs = await iaModels().AiModelFavorite.find({ userId }).sort({ createdAt: 1 }).lean();
     return { favorites: docs.map((doc) => ({ provider: doc.provider, model: doc.model })) };
 }
 async function changed(favorite, userId, action) {
@@ -26,9 +26,9 @@ async function changed(favorite, userId, action) {
 export async function addModelFavorite(favorite, userId) {
     await dbConnect();
     const filter = { userId, provider: favorite.provider, model: favorite.model };
-    if (!(await AiModelFavorite.findOne(filter).lean())) {
+    if (!(await iaModels().AiModelFavorite.findOne(filter).lean())) {
         try {
-            await AiModelFavorite.create({ ...filter, createdAt: new Date() });
+            await iaModels().AiModelFavorite.create({ ...filter, createdAt: new Date() });
             await changed(favorite, userId, "added");
         }
         catch (error) {
@@ -42,7 +42,7 @@ export async function addModelFavorite(favorite, userId) {
 /** Remove o favorito; se não era favorito, nada muda (sem auditoria nem evento) e devolve a lista. */
 export async function removeModelFavorite(favorite, userId) {
     await dbConnect();
-    const result = await AiModelFavorite.deleteOne({ userId, provider: favorite.provider, model: favorite.model });
+    const result = await iaModels().AiModelFavorite.deleteOne({ userId, provider: favorite.provider, model: favorite.model });
     if (result.deletedCount > 0)
         await changed(favorite, userId, "removed");
     return listModelFavorites(userId);

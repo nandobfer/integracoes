@@ -4,6 +4,8 @@ import { invalidateDynamicIntegrations } from "../server/registry-runtime.js";
 import { setRuntime } from "../server/runtime.js";
 import { createSecretBox } from "../server/secret-box.js";
 import { invalidateStoredIntegrations } from "../server/store.js";
+import { memoryPersistence } from "./memory-persistence.js";
+export { memoryPersistence } from "./memory-persistence.js";
 /**
  * Apoio aos testes dos apps e da biblioteca (Vitest/Jest): runtime em memória, sem banco nem rede.
  * Substitui o mock da store de integrações: as configurações vêm de `configs` (ou só do ambiente).
@@ -39,8 +41,7 @@ export function createTestRuntime(options) {
     const audits = [];
     const logger = memoryLogger();
     const realtime = memoryRealtime();
-    let configs = options.configs ?? {};
-    const toMap = () => new Map(Object.entries(configs).map(([id, value]) => [id, { integrationId: id, publicValues: {}, secretValues: {}, ...value }]));
+    const persistence = memoryPersistence({ configs: options.configs });
     const deps = {
         registry,
         adapters: options.adapters ?? [],
@@ -52,7 +53,7 @@ export function createTestRuntime(options) {
         logger,
         realtime,
         authorize: async () => ({ id: "test-owner" }),
-        loadConfigs: async () => toMap(),
+        persistence,
         env: options.env ?? {},
         systemActorId: "test-owner",
         ...options.overrides,
@@ -66,8 +67,9 @@ export function createTestRuntime(options) {
         audits,
         logger,
         realtime,
+        persistence,
         setConfigs(next) {
-            configs = next;
+            persistence.state.configs = memoryPersistence({ configs: next }).state.configs;
             invalidateStoredIntegrations();
         },
     };

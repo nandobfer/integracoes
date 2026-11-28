@@ -43,6 +43,16 @@ export interface IntegrationDefinition {
     readonly description: string
     /** Origem do adaptador. As definições da biblioteca saem com `library`; sem o campo, vale `app` (próprio). */
     readonly source?: IntegrationSource
+    /**
+     * Ícone da integração (serializável): o nome de um ícone registrado no `IntegrationsProvider` (`icons`) ou a URL
+     * de uma imagem (`https://…`, `/…` ou `data:`). Sem ícone, a lista e o cabeçalho mostram só o nome.
+     */
+    readonly icon?: string
+    /**
+     * Posição na lista: menores primeiro. Sem `order`, a integração vem depois das ordenadas, na ordem em que foi
+     * registrada (empates também mantêm a ordem do registro).
+     */
+    readonly order?: number
     /** `in-development`: só a linha informativa na lista, sem configuração, teste, debug nem ações. */
     readonly status?: IntegrationStatusKind
     /**

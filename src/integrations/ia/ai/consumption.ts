@@ -1,5 +1,5 @@
+import { iaModels } from "../models"
 import { dbConnect } from "../../../server/services"
-import { AiConsumption } from "../models/AiConsumption"
 import { loggerFor } from "../../../server/services"
 import { publishAppEvent } from "../../../server/services"
 import { AI_CONSUMPTION_UPDATED_EVENT } from "./consumption-events"
@@ -38,7 +38,7 @@ export interface AiConsumptionInput {
 export async function recordAiConsumption(input: AiConsumptionInput): Promise<void> {
     try {
         await dbConnect()
-        const result = await AiConsumption.updateOne(
+        const result = await iaModels().AiConsumption.updateOne(
             { dedupKey: input.dedupKey },
             {
                 $setOnInsert: {

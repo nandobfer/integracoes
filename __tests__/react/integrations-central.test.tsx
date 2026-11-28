@@ -22,7 +22,7 @@ const registry = createIntegrationRegistry({
     integrations: [
         defineIntegration({ ...base, id: "ai", name: "Inteligência Artificial", description: "Hub", path: "ia" }),
         defineIntegration({ ...base, id: "ai_gemini", name: "Gemini", description: "Provedor", parent: "ai", path: "ia/gemini" }),
-        defineIntegration({ ...base, id: "exemplo", name: "Exemplo", description: "Adaptador do app" }),
+        defineIntegration({ ...base, id: "exemplo", name: "Exemplo", description: "Adaptador do app", icon: "plug" }),
         defineIntegration({ ...base, id: "drive", name: "Google Drive", description: "Arquivos", status: "in-development" }),
     ],
 })
@@ -45,8 +45,10 @@ const exemploDetail = {
     explorerAuth: null,
 }
 
+const PlugIcon = (props: { className?: string }) => <svg data-testid="icon-plug" {...props} />
+
 function renderCentral(slug: string[], clients = [] as ReturnType<typeof defineIntegrationClient>[]) {
-    const list = [item("ai", "Inteligência Artificial", "/integracoes/ia"), item("ai_gemini", "Gemini", "/integracoes/ia/gemini", { parent: "ai" }), item("exemplo", "Exemplo", "/integracoes/exemplo", { configured: false, source: "app" })]
+    const list = [item("ai", "Inteligência Artificial", "/integracoes/ia"), item("ai_gemini", "Gemini", "/integracoes/ia/gemini", { parent: "ai" }), item("exemplo", "Exemplo", "/integracoes/exemplo", { configured: false, source: "app", icon: "plug" }), item("ai_logo", "Com logo", "/integracoes/ai_logo", { icon: "https://exemplo.com/logo.svg" })]
     const get = vi.fn(async (url: string) => {
         if (url === "/integrations") return { data: { success: true, data: list } }
         if (url === "/integrations/exemplo") return { data: { success: true, data: exemploDetail } }
@@ -55,7 +57,7 @@ function renderCentral(slug: string[], clients = [] as ReturnType<typeof defineI
     const api = { get, post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as IntegrationsHttpClient
     return render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <IntegrationsProvider registry={registry} clients={clients} api={api}>
+            <IntegrationsProvider registry={registry} clients={clients} api={api} icons={{ plug: PlugIcon }}>
                 <IntegrationsCentral slug={slug} />
             </IntegrationsProvider>
         </QueryClientProvider>,
@@ -74,13 +76,29 @@ describe("IntegrationsCentral", () => {
 
     it("o badge mostra a origem do adaptador e o debug fica sempre disponível", async () => {
         renderCentral([])
-        expect(await screen.findByText("Biblioteca")).toBeTruthy()
+        expect((await screen.findAllByText("Biblioteca")).length).toBe(2)
         expect(screen.getByText("Próprio")).toBeTruthy()
         expect(screen.queryByText("Interno")).toBeNull()
         expect(screen.queryByText("Externo")).toBeNull()
         const debugButtons = screen.getAllByRole("button", { name: "Debug" })
-        expect(debugButtons).toHaveLength(2)
+        expect(debugButtons).toHaveLength(3)
         for (const button of debugButtons) expect(button.hasAttribute("disabled")).toBe(false)
+    })
+
+    it("mostra o ícone declarado: componente registrado pelo nome ou imagem da URL", async () => {
+        const { container } = renderCentral([])
+        const row = (await screen.findAllByText("Exemplo"))[0]!.closest("li")!
+        expect(row.querySelector('[data-testid="icon-plug"]')).toBeTruthy()
+        const logoRow = screen.getAllByText("Com logo")[0]!.closest("li")!
+        expect(logoRow.querySelector("img")?.getAttribute("src")).toBe("https://exemplo.com/logo.svg")
+        expect(screen.getAllByText("Inteligência Artificial")[0]!.closest("li")!.querySelector("img, svg[data-testid]")).toBeNull()
+        expect(container).toBeTruthy()
+    })
+
+    it("o cabeçalho da página mostra o ícone da integração", async () => {
+        renderCentral(["exemplo"])
+        expect(await screen.findByText("Documentação da API")).toBeTruthy()
+        expect(screen.getByRole("heading", { level: 1 }).querySelector('[data-testid="icon-plug"]')).toBeTruthy()
     })
 
     it("o editor padrão não tem Ambiente nem Modo debug", async () => {

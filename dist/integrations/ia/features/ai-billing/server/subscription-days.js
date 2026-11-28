@@ -1,7 +1,7 @@
+import { iaModels } from "../../../models/index.js";
 import { createHash } from "node:crypto";
 import { getAiProviderKeyById } from "../../../ai/api-keys.js";
 import { dbConnect } from "../../../../../server/services.js";
-import { AiSubscriptionDay } from "../../../models/AiSubscriptionDay.js";
 import { loadStoredIntegration } from "../../../../../server/store.js";
 import { loggerFor } from "../../../../../server/services.js";
 import { publishAppEvent } from "../../../../../server/services.js";
@@ -115,7 +115,7 @@ export async function saveSubscriptionDays(provider, reads) {
     })));
     if (!ops.length)
         return 0;
-    const result = await AiSubscriptionDay.bulkWrite(ops);
+    const result = await iaModels().AiSubscriptionDay.bulkWrite(ops);
     return result.upsertedCount + result.modifiedCount;
 }
 /** Rotina `ai-subscription-days`: lê e grava o uso diário das assinaturas com API de cota. */

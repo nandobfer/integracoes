@@ -24,6 +24,8 @@ export interface IntegrationListItemDto {
     description: string;
     /** Origem do adaptador: `library` (biblioteca) ou `app` (próprio do app). */
     source: IntegrationSource;
+    /** Ícone declarado pela definição (nome registrado no provider ou URL de imagem). */
+    icon?: string;
     health: IntegrationHealthDto;
     /** Integração-filha (ex.: provedor de IA): fora da lista principal, dentro da página da mãe. */
     parent?: string;

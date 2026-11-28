@@ -8,6 +8,7 @@ import { createIntegrationRegistry } from "../../src/core/registry"
 import { setRuntime, type IntegrationsLogger } from "../../src/server/runtime"
 import { createSecretBox } from "../../src/server/secret-box"
 import { invalidateStoredIntegrations } from "../../src/server/store"
+import { extendPersistence } from "../../src/server/persistence"
 import { invalidateDynamicIntegrations } from "../../src/server/registry-runtime"
 import { setClientRuntime, type IntegrationsRealtimeClient } from "../../src/react/runtime"
 import { configureIa } from "../../src/integrations/ia/config"
@@ -85,7 +86,7 @@ beforeEach(async () => {
             },
         },
         authorize: async () => ({ id: "local" }),
-        loadConfigs: async () => new Map(),
+        persistence: extendPersistence({ configs: { list: async () => [] } }),
         env: process.env,
         systemActorId: "local",
     })

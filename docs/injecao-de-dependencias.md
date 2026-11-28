@@ -11,7 +11,8 @@ A biblioteca não importa nada do app. O app entrega os serviços centrais **uma
 |---|---|
 | `registry` | Registro do app (`createIntegrationRegistry`). |
 | `adapters` | Partes de servidor (da lib e do app). |
-| `connect()` | Conecta o Mongoose antes de usar os modelos (ex.: `dbConnect`). |
+| `connect()` | Conecta ao banco antes da persistência padrão (ex.: `dbConnect`). |
+| `persistence` | Persistência da central (`IntegrationsPersistence`): `configs`, `keyRing`, `statuses`, `logs`, `cronStates` e `apiTokens`. Sem ela, vale `mongoosePersistence()` (de `/mongoose`), nas coleções de sempre. Em testes, `memoryPersistence()` (de `/testing`); `extendPersistence({ configs: { list } })` troca só algumas operações e delega o resto. |
 | `secretBox` | `createSecretBox()`. Por padrão lê `INTEGRATIONS_ENCRYPTION_KEY`, no mesmo formato e com a mesma derivação de chave do núcleo anterior. |
 | `audit(entry)` | Auditoria do app (`{ userId, entidade, entidadeId, acao, antes, depois }`). Nunca recebe segredos. |
 | `logger` | Compatível com Pino (`info`/`warn`/`error`/`debug`). |
@@ -36,6 +37,7 @@ O retorno traz `getIntegration` e `getIntegrationConfig` tipados pelo `ConfigMap
 | `realtime` | `acquire(canal)`/`release(canal)`, estado da conexão. |
 | `appChannel` | Canal geral do app (padrão: `private-app`). |
 | `slots`, `ui` | Avisos e peças que o app troca (ex.: o `Textarea` com modo Vim). |
+| `icons` | Componentes de ícone pelo nome usado em `IntegrationDefinition.icon` (ex.: `{ github: Github }` do lucide-react). |
 
 ## `/ia`
 
@@ -48,4 +50,4 @@ A configuração pura vale no servidor e no navegador. Chame `configureIa` no m�
   exigem um `User-Agent` próprio de cada cliente (ex.: `Opex (opencode-go; +https://github.com/nandobfer/opex)`). Sem
   ela vale a identidade neutra da biblioteca (`integracoes (opencode-go; +https://github.com/nandobfer/integracoes)`).
 
-No servidor, `configureIaServer({ onPrimaryKeyChanged })` liga o gancho de troca da chave principal (o Opex sincroniza o Engramind).
+No servidor, `configureIaServer({ onPrimaryKeyChanged, models })` liga o gancho de troca da chave principal (o Opex sincroniza o Engramind) e, com `models`, troca os modelos dos dados de IA (consumo, favoritos, preços, PTAX, uso diário das assinaturas, uso do JEV e provedores customizados). O padrão são os modelos Mongoose da biblioteca; os agregadores de consumo usam pipelines do MongoDB, então um modelo trocado precisa aceitar a mesma API do Mongoose.

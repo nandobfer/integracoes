@@ -1,7 +1,6 @@
+import { iaModels } from "../../../models"
 import { aiAppName } from "../../../config"
 import { dbConnect } from "../../../../../server/services"
-import { AiConsumption } from "../../../models/AiConsumption"
-import { AiSubscriptionDay } from "../../../models/AiSubscriptionDay"
 import type { StoredApiKey } from "../../../../../server/store"
 import { autoExhaustionAt, creditsStartOf, creditsStateAt } from "../credits"
 import { cycleFor, dailyQuota } from "../cycle"
@@ -30,7 +29,7 @@ export async function keyBillingNotices(provider: string, items: readonly Stored
     for (const [keyId, billing] of plans) {
         if (billing.mode === "credits") {
             const start = creditsStartOf(billing)
-            const rows = await AiConsumption.find({ apiKeyId: keyId, ...(start ? { createdAt: { $gte: new Date(`${start}T03:00:00Z`) } } : {}), "listCost.usd": { $ne: null } })
+            const rows = await iaModels().AiConsumption.find({ apiKeyId: keyId, ...(start ? { createdAt: { $gte: new Date(`${start}T03:00:00Z`) } } : {}), "listCost.usd": { $ne: null } })
                 .select({ createdAt: 1, "listCost.usd": 1 })
                 .lean<{ createdAt: Date; listCost: { usd: number } }[]>()
             const used = rows.reduce((sum, row) => sum + row.listCost.usd, 0)
@@ -46,7 +45,7 @@ export async function keyBillingNotices(provider: string, items: readonly Stored
         for (let ms = Date.parse(`${cycle.start}T00:00:00Z`); ms <= Date.parse(`${today}T00:00:00Z`); ms += DAY_MS) dates.push(utcDateKey(new Date(ms)))
         let idleDays = 0
         if (hasSubscriptionApi(provider)) {
-            const docs = await AiSubscriptionDay.find({ provider, keyIds: keyId, date: { $in: dates } }).lean()
+            const docs = await iaModels().AiSubscriptionDay.find({ provider, keyIds: keyId, date: { $in: dates } }).lean()
             const totals = new Map(docs.map((doc) => [doc.date, doc.total]))
             idleDays = dates.filter((date) => date !== today && totals.get(date) === 0).length
             const latest = [...docs].sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -57,7 +56,7 @@ export async function keyBillingNotices(provider: string, items: readonly Stored
                 else if (!samePlan(billing, other)) push(keyId, `A chave ${names.get(otherId) ?? otherId} é da mesma assinatura com valores diferentes: confira o plano das duas.`)
             }
         } else {
-            const rows = await AiConsumption.aggregate<{ _id: string }>([
+            const rows = await iaModels().AiConsumption.aggregate<{ _id: string }>([
                 { $match: { apiKeyId: keyId, createdAt: { $gte: new Date(`${cycle.start}T00:00:00Z`) } } },
                 { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } } } },
             ])

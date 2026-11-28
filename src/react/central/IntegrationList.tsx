@@ -11,6 +11,7 @@ import { InDevelopmentBadge } from "../ui/in-development-badge"
 import { useIntegrationsRegistry } from "../provider"
 import { useTopLevelIntegrations } from "../hooks/useTopLevelIntegrations"
 import { IntegrationStatusDot, SourceBadge } from "./IntegrationBadges"
+import { IntegrationIcon } from "./IntegrationIcon"
 import { IntegrationActionDialogs, useIntegrationActionDialogs } from "./IntegrationActionDialogs"
 import { IntegrationRowActions } from "./IntegrationRowActions"
 
@@ -56,6 +57,7 @@ export function IntegrationList() {
                                 <Link href={integration.path || registry.path(integration.id)} className="group flex min-w-0 flex-1 items-center gap-3">
                                     <span className="min-w-0 flex-1">
                                         <span className="flex flex-wrap items-center gap-2 font-medium">
+                                            <IntegrationIcon icon={integration.icon} />
                                             {integration.name}
                                             <SourceBadge source={integration.source} />
                                             {!integration.configured && (

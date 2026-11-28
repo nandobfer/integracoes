@@ -38,6 +38,8 @@ export interface IntegrationRegistry {
     cronJobCapabilities(jobId: string): CronJobCapabilities;
     withDynamic(extra: readonly IntegrationDefinition[]): IntegrationRegistry;
 }
+/** Ordem da lista: `order` crescente; sem `order`, depois das ordenadas, na ordem do registro (ordenação estável). */
+export declare function sortByOrder(definitions: readonly IntegrationDefinition[]): readonly IntegrationDefinition[];
 export declare function createIntegrationRegistry(options: {
     integrations: readonly IntegrationDefinition[];
     basePath?: string;

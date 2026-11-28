@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+- **Persistência injetável:** `IntegrationsServerDeps.persistence` (`IntegrationsPersistence`: `configs`, `keyRing`,
+  `statuses`, `logs`, `cronStates`, `apiTokens`). O PATCH, o chaveiro, o status dos testes, os logs de debug, o
+  agendador e os testadores passam só por ela. Sem injeção, vale `mongoosePersistence()` (`/mongoose`), com as
+  coleções de sempre; `memoryPersistence()` (`/testing`) guarda tudo em memória e `extendPersistence()` troca só
+  algumas operações. Os dados de IA usam `configureIaServer({ models })`, com os modelos Mongoose como padrão.
+- **Removido:** `IntegrationsServerDeps.loadConfigs` (use `persistence`, ex.: `extendPersistence({ configs: { list } })`).
+- **Ícone e ordem no contrato:** `IntegrationDefinition.icon` (nome registrado em `IntegrationsProvider icons` ou URL de
+  imagem) e `order` (ordenação estável do registro). A lista e o cabeçalho mostram o ícone (`IntegrationIcon`), e
+  `IntegrationListItemDto.icon` leva o ícone pela API.
+
 ## 0.3.0
 
 - **Sem ambiente nem modo debug.** Saem `defaultEnvironment` e `debugEnv` de `IntegrationDefinition`,

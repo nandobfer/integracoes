@@ -1,5 +1,5 @@
 import { dbConnect } from "../../../server/services"
-import { IntegrationStatus, type IIntegrationStatus } from "../../../mongoose/core-models"
+import { persistence } from "../../../server/persistence"
 import { requireDefinition } from "../../../server/registry-runtime"
 import { getIntegration, isIntegrationConfigured } from "../../../server/config"
 import { listAnthropicModels } from "./anthropic"
@@ -61,7 +61,7 @@ export async function getAiProviderStatuses(): Promise<AiProviderStatusDto[]> {
     const { listCustomProviders } = await import("../custom/server")
     await listCustomProviders()
     const providers = listAiProviders()
-    const statuses = (await IntegrationStatus.find({ integrationId: { $in: providers.map((p) => p.integrationId) } }).lean()) as IIntegrationStatus[]
+    const statuses = await (await persistence()).statuses.list(providers.map((p) => p.integrationId))
     return Promise.all(
         providers.map(async (provider) => {
             const resolved = await getIntegration(provider.integrationId)

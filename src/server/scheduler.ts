@@ -1,4 +1,4 @@
-import { coreModels } from "./core-models"
+import { persistence } from "./persistence"
 import type { CronJobConfig } from "../core/crons"
 import { isSecondsSchedule, nextRunAt, scheduleSignature, validateSchedule } from "../core/schedule"
 import { CRONS_INTEGRATION_ID, getIntegrationConfig, getInternalBaseUrl } from "./config"
@@ -50,8 +50,7 @@ interface CronsValues {
 const cronsConfig = () => getIntegrationConfig<CronsValues>(CRONS_INTEGRATION_ID)
 
 async function cronStates() {
-    await runtime().connect()
-    return (await coreModels()).CronJobState
+    return (await persistence()).cronStates
 }
 
 import type { InternalJobRunner } from "./adapter"
@@ -126,24 +125,12 @@ export function tickReference(now: Date, step: number = SCHEDULER_TICK_MS): Date
  * (índice único de `jobId`) — inofensivo, outra já criou.
  */
 export async function syncJobState(job: CronJobConfig, now: Date): Promise<void> {
-    const CronJobState = await cronStates()
+    const states = await cronStates()
     const signature = scheduleSignature(job.schedule)
     const reference = tickReference(now, tickStepFor(job))
-    try {
-        await CronJobState.updateOne(
-            { jobId: job.id },
-            // `jobId` entra no documento criado pela igualdade do filtro.
-            { $setOnInsert: { scheduleSignature: signature, nextRunAt: nextRunAt(job.schedule, reference) } },
-            { upsert: true },
-        )
-    } catch (error) {
-        if ((error as { code?: number }).code !== 11000) throw error
-    }
-    const changed = await CronJobState.updateOne(
-        { jobId: job.id, scheduleSignature: { $ne: signature } },
-        { $set: { scheduleSignature: signature, nextRunAt: nextRunAt(job.schedule, reference) } },
-    )
-    if (changed.modifiedCount > 0) {
+    await states.ensure(job.id, { scheduleSignature: signature, nextRunAt: nextRunAt(job.schedule, reference) })
+    const changed = await states.reschedule(job.id, { scheduleSignature: signature, nextRunAt: nextRunAt(job.schedule, reference) }, { onlyIfSignatureChanged: true, upsert: false })
+    if (changed) {
         dbg.step(`Agendamento de "${job.label}" alterado: próxima em ${nextRunAt(job.schedule, reference).toISOString()}`)
     }
 }
@@ -156,59 +143,23 @@ export async function syncJobState(job: CronJobConfig, now: Date): Promise<void>
  * `finishJob` não dependem de `nextRunAt`.
  */
 export async function rescheduleJobs(jobs: CronJobConfig[], now: Date = new Date()): Promise<void> {
-    const CronJobState = await cronStates()
+    const states = await cronStates()
     for (const job of jobs) {
         if (validateSchedule(job.schedule)) continue
         const next = nextRunAt(job.schedule, now)
-        try {
-            await CronJobState.updateOne(
-                { jobId: job.id },
-                { $set: { scheduleSignature: scheduleSignature(job.schedule), nextRunAt: next } },
-                { upsert: true },
-            )
-        } catch (error) {
-            if ((error as { code?: number }).code !== 11000) throw error
-        }
+        await states.reschedule(job.id, { scheduleSignature: scheduleSignature(job.schedule), nextRunAt: next }, { onlyIfSignatureChanged: false, upsert: true })
         dbg.step(`Agendamento de "${job.label}" recalculado: próxima em ${next.toISOString()}`)
     }
 }
 
 async function claimJob(job: CronJobConfig, now: Date): Promise<boolean> {
-    const CronJobState = await cronStates()
-    const claimed = await CronJobState.findOneAndUpdate(
-        {
-            jobId: job.id,
-            nextRunAt: { $lte: now },
-            $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }],
-        },
-        {
-            $set: {
-                lockedUntil: new Date(now.getTime() + leaseMsFor(job)),
-                lockedBy: instance(),
-                lastRunAt: now,
-                nextRunAt: nextRunAt(job.schedule, now),
-            },
-        },
-        { new: true },
-    )
-    return claimed !== null
+    const states = await cronStates()
+    return states.claim(job.id, { now, lockedUntil: new Date(now.getTime() + leaseMsFor(job)), lockedBy: instance(), due: true, nextRunAt: nextRunAt(job.schedule, now) })
 }
 
 async function finishJob(jobId: string, status: "ok" | "error", startedAt: number, error?: string): Promise<void> {
-    const CronJobState = await cronStates()
-    await CronJobState.updateOne(
-        { jobId, lockedBy: instance() },
-        {
-            $set: {
-                lockedUntil: null,
-                lockedBy: null,
-                lastFinishedAt: new Date(),
-                lastStatus: status,
-                lastError: error ? error.slice(0, 1000) : null,
-                lastDurationMs: Date.now() - startedAt,
-            },
-        },
-    )
+    const states = await cronStates()
+    await states.finish(jobId, instance(), { lastFinishedAt: new Date(), lastStatus: status, lastError: error ? error.slice(0, 1000) : null, lastDurationMs: Date.now() - startedAt })
 }
 
 export class CronJobRunError extends Error {
@@ -241,28 +192,14 @@ export async function runJobNow(jobId: string, now: Date = new Date()): Promise<
     if (!job) throw new CronJobRunError("Rotina não encontrada. Salve as alterações antes de executar.", 404)
 
     registerBuiltInJobs()
-    const CronJobState = await cronStates()
-    try {
-        await CronJobState.updateOne(
-            { jobId: job.id },
-            {
-                $setOnInsert: {
-                    scheduleSignature: scheduleSignature(job.schedule),
-                    // Agendamento inválido é ignorado pelo tick; só precisa de um valor (campo obrigatório).
-                    nextRunAt: validateSchedule(job.schedule) ? now : nextRunAt(job.schedule, now),
-                },
-            },
-            { upsert: true },
-        )
-    } catch (error) {
-        if ((error as { code?: number }).code !== 11000) throw error
-    }
+    const states = await cronStates()
+    await states.ensure(job.id, {
+        scheduleSignature: scheduleSignature(job.schedule),
+        // Agendamento inválido é ignorado pelo tick; só precisa de um valor (campo obrigatório).
+        nextRunAt: validateSchedule(job.schedule) ? now : nextRunAt(job.schedule, now),
+    })
 
-    const claimed = await CronJobState.findOneAndUpdate(
-        { jobId: job.id, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
-        { $set: { lockedUntil: new Date(now.getTime() + leaseMsFor(job)), lockedBy: instance(), lastRunAt: now } },
-        { new: true },
-    )
+    const claimed = await states.claim(job.id, { now, lockedUntil: new Date(now.getTime() + leaseMsFor(job)), lockedBy: instance(), due: false })
     if (!claimed) throw new CronJobRunError(`A rotina "${job.label}" já está em execução.`, 409)
 
     const startedAt = Date.now()

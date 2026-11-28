@@ -10,6 +10,7 @@ import { useIntegrationName } from "../../hooks/useIntegrations"
 import { formatLogTimestamp } from "../../../core/log-format"
 import type { IntegrationDetailDto } from "../../../core/dto"
 import { IntegrationStatusDot } from "../IntegrationBadges"
+import { IntegrationIcon } from "../IntegrationIcon"
 import { DebugToggleButton } from "./DebugToggleButton"
 
 interface DetailHeaderProps {
@@ -34,6 +35,7 @@ export function DetailHeader({ def, data, hasAnySecret }: DetailHeaderProps) {
                 </Button>
                 <div className="min-w-0 flex-1">
                     <h1 className="flex items-center gap-3 text-lg font-semibold md:text-2xl">
+                        <IntegrationIcon icon={def.icon} className="h-5 w-5" />
                         {def.name}
                         <IntegrationStatusDot health={data.health} />
                     </h1>

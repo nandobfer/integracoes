@@ -1,5 +1,5 @@
+import { iaModels } from "../../../models"
 import { dbConnect } from "../../../../../server/services"
-import { AiUsageLog } from "../../../models/AiUsageLog"
 import { aiConsumptionOriginLabel } from "../provider-usage"
 import { providerKeyMatch } from "./provider-usage"
 import type { JevUsageFeatureRow, JevUsageQuery, JevUsageSummary } from "../jev-usage"
@@ -54,7 +54,7 @@ export async function getJevUsage(query: JevUsageQuery): Promise<JevUsageSummary
             ...(query.to ? { $lte: new Date(query.to) } : {}),
         } } : {}),
     }
-    const [result] = await AiUsageLog.aggregate<{ summary: TotalRow[]; features: FeatureRow[] }>([
+    const [result] = await iaModels().AiUsageLog.aggregate<{ summary: TotalRow[]; features: FeatureRow[] }>([
         { $match: filter },
         { $facet: {
             summary: [

@@ -37,13 +37,22 @@ export interface IntegrationRegistry {
     withDynamic(extra: readonly IntegrationDefinition[]): IntegrationRegistry
 }
 
+/** Ordem da lista: `order` crescente; sem `order`, depois das ordenadas, na ordem do registro (ordenação estável). */
+export function sortByOrder(definitions: readonly IntegrationDefinition[]): readonly IntegrationDefinition[] {
+    if (!definitions.some((def) => def.order !== undefined)) return definitions
+    return definitions
+        .map((def, index) => ({ def, index }))
+        .sort((a, b) => (a.def.order ?? Number.POSITIVE_INFINITY) - (b.def.order ?? Number.POSITIVE_INFINITY) || a.index - b.index)
+        .map(({ def }) => def)
+}
+
 function trimSlashes(value: string): string {
     return value.replace(/^\/+|\/+$/g, "")
 }
 
 export function createIntegrationRegistry(options: { integrations: readonly IntegrationDefinition[]; basePath?: string }): IntegrationRegistry {
     const basePath = `/${trimSlashes(options.basePath ?? DEFAULT_INTEGRATIONS_BASE_PATH)}`
-    const all = options.integrations
+    const all = sortByOrder(options.integrations)
     const seen = new Set<string>()
     for (const def of all) {
         if (seen.has(def.id)) throw new Error(`Integração duplicada no registro: ${def.id}`)

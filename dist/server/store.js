@@ -1,5 +1,4 @@
-import { coreModels } from "./core-models.js";
-import { runtime } from "./runtime.js";
+import { persistence } from "./persistence.js";
 /**
  * Leitura das configurações gravadas, com cache por processo. Quem salva invalida o cache da própria
  * instância na hora; as demais convergem dentro de `INTEGRATION_CACHE_TTL_MS`.
@@ -8,12 +7,7 @@ export const INTEGRATION_CACHE_TTL_MS = 30_000;
 let cache = null;
 let inflight = null;
 async function fetchAll() {
-    const deps = runtime();
-    if (deps.loadConfigs)
-        return deps.loadConfigs();
-    await deps.connect();
-    const { Integration } = await coreModels();
-    const docs = (await Integration.find({}).lean());
+    const docs = await (await persistence()).configs.list();
     return new Map(docs.map((doc) => [doc.integrationId, doc]));
 }
 export async function loadStoredIntegrations() {

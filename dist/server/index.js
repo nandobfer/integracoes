@@ -7,6 +7,7 @@ export * from "./adapter.js";
 export * from "./tester.js";
 export * from "./secret-box.js";
 export * from "./store-types.js";
+export * from "./persistence.js";
 export { loadStoredIntegrations, loadStoredIntegration, invalidateStoredIntegrations, INTEGRATION_CACHE_TTL_MS } from "./store.js";
 export * from "./config.js";
 export * from "./debug.js";

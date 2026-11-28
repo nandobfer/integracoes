@@ -1,6 +1,5 @@
+import { iaModels } from "../../../models/index.js";
 import { dbConnect } from "../../../../../server/services.js";
-import { AiConsumption } from "../../../models/AiConsumption.js";
-import { AiSubscriptionDay } from "../../../models/AiSubscriptionDay.js";
 import { getAiProvider } from "../../../ai/providers.js";
 import { loadStoredIntegration } from "../../../../../server/store.js";
 import { loggerFor } from "../../../../../server/services.js";
@@ -69,7 +68,7 @@ export async function buildBillingLookup(steps) {
     const routineTotals = new Map();
     const apiKeys = subscriptionKeys.filter((key) => hasSubscriptionApi(key.provider));
     if (apiKeys.length && utcDates.length) {
-        const docs = await AiSubscriptionDay.find({ keyIds: { $in: apiKeys.map((key) => key.keyId) }, date: { $in: utcDates } }).lean();
+        const docs = await iaModels().AiSubscriptionDay.find({ keyIds: { $in: apiKeys.map((key) => key.keyId) }, date: { $in: utcDates } }).lean();
         for (const doc of docs)
             for (const keyId of doc.keyIds)
                 apiTotals.set(dayKey(keyId, doc.date), doc.total);
@@ -80,7 +79,7 @@ export async function buildBillingLookup(steps) {
     const plainKeys = subscriptionKeys.filter((key) => !hasSubscriptionApi(key.provider));
     if (plainKeys.length && utcDates.length) {
         const sorted = [...utcDates].sort();
-        const rows = await AiConsumption.aggregate([
+        const rows = await iaModels().AiConsumption.aggregate([
             { $match: { apiKeyId: { $in: plainKeys.map((key) => key.keyId) }, createdAt: { $gte: new Date(`${sorted[0]}T00:00:00Z`), $lt: new Date(Date.parse(`${sorted[sorted.length - 1]}T00:00:00Z`) + 86_400_000) }, "listCost.usd": { $ne: null } } },
             { $group: { _id: { key: "$apiKeyId", date: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } } }, total: { $sum: "$listCost.usd" } } },
         ]);
@@ -93,7 +92,7 @@ export async function buildBillingLookup(steps) {
         if (key.billing.mode !== "credits")
             continue;
         const start = creditsStartOf(key.billing);
-        const rows = await AiConsumption.find({ apiKeyId: key.keyId, ...(start ? { createdAt: { $gte: new Date(`${start}T03:00:00Z`) } } : {}), "listCost.usd": { $ne: null } })
+        const rows = await iaModels().AiConsumption.find({ apiKeyId: key.keyId, ...(start ? { createdAt: { $gte: new Date(`${start}T03:00:00Z`) } } : {}), "listCost.usd": { $ne: null } })
             .select({ createdAt: 1, "listCost.usd": 1 })
             .sort({ createdAt: 1 })
             .lean();

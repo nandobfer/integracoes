@@ -30,7 +30,8 @@ async function persistCopy(source, data) {
         return;
     state.persistedAt.set(source, Date.now());
     try {
-        const [{ dbConnect }, { AiPriceCatalog }] = await Promise.all([import("../../../../server/services.js"), import("../../models/AiPriceCatalog.js")]);
+        const [{ dbConnect }, { iaModels }] = await Promise.all([import("../../../../server/services.js"), import("../../models/index.js")]);
+        const { AiPriceCatalog } = iaModels();
         await dbConnect();
         await AiPriceCatalog.updateOne({ source }, { $set: { data, fetchedAt: new Date() } }, { upsert: true });
     }
@@ -40,7 +41,8 @@ async function persistCopy(source, data) {
 }
 async function storedCopy(source) {
     try {
-        const [{ dbConnect }, { AiPriceCatalog }] = await Promise.all([import("../../../../server/services.js"), import("../../models/AiPriceCatalog.js")]);
+        const [{ dbConnect }, { iaModels }] = await Promise.all([import("../../../../server/services.js"), import("../../models/index.js")]);
+        const { AiPriceCatalog } = iaModels();
         await dbConnect();
         const doc = await AiPriceCatalog.findOne({ source }).lean();
         return doc?.data ? { data: doc.data, at: new Date(doc.fetchedAt).toISOString() } : null;

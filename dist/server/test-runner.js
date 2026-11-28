@@ -1,4 +1,4 @@
-import { coreModels } from "./core-models.js";
+import { persistence } from "./persistence.js";
 import { integrationDebugChannel, INTEGRATION_STATUS_EVENT, isActivatable } from "../core/definition.js";
 import { getIntegrationConfig } from "./config.js";
 import { integrationDebug } from "./debug.js";
@@ -78,10 +78,6 @@ function waitRetry(ms, signal) {
         signal.addEventListener("abort", onAbort, { once: true });
     });
 }
-async function statusModel() {
-    await runtime().connect();
-    return (await coreModels()).IntegrationStatus;
-}
 /**
  * Marca o teste como em andamento (bolinha azul girando) e avisa as telas abertas. Gravado no
  * banco para que o modo sem realtime (polling) também veja; `toHealth` ignora marcações velhas
@@ -89,8 +85,7 @@ async function statusModel() {
  */
 async function markRunning(id, source) {
     try {
-        const IntegrationStatus = await statusModel();
-        await IntegrationStatus.updateOne({ integrationId: id }, { $set: { runningSince: new Date() }, $setOnInsert: { source } }, { upsert: true });
+        await (await persistence()).statuses.markRunning(id, source, new Date());
     }
     catch (error) {
         runtime().logger.warn({ err: error, integrationId: id }, "[integrations] Falha ao marcar teste em andamento");
@@ -107,8 +102,7 @@ async function saveStatus(id, result, source) {
         checking: false,
     };
     try {
-        const IntegrationStatus = await statusModel();
-        await IntegrationStatus.updateOne({ integrationId: id }, { $set: { status: health.status, latencyMs: health.latencyMs, message: health.message, checkedAt: new Date(health.checkedAt), source, runningSince: null } }, { upsert: true });
+        await (await persistence()).statuses.save(id, { status: health.status, latencyMs: health.latencyMs, message: health.message, checkedAt: new Date(health.checkedAt), source });
     }
     catch (error) {
         runtime().logger.warn({ err: error, integrationId: id }, "[integrations] Falha ao gravar status da integração");

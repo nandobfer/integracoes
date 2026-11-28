@@ -1,7 +1,7 @@
+import { iaModels } from "../../../models"
 import { createHash } from "node:crypto"
 import { getAiProviderKeyById, type AiProviderKey } from "../../../ai/api-keys"
 import { dbConnect } from "../../../../../server/services"
-import { AiSubscriptionDay } from "../../../models/AiSubscriptionDay"
 import { loadStoredIntegration } from "../../../../../server/store"
 import type { IntegrationId } from "../../../../../core/definition"
 import { loggerFor } from "../../../../../server/services"
@@ -129,7 +129,7 @@ export async function saveSubscriptionDays(provider: string, reads: readonly Sub
         })),
     )
     if (!ops.length) return 0
-    const result = await AiSubscriptionDay.bulkWrite(ops)
+    const result = await iaModels().AiSubscriptionDay.bulkWrite(ops)
     return result.upsertedCount + result.modifiedCount
 }
 

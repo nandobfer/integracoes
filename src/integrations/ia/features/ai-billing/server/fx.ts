@@ -1,5 +1,5 @@
+import { iaModels } from "../../../models"
 import { dbConnect } from "../../../../../server/services"
-import { FxRateDaily } from "../../../models/FxRateDaily"
 import { getIntegrationConfig } from "../../../../../server/config"
 import type { FxPtaxValues } from "../../../values"
 import { debugFetch, integrationDebug } from "../../../../../server/debug"
@@ -47,14 +47,14 @@ export async function fillFxRates(from: string, to: string, signal?: AbortSignal
     const seed = [...quotes].reverse().find((quote) => quote.date < from) ?? null
     const rows = fillCalendarRates(quotes, from, end, seed).filter((row) => row.date < today || row.quotedDate === row.date)
     if (!rows.length) return 0
-    await FxRateDaily.bulkWrite(rows.map((row) => ({ updateOne: { filter: { date: row.date }, update: { $set: { usdBrl: row.usdBrl, quotedDate: row.quotedDate, fetchedAt: new Date() } }, upsert: true } })))
+    await iaModels().FxRateDaily.bulkWrite(rows.map((row) => ({ updateOne: { filter: { date: row.date }, update: { $set: { usdBrl: row.usdBrl, quotedDate: row.quotedDate, fetchedAt: new Date() } }, upsert: true } })))
     return rows.length
 }
 
 /** Cotações gravadas do período (`AAAA-MM-DD` → R$ por US$); hoje sem cotação herda a última conhecida (sem gravar). */
 export async function loadFxRates(from: string, to: string): Promise<{ rates: Map<string, number>; missing: string[] }> {
     await dbConnect()
-    const docs = await FxRateDaily.find({ date: { $gte: addDays(from, -7), $lte: to } }).sort({ date: 1 }).lean()
+    const docs = await iaModels().FxRateDaily.find({ date: { $gte: addDays(from, -7), $lte: to } }).sort({ date: 1 }).lean()
     const known = new Map(docs.map((doc) => [doc.date, doc.usdBrl]))
     const rates = new Map<string, number>()
     const missing: string[] = []
@@ -94,7 +94,7 @@ export async function runFxPtaxRoutine(): Promise<string> {
     const today = brasiliaDateKey(new Date())
     const from = addDays(today, -BACKFILL_DAYS)
     await dbConnect()
-    const have = new Set((await FxRateDaily.find({ date: { $gte: from, $lte: today } }).select({ date: 1 }).lean()).map((doc) => doc.date))
+    const have = new Set((await iaModels().FxRateDaily.find({ date: { $gte: from, $lte: today } }).select({ date: 1 }).lean()).map((doc) => doc.date))
     let first: string | null = null
     for (let date = from; date <= today; date = addDays(date, 1)) {
         if (!have.has(date)) {
@@ -105,7 +105,7 @@ export async function runFxPtaxRoutine(): Promise<string> {
     if (!first) return "PTAX em dia"
     const count = await fillFxRates(first, today)
     if (count > 0) await publishAppEvent(AI_BILLING_UPDATED_EVENT, { kind: "fx" }).catch(() => undefined)
-    const latest = await FxRateDaily.findOne({}).sort({ date: -1 }).lean()
+    const latest = await iaModels().FxRateDaily.findOne({}).sort({ date: -1 }).lean()
     return `${count} dia(s) gravado(s)${latest ? `; última cotação R$ ${latest.usdBrl.toLocaleString("pt-BR", { minimumFractionDigits: 4 })} (${latest.quotedDate})` : ""}`
 }
 

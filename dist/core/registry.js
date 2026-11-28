@@ -5,12 +5,21 @@
  * `withDynamic`, que devolve outro registro sem mudar o original.
  */
 export const DEFAULT_INTEGRATIONS_BASE_PATH = "/integracoes";
+/** Ordem da lista: `order` crescente; sem `order`, depois das ordenadas, na ordem do registro (ordenação estável). */
+export function sortByOrder(definitions) {
+    if (!definitions.some((def) => def.order !== undefined))
+        return definitions;
+    return definitions
+        .map((def, index) => ({ def, index }))
+        .sort((a, b) => (a.def.order ?? Number.POSITIVE_INFINITY) - (b.def.order ?? Number.POSITIVE_INFINITY) || a.index - b.index)
+        .map(({ def }) => def);
+}
 function trimSlashes(value) {
     return value.replace(/^\/+|\/+$/g, "");
 }
 export function createIntegrationRegistry(options) {
     const basePath = `/${trimSlashes(options.basePath ?? DEFAULT_INTEGRATIONS_BASE_PATH)}`;
-    const all = options.integrations;
+    const all = sortByOrder(options.integrations);
     const seen = new Set();
     for (const def of all) {
         if (seen.has(def.id))

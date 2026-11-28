@@ -1,5 +1,5 @@
+import { iaModels } from "../../../../models"
 import { AcaoAuditoria, dbConnect, recordAudit } from "../../../../../../server/services"
-import { AiModelFavorite } from "../../../../models/AiModelFavorite"
 import { loggerFor } from "../../../../../../server/services"
 import { publishAppEvent } from "../../../../../../server/services"
 import { AI_MODEL_FAVORITES_AUDIT_ENTITY, AI_MODEL_FAVORITES_UPDATED_EVENT } from "../constants"
@@ -11,7 +11,7 @@ const isDuplicateKey = (error: unknown) => typeof error === "object" && error !=
 
 export async function listModelFavorites(userId: string): Promise<ModelFavoritesDto> {
     await dbConnect()
-    const docs = await AiModelFavorite.find({ userId }).sort({ createdAt: 1 }).lean()
+    const docs = await iaModels().AiModelFavorite.find({ userId }).sort({ createdAt: 1 }).lean()
     return { favorites: docs.map((doc) => ({ provider: doc.provider, model: doc.model })) }
 }
 
@@ -32,9 +32,9 @@ async function changed(favorite: ModelFavoriteDto, userId: string, action: "adde
 export async function addModelFavorite(favorite: ModelFavoriteDto, userId: string): Promise<ModelFavoritesDto> {
     await dbConnect()
     const filter = { userId, provider: favorite.provider, model: favorite.model }
-    if (!(await AiModelFavorite.findOne(filter).lean())) {
+    if (!(await iaModels().AiModelFavorite.findOne(filter).lean())) {
         try {
-            await AiModelFavorite.create({ ...filter, createdAt: new Date() })
+            await iaModels().AiModelFavorite.create({ ...filter, createdAt: new Date() })
             await changed(favorite, userId, "added")
         } catch (error) {
             // Duas estrelas ao mesmo tempo (outra aba): o índice único segura e o resultado é o mesmo.
@@ -47,7 +47,7 @@ export async function addModelFavorite(favorite: ModelFavoriteDto, userId: strin
 /** Remove o favorito; se não era favorito, nada muda (sem auditoria nem evento) e devolve a lista. */
 export async function removeModelFavorite(favorite: ModelFavoriteDto, userId: string): Promise<ModelFavoritesDto> {
     await dbConnect()
-    const result = await AiModelFavorite.deleteOne({ userId, provider: favorite.provider, model: favorite.model })
+    const result = await iaModels().AiModelFavorite.deleteOne({ userId, provider: favorite.provider, model: favorite.model })
     if (result.deletedCount > 0) await changed(favorite, userId, "removed")
     return listModelFavorites(userId)
 }

@@ -1,4 +1,4 @@
-import { coreModels } from "./core-models"
+import { persistence } from "./persistence"
 import { integrationDebugChannel, INTEGRATION_STATUS_EVENT, isActivatable } from "../core/definition"
 import type { IntegrationLogLevel } from "../core/log-format"
 import type { IntegrationHealthDto, IntegrationStatusEvent } from "../core/dto"
@@ -106,10 +106,6 @@ function waitRetry(ms: number, signal: AbortSignal): Promise<boolean> {
     })
 }
 
-async function statusModel() {
-    await runtime().connect()
-    return (await coreModels()).IntegrationStatus
-}
 
 /**
  * Marca o teste como em andamento (bolinha azul girando) e avisa as telas abertas. Gravado no
@@ -118,8 +114,7 @@ async function statusModel() {
  */
 async function markRunning(id: string, source: "manual" | "scheduler") {
     try {
-        const IntegrationStatus = await statusModel()
-        await IntegrationStatus.updateOne({ integrationId: id }, { $set: { runningSince: new Date() }, $setOnInsert: { source } }, { upsert: true })
+        await (await persistence()).statuses.markRunning(id, source, new Date())
     } catch (error) {
         runtime().logger.warn({ err: error, integrationId: id }, "[integrations] Falha ao marcar teste em andamento")
     }
@@ -136,12 +131,7 @@ async function saveStatus(id: string, result: IntegrationTestResult, source: "ma
         checking: false,
     }
     try {
-        const IntegrationStatus = await statusModel()
-        await IntegrationStatus.updateOne(
-            { integrationId: id },
-            { $set: { status: health.status, latencyMs: health.latencyMs, message: health.message, checkedAt: new Date(health.checkedAt!), source, runningSince: null } },
-            { upsert: true },
-        )
+        await (await persistence()).statuses.save(id, { status: health.status, latencyMs: health.latencyMs, message: health.message, checkedAt: new Date(health.checkedAt!), source })
     } catch (error) {
         runtime().logger.warn({ err: error, integrationId: id }, "[integrations] Falha ao gravar status da integração")
     }

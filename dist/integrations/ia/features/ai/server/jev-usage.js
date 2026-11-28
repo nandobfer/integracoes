@@ -1,5 +1,5 @@
+import { iaModels } from "../../../models/index.js";
 import { dbConnect } from "../../../../../server/services.js";
-import { AiUsageLog } from "../../../models/AiUsageLog.js";
 import { aiConsumptionOriginLabel } from "../provider-usage.js";
 import { providerKeyMatch } from "./provider-usage.js";
 const missing = (field) => ({ $eq: [{ $ifNull: [`$${field}`, null] }, null] });
@@ -21,7 +21,7 @@ export async function getJevUsage(query) {
                 ...(query.to ? { $lte: new Date(query.to) } : {}),
             } } : {}),
     };
-    const [result] = await AiUsageLog.aggregate([
+    const [result] = await iaModels().AiUsageLog.aggregate([
         { $match: filter },
         { $facet: {
                 summary: [

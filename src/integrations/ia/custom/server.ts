@@ -1,7 +1,6 @@
+import { iaModels } from "../models"
 import type { LanguageModel } from "ai"
-import { createAuditContext } from "../../../mongoose/audit-fields"
-import { Integration } from "../../../mongoose/core-models"
-import { LEGACY_DOC_DEFAULTS } from "../../../core/fields"
+import { persistence } from "../../../server/persistence"
 import { debugFetch, integrationDebug } from "../../../server/debug"
 import { invalidateDynamicIntegrations } from "../../../server/registry-runtime"
 import { AcaoAuditoria, DomainError, dbConnect, loggerFor, publishAppEvent, recordAudit } from "../../../server/services"
@@ -10,7 +9,7 @@ import { describeFetchError, fail, stepSignal, warnResult, type IntegrationTeste
 import { createKeyFailoverFetch, fetchWithKeyFailover, getAiProviderKeyPool, type AiProviderKey } from "../ai/api-keys"
 import { AiProviderError } from "../ai/errors"
 import { AI_REASONING_LEVELS, customAiIntegrationId, customAiProviderId, customSlugOf, customSlugOfIntegration, setKnownCustomAiProviders, type AiCustomProviderId, type AiModelDto } from "../ai/providers"
-import { AiCustomProvider, type IAiCustomProvider } from "./model"
+import type { IAiCustomProvider } from "./model"
 import {
     AI_CUSTOM_PROVIDER_AUDIT_ENTITY,
     AI_CUSTOM_PROVIDERS_UPDATED_EVENT,
@@ -65,7 +64,7 @@ export async function listCustomProviders(): Promise<AiCustomProviderDto[]> {
     if (!inflight) {
         inflight = (async () => {
             await dbConnect()
-            const docs = (await AiCustomProvider.find({}).sort({ createdAt: 1 }).lean()) as IAiCustomProvider[]
+            const docs = (await iaModels().AiCustomProvider.find({}).sort({ createdAt: 1 }).lean()) as IAiCustomProvider[]
             const list = docs.map(toDto)
             setKnownCustomAiProviders(list)
             cache = { at: Date.now(), list }
@@ -100,14 +99,13 @@ export async function createCustomProvider(raw: unknown, actorId: string): Promi
     const parsed = createAiCustomProviderSchema.safeParse(raw)
     if (!parsed.success) throw new DomainError(400, parsed.error.issues[0]?.message ?? "Dados inválidos", "VALIDATION_ERROR", parsed.error.issues)
     await dbConnect()
-    const taken = new Set(((await AiCustomProvider.find({}, { slug: 1 }).lean()) as Pick<IAiCustomProvider, "slug">[]).map((doc) => doc.slug))
+    const taken = new Set(((await iaModels().AiCustomProvider.find({}, { slug: 1 }).lean()) as Pick<IAiCustomProvider, "slug">[]).map((doc) => doc.slug))
     const slug = uniqueCustomSlug(slugifyCustomProviderName(parsed.data.name), taken)
-    const doc = await AiCustomProvider.create({ slug, name: parsed.data.name, baseUrl: parsed.data.baseUrl, manualModels: parsed.data.manualModels, createdBy: actorId, updatedBy: actorId })
+    const doc = await iaModels().AiCustomProvider.create({ slug, name: parsed.data.name, baseUrl: parsed.data.baseUrl, manualModels: parsed.data.manualModels, createdBy: actorId, updatedBy: actorId })
     const integrationId = customAiIntegrationId(slug)
-    if (!(await Integration.exists({ integrationId }))) {
-        const config = new Integration({ integrationId, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} })
-        config.set("_auditContext", createAuditContext(actorId))
-        await config.save()
+    const store = await persistence()
+    if (!(await store.configs.exists(integrationId))) {
+        await store.configs.create(integrationId, actorId)
     }
     const dto = toDto(doc.toObject())
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.CRIAR, depois: auditView(dto) })
@@ -120,10 +118,10 @@ export async function updateCustomProvider(slug: string, raw: unknown, actorId: 
     const parsed = updateAiCustomProviderSchema.safeParse(raw)
     if (!parsed.success) throw new DomainError(400, parsed.error.issues[0]?.message ?? "Dados inválidos", "VALIDATION_ERROR", parsed.error.issues)
     await dbConnect()
-    const before = await AiCustomProvider.findOne({ slug }).lean<IAiCustomProvider>()
+    const before = await iaModels().AiCustomProvider.findOne({ slug }).lean<IAiCustomProvider>()
     if (!before) throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND")
     const update = { ...parsed.data, updatedBy: actorId }
-    const after = await AiCustomProvider.findOneAndUpdate({ slug }, { $set: update }, { new: true }).lean<IAiCustomProvider>()
+    const after = await iaModels().AiCustomProvider.findOneAndUpdate({ slug }, { $set: update }, { new: true }).lean<IAiCustomProvider>()
     const dto = toDto(after!)
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.ATUALIZAR, antes: auditView(toDto(before)), depois: auditView(dto) })
     await changed(slug, "updated")
@@ -133,10 +131,10 @@ export async function updateCustomProvider(slug: string, raw: unknown, actorId: 
 /** Exclui o cadastro, a configuração e o chaveiro; o histórico de consumo é mantido. */
 export async function deleteCustomProvider(slug: string, actorId: string): Promise<void> {
     await dbConnect()
-    const before = await AiCustomProvider.findOne({ slug }).lean<IAiCustomProvider>()
+    const before = await iaModels().AiCustomProvider.findOne({ slug }).lean<IAiCustomProvider>()
     if (!before) throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND")
-    await AiCustomProvider.deleteOne({ slug })
-    await Integration.deleteOne({ integrationId: customAiIntegrationId(slug) })
+    await iaModels().AiCustomProvider.deleteOne({ slug })
+    await (await persistence()).configs.remove(customAiIntegrationId(slug))
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.EXCLUIR, antes: auditView(toDto(before)) })
     log.info({ slug }, "[ai] provedor customizado excluído")
     await changed(slug, "deleted")

@@ -26,6 +26,8 @@ Campos opcionais:
 | Campo | Para que serve |
 |---|---|
 | `path` e `legacyPaths` | Definem o caminho próprio e os caminhos antigos, que redirecionam para ele. |
+| `icon` | Ícone serializável: o nome de um ícone registrado no `IntegrationsProvider` (`icons`) ou a URL de uma imagem (`https://…`, `/…`, `data:`). Aparece na lista e no cabeçalho da página. |
+| `order` | Posição na lista (menores primeiro). Sem `order`, a integração vem depois das ordenadas, na ordem do registro. |
 | `parent` | Torna a integração filha: ela fica dentro da página da mãe. |
 | `status: "in-development"` | Mostra só a linha informativa na lista. |
 | `explorer`, `managedSwaggerPath` e `defaultSwagger` | Configuram a documentação OpenAPI. |

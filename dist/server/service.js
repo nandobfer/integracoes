@@ -1,13 +1,12 @@
-import { coreModels } from "./core-models.js";
+import { persistence, toLogLine } from "./persistence.js";
 import { defaultSwaggerUrl, integrationSource, isActivatable } from "../core/definition.js";
-import { findMissingConditionalField, isCardManagedField, LEGACY_DOC_DEFAULTS } from "../core/fields.js";
+import { findMissingConditionalField, isCardManagedField } from "../core/fields.js";
 import { scheduleSignature } from "../core/schedule.js";
 import { buildResolvedIntegration, getIntegration, isIntegrationConfigured, managedSwaggerUrl } from "./config.js";
 import { activeRegistry, requireDefinition, serverAdapterFor } from "./registry-runtime.js";
 import { runtime } from "./runtime.js";
 import { SecretBoxKeyError } from "./secret-box.js";
 import { invalidateStoredIntegrations, loadStoredIntegration } from "./store.js";
-import { createAuditContext } from "../mongoose/audit-fields.js";
 export const INTEGRATION_AUDIT_ENTITY = "Integracao";
 export class IntegrationUpdateError extends Error {
     status;
@@ -36,15 +35,10 @@ export function toHealth(status, now = Date.now()) {
         checking: runningSince !== null && now - runningSince < RUNNING_STALE_MS,
     };
 }
-async function models() {
-    await runtime().connect();
-    return coreModels();
-}
 export async function listIntegrations() {
     const registry = await activeRegistry();
-    const { IntegrationStatus } = await models();
     const defs = registry.all();
-    const statuses = (await IntegrationStatus.find({ integrationId: { $in: defs.map((d) => d.id) } }).lean());
+    const statuses = await (await persistence()).statuses.list(defs.map((d) => d.id));
     const statusById = new Map(statuses.map((s) => [s.integrationId, s]));
     return Promise.all(defs.map(async (def) => {
         const resolved = await getIntegration(def.id);
@@ -53,6 +47,7 @@ export async function listIntegrations() {
             name: def.name,
             description: def.description,
             source: integrationSource(def),
+            ...(def.icon ? { icon: def.icon } : {}),
             health: toHealth(statusById.get(def.id)),
             ...(def.parent ? { parent: def.parent } : {}),
             ...(def.kind ? { kind: def.kind } : {}),
@@ -95,10 +90,10 @@ function hasCronJobs(def) {
 }
 export async function getIntegrationDetail(id) {
     const def = await requireDefinition(id);
-    const { IntegrationStatus, CronJobState } = await models();
+    const store = await persistence();
     const stored = await loadStoredIntegration(id);
     const resolved = buildResolvedIntegration(def, stored);
-    const status = (await IntegrationStatus.findOne({ integrationId: id }).lean());
+    const status = await store.statuses.get(id);
     const publicValues = {};
     const values = resolved.values;
     for (const field of def.publicFields) {
@@ -114,7 +109,7 @@ export async function getIntegrationDetail(id) {
     }
     let cronStates;
     if (hasCronJobs(def)) {
-        const states = (await CronJobState.find({}).lean());
+        const states = await store.cronStates.list();
         cronStates = states.map((state) => toCronStateDto(state));
     }
     return {
@@ -141,7 +136,6 @@ export async function getIntegrationDetail(id) {
  */
 export async function updateIntegration(id, input, actorId) {
     const def = await requireDefinition(id);
-    const { Integration } = await models();
     const stored = await loadStoredIntegration(id);
     const before = buildResolvedIntegration(def, stored);
     const $set = {};
@@ -206,11 +200,9 @@ export async function updateIntegration(id, input, actorId) {
     if (Object.keys($set).length > 0) {
         if (!stored) {
             // Primeiro salvamento (sem seed): materializa o documento com o estado efetivo atual.
-            const doc = new Integration({ integrationId: id, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} });
-            doc.set("_auditContext", createAuditContext(actorId));
-            await doc.save();
+            await (await persistence()).configs.create(id, actorId);
         }
-        await Integration.updateOne({ integrationId: id }, { $set, _auditContext: { userId: actorId } });
+        await (await persistence()).configs.set(id, $set, actorId);
         invalidateStoredIntegrations();
         if (hasCronJobs(def) && input.publicValues?.jobs !== undefined) {
             const previousJobs = beforeValues.jobs ?? [];
@@ -247,21 +239,8 @@ export async function runIntegrationEnableHook(def, actorId) {
     }
 }
 export async function listIntegrationLogs(id, options = {}) {
-    const { IntegrationLog } = await models();
     const limit = Math.min(Math.max(options.limit ?? 500, 1), 2000);
-    const query = { integrationId: id };
-    if (options.after)
-        query.ts = { $gt: options.after };
     // Escopo: só as linhas de um recurso da integração (ex.: uma central de desenvolvimento).
-    if (options.scope)
-        query["data.scope"] = options.scope;
-    const docs = await IntegrationLog.find(query).sort({ ts: -1 }).limit(limit).lean();
-    return docs.reverse().map((doc) => ({
-        integrationId: doc.integrationId,
-        level: doc.level,
-        message: doc.message,
-        data: doc.data,
-        ts: new Date(doc.ts).toISOString(),
-        instance: doc.instance,
-    }));
+    const lines = await (await persistence()).logs.list(id, { after: options.after, scope: options.scope, limit });
+    return lines.map(toLogLine);
 }

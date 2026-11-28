@@ -14,11 +14,12 @@ export function rememberDefinition(def) {
 export function clientDefinition(id) {
     return currentRegistry?.get(id) ?? dynamicDefinitions.get(id);
 }
-export function IntegrationsProvider({ registry, clients = [], api, apiBasePath = "/api", realtime, appChannel, slots = {}, ui = {}, children }) {
+const NO_ICONS = {};
+export function IntegrationsProvider({ registry, clients = [], api, apiBasePath = "/api", realtime, appChannel, slots = {}, ui = {}, icons = NO_ICONS, children }) {
     // Singleton de módulo atualizado no render: hooks e funções fora da árvore leem a mesma configuração.
     setClientRuntime({ api, apiBasePath, realtime, appChannel });
     currentRegistry = registry;
-    return _jsx(IntegrationsContext.Provider, { value: { registry, clients, slots, ui }, children: children });
+    return _jsx(IntegrationsContext.Provider, { value: { registry, clients, slots, ui, icons }, children: children });
 }
 export function useIntegrationsContext() {
     const value = useContext(IntegrationsContext);
@@ -29,6 +30,9 @@ export function useIntegrationsContext() {
 /** Overrides de UI sem exigir o provider (componentes da biblioteca usados fora da central). */
 export function useIntegrationsUi() {
     return useContext(IntegrationsContext)?.ui ?? {};
+}
+export function useIntegrationIcons() {
+    return useContext(IntegrationsContext)?.icons ?? NO_ICONS;
 }
 export function useIntegrationsRegistry() {
     return useIntegrationsContext().registry;

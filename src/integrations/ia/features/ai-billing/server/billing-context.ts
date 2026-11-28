@@ -1,6 +1,5 @@
+import { iaModels } from "../../../models"
 import { dbConnect } from "../../../../../server/services"
-import { AiConsumption } from "../../../models/AiConsumption"
-import { AiSubscriptionDay } from "../../../models/AiSubscriptionDay"
 import { getAiProvider, type AiProviderId } from "../../../ai/providers"
 import { loadStoredIntegration } from "../../../../../server/store"
 import { loggerFor } from "../../../../../server/services"
@@ -72,7 +71,7 @@ export async function buildBillingLookup(steps: readonly CostStepInput[]): Promi
     const routineTotals = new Map<string, number>()
     const apiKeys = subscriptionKeys.filter((key) => hasSubscriptionApi(key.provider))
     if (apiKeys.length && utcDates.length) {
-        const docs = await AiSubscriptionDay.find({ keyIds: { $in: apiKeys.map((key) => key.keyId) }, date: { $in: utcDates } }).lean()
+        const docs = await iaModels().AiSubscriptionDay.find({ keyIds: { $in: apiKeys.map((key) => key.keyId) }, date: { $in: utcDates } }).lean()
         for (const doc of docs) for (const keyId of doc.keyIds) apiTotals.set(dayKey(keyId, doc.date), doc.total)
         const missing = steps.some((step) => step.apiKeyId && apiKeys.some((key) => key.keyId === step.apiKeyId) && !apiTotals.has(dayKey(step.apiKeyId, utcDateKey(step.at))))
         if (missing) requestSubscriptionRefresh()
@@ -80,7 +79,7 @@ export async function buildBillingLookup(steps: readonly CostStepInput[]): Promi
     const plainKeys = subscriptionKeys.filter((key) => !hasSubscriptionApi(key.provider))
     if (plainKeys.length && utcDates.length) {
         const sorted = [...utcDates].sort()
-        const rows = await AiConsumption.aggregate<{ _id: { key: string; date: string }; total: number }>([
+        const rows = await iaModels().AiConsumption.aggregate<{ _id: { key: string; date: string }; total: number }>([
             { $match: { apiKeyId: { $in: plainKeys.map((key) => key.keyId) }, createdAt: { $gte: new Date(`${sorted[0]}T00:00:00Z`), $lt: new Date(Date.parse(`${sorted[sorted.length - 1]}T00:00:00Z`) + 86_400_000) }, "listCost.usd": { $ne: null } } },
             { $group: { _id: { key: "$apiKeyId", date: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } } }, total: { $sum: "$listCost.usd" } } },
         ])
@@ -92,7 +91,7 @@ export async function buildBillingLookup(steps: readonly CostStepInput[]): Promi
     for (const key of used) {
         if (key.billing.mode !== "credits") continue
         const start = creditsStartOf(key.billing)
-        const rows = await AiConsumption.find({ apiKeyId: key.keyId, ...(start ? { createdAt: { $gte: new Date(`${start}T03:00:00Z`) } } : {}), "listCost.usd": { $ne: null } })
+        const rows = await iaModels().AiConsumption.find({ apiKeyId: key.keyId, ...(start ? { createdAt: { $gte: new Date(`${start}T03:00:00Z`) } } : {}), "listCost.usd": { $ne: null } })
             .select({ createdAt: 1, "listCost.usd": 1 })
             .sort({ createdAt: 1 })
             .lean<{ createdAt: Date; listCost: { usd: number } }[]>()

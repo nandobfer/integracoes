@@ -1,6 +1,6 @@
-import { coreModels } from "./core-models"
+import { persistence, toLogLine, type StoredCronJobState, type StoredIntegrationStatus } from "./persistence"
 import { defaultSwaggerUrl, integrationSource, isActivatable, type IntegrationDefinition } from "../core/definition"
-import { findMissingConditionalField, isCardManagedField, LEGACY_DOC_DEFAULTS } from "../core/fields"
+import { findMissingConditionalField, isCardManagedField } from "../core/fields"
 import type { CronJobConfig } from "../core/crons"
 import { scheduleSignature } from "../core/schedule"
 import type { IntegrationLogLine } from "../core/log-format"
@@ -11,8 +11,6 @@ import { activeRegistry, requireDefinition, serverAdapterFor } from "./registry-
 import { runtime } from "./runtime"
 import { SecretBoxKeyError, type EncryptedSecret } from "./secret-box"
 import { invalidateStoredIntegrations, loadStoredIntegration } from "./store"
-import type { IIntegrationStatus, ICronJobState } from "../mongoose/core-models"
-import { createAuditContext } from "../mongoose/audit-fields"
 
 export const INTEGRATION_AUDIT_ENTITY = "Integracao"
 
@@ -33,7 +31,7 @@ export class IntegrationUpdateError extends Error {
 export const RUNNING_STALE_MS = 75_000 // INTEGRATION_TEST_TIMEOUT_MS (60s) + 15s de folga
 
 export function toHealth(
-    status: Pick<IIntegrationStatus, "status" | "latencyMs" | "message" | "checkedAt" | "source" | "runningSince"> | null | undefined,
+    status: StoredIntegrationStatus | null | undefined,
     now = Date.now(),
 ): IntegrationHealthDto {
     if (!status) return { status: "unknown" }
@@ -49,16 +47,11 @@ export function toHealth(
     }
 }
 
-async function models() {
-    await runtime().connect()
-    return coreModels()
-}
 
 export async function listIntegrations(): Promise<IntegrationListItemDto[]> {
     const registry = await activeRegistry()
-    const { IntegrationStatus } = await models()
     const defs = registry.all()
-    const statuses = (await IntegrationStatus.find({ integrationId: { $in: defs.map((d) => d.id) } }).lean()) as IIntegrationStatus[]
+    const statuses = await (await persistence()).statuses.list(defs.map((d) => d.id))
     const statusById = new Map(statuses.map((s) => [s.integrationId, s]))
 
     return Promise.all(
@@ -69,6 +62,7 @@ export async function listIntegrations(): Promise<IntegrationListItemDto[]> {
                 name: def.name,
                 description: def.description,
                 source: integrationSource(def),
+                ...(def.icon ? { icon: def.icon } : {}),
                 health: toHealth(statusById.get(def.id)),
                 ...(def.parent ? { parent: def.parent } : {}),
                 ...(def.kind ? { kind: def.kind } : {}),
@@ -79,7 +73,7 @@ export async function listIntegrations(): Promise<IntegrationListItemDto[]> {
     )
 }
 
-export function toCronStateDto(state: ICronJobState, now = Date.now()): CronJobStateDto {
+export function toCronStateDto(state: StoredCronJobState, now = Date.now()): CronJobStateDto {
     const iso = (d?: Date | null) => (d ? new Date(d).toISOString() : undefined)
     return {
         jobId: state.jobId,
@@ -114,10 +108,10 @@ function hasCronJobs(def: IntegrationDefinition): boolean {
 
 export async function getIntegrationDetail(id: string): Promise<IntegrationDetailDto> {
     const def = await requireDefinition(id)
-    const { IntegrationStatus, CronJobState } = await models()
+    const store = await persistence()
     const stored = await loadStoredIntegration(id)
     const resolved = buildResolvedIntegration(def, stored)
-    const status = (await IntegrationStatus.findOne({ integrationId: id }).lean()) as IIntegrationStatus | null
+    const status = await store.statuses.get(id)
 
     const publicValues: IntegrationDetailDto["publicValues"] = {}
     const values = resolved.values as Record<string, unknown>
@@ -135,7 +129,7 @@ export async function getIntegrationDetail(id: string): Promise<IntegrationDetai
 
     let cronStates: CronJobStateDto[] | undefined
     if (hasCronJobs(def)) {
-        const states = (await CronJobState.find({}).lean()) as ICronJobState[]
+        const states = await store.cronStates.list()
         cronStates = states.map((state) => toCronStateDto(state))
     }
 
@@ -164,7 +158,6 @@ export async function getIntegrationDetail(id: string): Promise<IntegrationDetai
  */
 export async function updateIntegration(id: string, input: IntegrationUpdateInput, actorId: string): Promise<IntegrationDetailDto> {
     const def = await requireDefinition(id)
-    const { Integration } = await models()
     const stored = await loadStoredIntegration(id)
     const before = buildResolvedIntegration(def, stored)
 
@@ -228,11 +221,9 @@ export async function updateIntegration(id: string, input: IntegrationUpdateInpu
     if (Object.keys($set).length > 0) {
         if (!stored) {
             // Primeiro salvamento (sem seed): materializa o documento com o estado efetivo atual.
-            const doc = new Integration({ integrationId: id, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} })
-            doc.set("_auditContext", createAuditContext(actorId))
-            await doc.save()
+            await (await persistence()).configs.create(id, actorId)
         }
-        await Integration.updateOne({ integrationId: id }, { $set, _auditContext: { userId: actorId } })
+        await (await persistence()).configs.set(id, $set, actorId)
         invalidateStoredIntegrations()
 
         if (hasCronJobs(def) && input.publicValues?.jobs !== undefined) {
@@ -272,20 +263,9 @@ export async function runIntegrationEnableHook(def: IntegrationDefinition, actor
 }
 
 export async function listIntegrationLogs(id: string, options: { after?: Date; limit?: number; scope?: string } = {}): Promise<IntegrationLogLine[]> {
-    const { IntegrationLog } = await models()
     const limit = Math.min(Math.max(options.limit ?? 500, 1), 2000)
-    const query: Record<string, unknown> = { integrationId: id }
-    if (options.after) query.ts = { $gt: options.after }
     // Escopo: só as linhas de um recurso da integração (ex.: uma central de desenvolvimento).
-    if (options.scope) query["data.scope"] = options.scope
-    const docs = await IntegrationLog.find(query).sort({ ts: -1 }).limit(limit).lean()
-    return docs.reverse().map((doc) => ({
-        integrationId: doc.integrationId,
-        level: doc.level,
-        message: doc.message,
-        data: doc.data,
-        ts: new Date(doc.ts).toISOString(),
-        instance: doc.instance,
-    }))
+    const lines = await (await persistence()).logs.list(id, { after: options.after, scope: options.scope, limit })
+    return lines.map(toLogLine)
 }
 

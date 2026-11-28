@@ -2,7 +2,7 @@ import type { IntegrationDefinition } from "../core/definition"
 import type { IntegrationRegistry } from "../core/registry"
 import type { SecretBox } from "./secret-box"
 import type { IntegrationServerAdapter } from "./adapter"
-import type { StoredIntegration } from "./store-types"
+import type { IntegrationsPersistence } from "./persistence"
 
 /**
  * Dependências injetadas pelo app. A biblioteca não assume banco, chave, auditoria, permissões nem
@@ -49,6 +49,11 @@ export interface IntegrationsServerDeps {
     adapters: readonly IntegrationServerAdapter[]
     /** Conecta ao banco antes de usar os modelos (ex.: `dbConnect`). */
     connect(): Promise<void>
+    /**
+     * Persistência da central (configurações, chaveiro, status, logs, rotinas e tokens). Sem ela, vale o
+     * adaptador Mongoose da biblioteca (`mongoosePersistence` de `/mongoose`); em testes, `memoryPersistence`.
+     */
+    persistence?: IntegrationsPersistence
     secretBox: SecretBox
     audit(entry: AuditEntry): Promise<void>
     logger: IntegrationsLogger
@@ -78,8 +83,6 @@ export interface IntegrationsServerDeps {
     systemActorId?: string
     /** Id da instância (logs e leases). */
     instanceId?: string
-    /** Substitui a leitura das configurações (testes): sem banco, tudo cai no ambiente. */
-    loadConfigs?(): Promise<Map<string, StoredIntegration>>
     /** Variáveis de ambiente (padrão: `process.env`). */
     env?: Record<string, string | undefined>
 }

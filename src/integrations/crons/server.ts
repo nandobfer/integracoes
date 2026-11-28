@@ -1,4 +1,4 @@
-import { coreModels } from "../../server/core-models"
+import { persistence } from "../../server/persistence"
 import type { CronJobConfig } from "../../core/crons"
 import { describeSchedule } from "../../core/schedule"
 import { getIntegrationConfig } from "../../server/config"
@@ -35,9 +35,7 @@ export const createCronsTester = (routesLabel = "HTTP das rotinas"): Integration
     if (!config.schedulerEnabled) emit("warn", "Agendador desligado: nenhuma rotina será disparada")
     else emit("success", "Agendador ativo")
 
-    await runtime().connect()
-    const { CronJobState } = await coreModels()
-    const states = await CronJobState.find({}).lean()
+    const states = await (await persistence()).cronStates.list()
     const byId = new Map(states.map((state) => [state.jobId, state]))
     let failures = 0
     for (const job of config.jobs) {

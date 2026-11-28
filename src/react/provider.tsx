@@ -12,11 +12,15 @@ export interface IntegrationsUiOverrides {
     Textarea?: ComponentType<TextareaProps>
 }
 
+/** Componentes de ícone pelo nome usado em `IntegrationDefinition.icon` (ex.: ícones do lucide-react). */
+export type IntegrationIcons = Readonly<Record<string, ComponentType<{ className?: string; "aria-hidden"?: boolean }>>>
+
 export interface IntegrationsContextValue {
     registry: IntegrationRegistry
     clients: readonly IntegrationClientAdapter[]
     slots: IntegrationsSlots
     ui: IntegrationsUiOverrides
+    icons: IntegrationIcons
 }
 
 const IntegrationsContext = createContext<IntegrationsContextValue | null>(null)
@@ -33,6 +37,8 @@ export interface IntegrationsProviderProps {
     appChannel?: string
     slots?: IntegrationsSlots
     ui?: IntegrationsUiOverrides
+    /** Ícones pelo nome declarado nas definições (`icon`). */
+    icons?: IntegrationIcons
     children: ReactNode
 }
 
@@ -49,11 +55,13 @@ export function clientDefinition(id: string): IntegrationDefinition | undefined 
     return currentRegistry?.get(id) ?? dynamicDefinitions.get(id)
 }
 
-export function IntegrationsProvider({ registry, clients = [], api, apiBasePath = "/api", realtime, appChannel, slots = {}, ui = {}, children }: IntegrationsProviderProps) {
+const NO_ICONS: IntegrationIcons = {}
+
+export function IntegrationsProvider({ registry, clients = [], api, apiBasePath = "/api", realtime, appChannel, slots = {}, ui = {}, icons = NO_ICONS, children }: IntegrationsProviderProps) {
     // Singleton de módulo atualizado no render: hooks e funções fora da árvore leem a mesma configuração.
     setClientRuntime({ api, apiBasePath, realtime, appChannel })
     currentRegistry = registry
-    return <IntegrationsContext.Provider value={{ registry, clients, slots, ui }}>{children}</IntegrationsContext.Provider>
+    return <IntegrationsContext.Provider value={{ registry, clients, slots, ui, icons }}>{children}</IntegrationsContext.Provider>
 }
 
 export function useIntegrationsContext(): IntegrationsContextValue {
@@ -65,6 +73,10 @@ export function useIntegrationsContext(): IntegrationsContextValue {
 /** Overrides de UI sem exigir o provider (componentes da biblioteca usados fora da central). */
 export function useIntegrationsUi(): IntegrationsUiOverrides {
     return useContext(IntegrationsContext)?.ui ?? {}
+}
+
+export function useIntegrationIcons(): IntegrationIcons {
+    return useContext(IntegrationsContext)?.icons ?? NO_ICONS
 }
 
 export function useIntegrationsRegistry(): IntegrationRegistry {

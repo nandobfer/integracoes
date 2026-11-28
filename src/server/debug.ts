@@ -1,4 +1,4 @@
-import { coreModels } from "./core-models"
+import { persistence } from "./persistence"
 import { hostname } from "os"
 import { integrationDebugChannel, INTEGRATION_DEBUG_EVENT } from "../core/definition"
 import { formatLogLine, maskSensitive, type IntegrationLogLevel, type IntegrationLogLine } from "../core/log-format"
@@ -101,9 +101,7 @@ function enqueueForPusher(id: string, line: IntegrationLogLine): void {
 
 async function persist(line: IntegrationLogLine): Promise<void> {
     try {
-        await runtime().connect()
-        const { IntegrationLog } = await coreModels()
-        await IntegrationLog.create({ ...line, ts: new Date(line.ts) })
+        await (await persistence()).logs.append({ ...line, ts: new Date(line.ts) })
     } catch (error) {
         runtime().logger.warn({ err: error instanceof Error ? error.message : error }, "[integrations] Falha ao gravar log de debug")
     }

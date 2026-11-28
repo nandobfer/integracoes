@@ -1,8 +1,7 @@
-import { coreModels } from "../../server/core-models"
+import { persistence } from "../../server/persistence"
 import { getInternalBaseUrl } from "../../server/config"
 import { requireDefinition } from "../../server/registry-runtime"
 import { defineIntegrationServer, type IntegrationServerAdapter } from "../../server/adapter"
-import { runtime } from "../../server/runtime"
 import { describeFetchError, fail, stepSignal, type IntegrationTester } from "../../server/tester"
 import { INTERNAL_API_ID } from "./index"
 
@@ -22,9 +21,7 @@ export const testInternalApi: IntegrationTester = async ({ emit, signal }) => {
     if (!spec?.openapi?.startsWith("3.")) fail("A resposta não é uma especificação OpenAPI 3.x")
     emit("success", `Especificação OpenAPI ${spec.openapi} com ${Object.keys(spec.paths ?? {}).length} caminho(s)`)
 
-    await runtime().connect()
-    const { ApiToken } = await coreModels()
-    const tokens = await ApiToken.countDocuments({ revogadoEm: null })
+    const tokens = await (await persistence()).apiTokens.countActive()
     emit(tokens > 0 ? "success" : "info", tokens > 0 ? `${tokens} token(s) de sistema ativo(s)` : "Nenhum token de sistema ativo: os endpoints públicos recusarão toda chamada")
     return "API interna documentada e protegida por token"
 }

@@ -1,6 +1,5 @@
-import { createAuditContext } from "../../../mongoose/audit-fields.js";
-import { Integration } from "../../../mongoose/core-models.js";
-import { LEGACY_DOC_DEFAULTS } from "../../../core/fields.js";
+import { iaModels } from "../models/index.js";
+import { persistence } from "../../../server/persistence.js";
 import { debugFetch, integrationDebug } from "../../../server/debug.js";
 import { invalidateDynamicIntegrations } from "../../../server/registry-runtime.js";
 import { AcaoAuditoria, DomainError, dbConnect, loggerFor, publishAppEvent, recordAudit } from "../../../server/services.js";
@@ -9,7 +8,6 @@ import { describeFetchError, fail, stepSignal, warnResult } from "../../../serve
 import { createKeyFailoverFetch, fetchWithKeyFailover, getAiProviderKeyPool } from "../ai/api-keys.js";
 import { AiProviderError } from "../ai/errors.js";
 import { AI_REASONING_LEVELS, customAiIntegrationId, customAiProviderId, customSlugOf, customSlugOfIntegration, setKnownCustomAiProviders } from "../ai/providers.js";
-import { AiCustomProvider } from "./model.js";
 import { AI_CUSTOM_PROVIDER_AUDIT_ENTITY, AI_CUSTOM_PROVIDERS_UPDATED_EVENT, createAiCustomProviderSchema, customModelCostUsd, customProviderDefinition, slugifyCustomProviderName, uniqueCustomSlug, updateAiCustomProviderSchema, } from "./pure.js";
 /**
  * Provedores customizados OpenAI compatible — SOMENTE servidor: cadastro (criar, editar, excluir),
@@ -48,7 +46,7 @@ export async function listCustomProviders() {
     if (!inflight) {
         inflight = (async () => {
             await dbConnect();
-            const docs = (await AiCustomProvider.find({}).sort({ createdAt: 1 }).lean());
+            const docs = (await iaModels().AiCustomProvider.find({}).sort({ createdAt: 1 }).lean());
             const list = docs.map(toDto);
             setKnownCustomAiProviders(list);
             cache = { at: Date.now(), list };
@@ -79,14 +77,13 @@ export async function createCustomProvider(raw, actorId) {
     if (!parsed.success)
         throw new DomainError(400, parsed.error.issues[0]?.message ?? "Dados inválidos", "VALIDATION_ERROR", parsed.error.issues);
     await dbConnect();
-    const taken = new Set((await AiCustomProvider.find({}, { slug: 1 }).lean()).map((doc) => doc.slug));
+    const taken = new Set((await iaModels().AiCustomProvider.find({}, { slug: 1 }).lean()).map((doc) => doc.slug));
     const slug = uniqueCustomSlug(slugifyCustomProviderName(parsed.data.name), taken);
-    const doc = await AiCustomProvider.create({ slug, name: parsed.data.name, baseUrl: parsed.data.baseUrl, manualModels: parsed.data.manualModels, createdBy: actorId, updatedBy: actorId });
+    const doc = await iaModels().AiCustomProvider.create({ slug, name: parsed.data.name, baseUrl: parsed.data.baseUrl, manualModels: parsed.data.manualModels, createdBy: actorId, updatedBy: actorId });
     const integrationId = customAiIntegrationId(slug);
-    if (!(await Integration.exists({ integrationId }))) {
-        const config = new Integration({ integrationId, ...LEGACY_DOC_DEFAULTS, publicValues: {}, secretValues: {} });
-        config.set("_auditContext", createAuditContext(actorId));
-        await config.save();
+    const store = await persistence();
+    if (!(await store.configs.exists(integrationId))) {
+        await store.configs.create(integrationId, actorId);
     }
     const dto = toDto(doc.toObject());
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.CRIAR, depois: auditView(dto) });
@@ -99,11 +96,11 @@ export async function updateCustomProvider(slug, raw, actorId) {
     if (!parsed.success)
         throw new DomainError(400, parsed.error.issues[0]?.message ?? "Dados inválidos", "VALIDATION_ERROR", parsed.error.issues);
     await dbConnect();
-    const before = await AiCustomProvider.findOne({ slug }).lean();
+    const before = await iaModels().AiCustomProvider.findOne({ slug }).lean();
     if (!before)
         throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND");
     const update = { ...parsed.data, updatedBy: actorId };
-    const after = await AiCustomProvider.findOneAndUpdate({ slug }, { $set: update }, { new: true }).lean();
+    const after = await iaModels().AiCustomProvider.findOneAndUpdate({ slug }, { $set: update }, { new: true }).lean();
     const dto = toDto(after);
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.ATUALIZAR, antes: auditView(toDto(before)), depois: auditView(dto) });
     await changed(slug, "updated");
@@ -112,11 +109,11 @@ export async function updateCustomProvider(slug, raw, actorId) {
 /** Exclui o cadastro, a configuração e o chaveiro; o histórico de consumo é mantido. */
 export async function deleteCustomProvider(slug, actorId) {
     await dbConnect();
-    const before = await AiCustomProvider.findOne({ slug }).lean();
+    const before = await iaModels().AiCustomProvider.findOne({ slug }).lean();
     if (!before)
         throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND");
-    await AiCustomProvider.deleteOne({ slug });
-    await Integration.deleteOne({ integrationId: customAiIntegrationId(slug) });
+    await iaModels().AiCustomProvider.deleteOne({ slug });
+    await (await persistence()).configs.remove(customAiIntegrationId(slug));
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.EXCLUIR, antes: auditView(toDto(before)) });
     log.info({ slug }, "[ai] provedor customizado excluído");
     await changed(slug, "deleted");

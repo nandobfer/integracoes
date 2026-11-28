@@ -238,6 +238,21 @@
             "types": "./dist/integrations/termos/react.d.ts",
             "import": "./dist/integrations/termos/react.js",
             "default": "./dist/integrations/termos/react.js"
+        },
+        "./pagamentos": {
+            "types": "./dist/integrations/pagamentos/index.d.ts",
+            "import": "./dist/integrations/pagamentos/index.js",
+            "default": "./dist/integrations/pagamentos/index.js"
+        },
+        "./pagamentos/server": {
+            "types": "./dist/integrations/pagamentos/server.d.ts",
+            "import": "./dist/integrations/pagamentos/server.js",
+            "default": "./dist/integrations/pagamentos/server.js"
+        },
+        "./pagamentos/react": {
+            "types": "./dist/integrations/pagamentos/react.d.ts",
+            "import": "./dist/integrations/pagamentos/react.js",
+            "default": "./dist/integrations/pagamentos/react.js"
         }
     },
     "files": [

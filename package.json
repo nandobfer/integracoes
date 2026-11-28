@@ -208,6 +208,36 @@
             "types": "./dist/integrations/perfix/react.d.ts",
             "import": "./dist/integrations/perfix/react.js",
             "default": "./dist/integrations/perfix/react.js"
+        },
+        "./tema": {
+            "types": "./dist/integrations/tema/index.d.ts",
+            "import": "./dist/integrations/tema/index.js",
+            "default": "./dist/integrations/tema/index.js"
+        },
+        "./tema/server": {
+            "types": "./dist/integrations/tema/server.d.ts",
+            "import": "./dist/integrations/tema/server.js",
+            "default": "./dist/integrations/tema/server.js"
+        },
+        "./tema/react": {
+            "types": "./dist/integrations/tema/react.d.ts",
+            "import": "./dist/integrations/tema/react.js",
+            "default": "./dist/integrations/tema/react.js"
+        },
+        "./termos": {
+            "types": "./dist/integrations/termos/index.d.ts",
+            "import": "./dist/integrations/termos/index.js",
+            "default": "./dist/integrations/termos/index.js"
+        },
+        "./termos/server": {
+            "types": "./dist/integrations/termos/server.d.ts",
+            "import": "./dist/integrations/termos/server.js",
+            "default": "./dist/integrations/termos/server.js"
+        },
+        "./termos/react": {
+            "types": "./dist/integrations/termos/react.d.ts",
+            "import": "./dist/integrations/termos/react.js",
+            "default": "./dist/integrations/termos/react.js"
         }
     },
     "files": [

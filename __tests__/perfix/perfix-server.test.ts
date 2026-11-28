@@ -23,7 +23,7 @@ const app = {
     return [role('vendedor')]
   }),
   signupSettings: {
-    read: vi.fn(async () => ({ defaultRoleId: 'r1', version: 2, roleOptions: [{ id: 'r1', nome: 'Cliente' }], closedReason: null })),
+    read: vi.fn(async (): Promise<{ defaultRoleId: string | null; version: number; roleOptions: Array<{ id: string; nome: string }>; closedReason: string | null }> => ({ defaultRoleId: 'r1', version: 2, roleOptions: [{ id: 'r1', nome: 'Cliente' }], closedReason: null })),
     update: vi.fn(async (input: { defaultRoleId: string | null; version: number }) => {
       if (input.version !== 2) throw new DomainError(409, 'Outra pessoa alterou', 'VERSION_CONFLICT')
       return { defaultRoleId: input.defaultRoleId, version: 3 }

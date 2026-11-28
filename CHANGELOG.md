@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- **Integração Gotenberg (PDF)** (`/gotenberg` e `/gotenberg/server`): `gotenbergIntegration()` (id `gotenberg`,
+  campos `url`, `timeoutSeconds` 5–120 s com padrão 30, `urlTtlMinutes` 1–1440 min com padrão 15 e `urlTtlMaxMinutes`
+  1–10080 min com padrão 60; sem segredos; textos do campo URL e descrição injetáveis), `gotenbergUrlTtlMinutes()`
+  (validade das URLs dos documentos: vale a menor entre a máxima e a padrão, com teto do consumidor), o cliente
+  (`convertHtml`, `screenshotHtml`, `gotenbergHealth`, `gotenbergTarget`; erros `DomainError` `GOTENBERG_NOT_CONFIGURED`,
+  `GOTENBERG_TIMEOUT`, `GOTENBERG_UNREACHABLE` e `GOTENBERG_FAILED`; debug sem o conteúdo do HTML) e `gotenbergServer()`,
+  cujo teste de conexão confere o `/health` (Gotenberg e Chromium) e converte um HTML mínimo em PDF dentro do tempo
+  limite. Compatível com a integração `gotenberg` que o Opex já gravava (mesmo id e chaves).
+
 ## 0.4.0
 
 - **Persistência injetável:** `IntegrationsServerDeps.persistence` (`IntegrationsPersistence`: `configs`, `keyRing`,

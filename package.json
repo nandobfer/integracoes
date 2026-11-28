@@ -1,7 +1,7 @@
 {
     "name": "@nandobfer/integracoes",
-    "version": "0.4.0",
-    "description": "Central de integrações para apps Next.js: contrato de adaptador, configuração com segredos cifrados, teste de conexão, debug em tempo real, auditoria, agendador e as integrações comuns (Pusher, SMTP, Storage S3, GitHub, Crons, API interna e Inteligência Artificial).",
+    "version": "0.5.0",
+    "description": "Central de integrações para apps Next.js: contrato de adaptador, configuração com segredos cifrados, teste de conexão, debug em tempo real, auditoria, agendador e as integrações comuns (Pusher, SMTP, Storage S3, Gotenberg, GitHub, Crons, API interna e Inteligência Artificial).",
     "license": "MIT",
     "repository": "github:nandobfer/integracoes",
     "homepage": "https://github.com/nandobfer/integracoes#readme",
@@ -72,6 +72,16 @@
             "types": "./dist/integrations/storage-s3/server.d.ts",
             "import": "./dist/integrations/storage-s3/server.js",
             "default": "./dist/integrations/storage-s3/server.js"
+        },
+        "./gotenberg": {
+            "types": "./dist/integrations/gotenberg/index.d.ts",
+            "import": "./dist/integrations/gotenberg/index.js",
+            "default": "./dist/integrations/gotenberg/index.js"
+        },
+        "./gotenberg/server": {
+            "types": "./dist/integrations/gotenberg/server.d.ts",
+            "import": "./dist/integrations/gotenberg/server.js",
+            "default": "./dist/integrations/gotenberg/server.js"
         },
         "./github": {
             "types": "./dist/integrations/github/index.d.ts",

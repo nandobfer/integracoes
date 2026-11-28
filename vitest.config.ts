@@ -15,8 +15,8 @@ export default defineConfig({
     resolve: {
         alias: [
             { find: /^@nandobfer\/integracoes\/modules\/(.*)$/, replacement: src("$1") },
-            { find: /^@nandobfer\/integracoes\/(pusher|smtp|storage-s3|github|crons|internal-api|ia)$/, replacement: src("integrations/$1/index.ts") },
-            { find: /^@nandobfer\/integracoes\/(pusher|smtp|storage-s3|github|crons|internal-api|ia)\/(server|react)$/, replacement: src("integrations/$1/$2") },
+            { find: /^@nandobfer\/integracoes\/(pusher|smtp|storage-s3|gotenberg|github|crons|internal-api|ia)$/, replacement: src("integrations/$1/index.ts") },
+            { find: /^@nandobfer\/integracoes\/(pusher|smtp|storage-s3|gotenberg|github|crons|internal-api|ia)\/(server|react)$/, replacement: src("integrations/$1/$2") },
             { find: /^@nandobfer\/integracoes\/(server|mongoose|react|testing)$/, replacement: src("$1/index.ts") },
             { find: /^@nandobfer\/integracoes$/, replacement: src("index.ts") },
             { find: /^@\/lib\/db$/, replacement: compat("db.ts") },

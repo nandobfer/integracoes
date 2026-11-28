@@ -7,8 +7,8 @@ dndicas e em qualquer outro projeto.
 
 - **Um contrato de adaptador** para toda integração, da biblioteca ou do app: definição pura,
   parte de servidor e parte de cliente (`docs/criar-adaptador.md`).
-- **Integrações comuns prontas**: Pusher/Soketi, SMTP, Storage S3, GitHub, Crons, API interna e
-  Inteligência Artificial (8 provedores, provedores customizados OpenAI compatible, chaveiro com
+- **Integrações comuns prontas**: Pusher/Soketi, SMTP, Storage S3, Gotenberg (HTML → PDF/PNG),
+  GitHub, Crons, API interna e Inteligência Artificial (8 provedores, provedores customizados OpenAI compatible, chaveiro com
   rodízio, consumo, custos com PTAX e models.dev).
 - **Dados compatíveis** com o núcleo que os três apps já usam: coleções `integration_configs`,
   `integration_statuses`, `integration_logs` (TTL 48 h), `integration_cron_jobs`, `api_tokens`, cifra
@@ -20,11 +20,11 @@ O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é ver
 **tag imutável** `vX.Y.Z`:
 
 ```bash
-pnpm add github:nandobfer/integracoes#v0.4.0
+pnpm add github:nandobfer/integracoes#v0.5.0
 ```
 
 ```json
-{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.4.0" } }
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.5.0" } }
 ```
 
 A versão estável atual é a última entrada do `CHANGELOG.md` (e a tag mais recente do repositório); a cada release, os
@@ -56,7 +56,7 @@ fonte das classes no CSS global:
 | `/mongoose` | modelos das coleções da central | servidor |
 | `/react` | `IntegrationsProvider`, `IntegrationsCentral`, lista, página, editor padrão, abas, console de debug, explorador | cliente (`"use client"`) |
 | `/testing` | runtime em memória, cofre fixo, realtime e logger falsos | testes |
-| `/pusher`, `/smtp`, `/storage-s3`, `/github`, `/crons`, `/internal-api`, `/ia` | integrações comuns (+ `/server` e `/react` de cada uma) | — |
+| `/pusher`, `/smtp`, `/storage-s3`, `/gotenberg`, `/github`, `/crons`, `/internal-api`, `/ia` | integrações comuns (+ `/server` e `/react` de cada uma) | — |
 | `/modules/<caminho>` | cada módulo de `src/` (ex.: `/modules/integrations/ia/ai/stream`), para importar um módulo específico ou simulá-lo nos testes do app | o do módulo |
 
 O `dist/` não tem bundle: é um arquivo por módulo (`tsc` + `scripts/finalize-dist.mjs`, que põe as

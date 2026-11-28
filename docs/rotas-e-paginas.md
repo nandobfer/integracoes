@@ -6,11 +6,17 @@ As rotas da central são **dados**: rotas genéricas mais as `routes` dos adapta
 arquivo catch-all para cada ponto de montagem usado:
 
 ```ts
-// src/app/api/integrations/[...path]/route.ts
+// src/app/api/integrations/[[...path]]/route.ts
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 export const { GET, POST, PUT, PATCH, DELETE } = integrations.nextHandlers("integrations")
 ```
+
+**Catch-all opcional na raiz.** O ponto de montagem `integrations` tem rota de caminho vazio (`GET /api/integrations`,
+a lista da central), então a pasta é `[[...path]]`. No Next, o catch-all obrigatório (`[...path]`) exige ao menos um
+segmento: com ele, `/api/integrations` cai fora da rota (a lista quebra e a tela mostra "Não foi possível carregar as
+integrações."). Regra para qualquer ponto de montagem: se algum adaptador declara rota com `path: ""`, use
+`[[...path]]`; sem rota na raiz, use `[...path]`, que não sombreia rotas estáticas do app no mesmo prefixo.
 
 Rotas genéricas (`/api/integrations`):
 

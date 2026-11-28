@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
+// A lista lê os status no Mongo; aqui interessa só o despacho da raiz para a rota da lista.
+vi.mock("../../src/server/service", async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    listIntegrations: vi.fn(async () => [{ id: "github" }]),
+}))
 import { defineIntegration } from "../../src/core/definition"
 import { defineIntegrationServer } from "../../src/server/adapter"
-import { handleIntegrationsRequest } from "../../src/server/router"
+import { handleIntegrationsRequest, nextIntegrationsHandlers } from "../../src/server/router"
 import { DomainError, okResponse, route } from "../../src/server/services"
 import { createTestRuntime } from "../../src/testing"
 
@@ -48,5 +54,24 @@ describe("handleIntegrationsRequest", () => {
         createTestRuntime({ integrations: [github], adapters: [adapter] })
         const missing = await handleIntegrationsRequest(new Request("http://app/api/integrations/nada/aqui/mesmo"), { segments: ["nada", "aqui", "mesmo"] })
         expect(missing.status).toBe(404)
+    })
+})
+
+describe("raiz do ponto de montagem (catch-all opcional do Next)", () => {
+    it("sem segmentos, `GET /api/integrations` devolve a lista em JSON", async () => {
+        createTestRuntime({ integrations: [github], adapters: [adapter] })
+        const res = await handleIntegrationsRequest(new Request("http://app/api/integrations"), { segments: [] })
+        expect(res.status).toBe(200)
+        const body = (await res.json()) as { success: boolean; data: Array<{ id: string }> }
+        expect(body.success).toBe(true)
+        expect(body.data.map((item) => item.id)).toContain("github")
+    })
+
+    it("o handler do Next aceita `params` sem `path` (como o `[[...path]]` na raiz)", async () => {
+        createTestRuntime({ integrations: [github], adapters: [adapter] })
+        const { GET } = nextIntegrationsHandlers("integrations")
+        const res = await GET(new Request("http://app/api/integrations"), { params: Promise.resolve({ path: undefined }) })
+        expect(res.status).toBe(200)
+        expect(((await res.json()) as { data: Array<{ id: string }> }).data.map((item) => item.id)).toContain("github")
     })
 })

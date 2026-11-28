@@ -95,7 +95,8 @@ export const integrations = createIntegrationsServer({
 ```
 
 ```ts
-// src/app/api/integrations/[...path]/route.ts — e um catch-all por ponto de montagem (ex.: /api/ai/[...path])
+// src/app/api/integrations/[[...path]]/route.ts — catch-all OPCIONAL: a raiz GET /api/integrations é a lista.
+// Os demais pontos de montagem (ex.: /api/ai/[...path]) usam o catch-all obrigatório.
 export const runtime = "nodejs"
 export const { GET, POST, PUT, PATCH, DELETE } = integrations.nextHandlers("integrations")
 ```

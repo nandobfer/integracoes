@@ -1,7 +1,8 @@
 /**
  * Roteador HTTP da central (Request/Response Web). O app monta um catch-all por ponto de montagem
- * (no Next: `src/app/api/integrations/[...path]/route.ts` → `handleIntegrationsRequest(req, { mount:
- * "integrations", segments })`). Rotas genéricas e rotas próprias dos adaptadores são DADOS: nenhuma
+ * (no Next: `src/app/api/integrations/[[...path]]/route.ts`, catch-all OPCIONAL porque a raiz é a lista →
+ * `handleIntegrationsRequest(req, { mount: "integrations", segments })`; pontos de montagem sem rota na raiz usam
+ * `[...path]`). Rotas genéricas e rotas próprias dos adaptadores são DADOS: nenhuma
  * pasta fixa do Next é exigida.
  */
 export declare const DEFAULT_MOUNT = "integrations";

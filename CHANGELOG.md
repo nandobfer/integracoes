@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3
+
+- Documentação e exemplo: o ponto de montagem `integrations` usa o catch-all **opcional** do Next
+  (`src/app/api/integrations/[[...path]]/route.ts`), porque a raiz `GET /api/integrations` é a lista da central. Com o
+  obrigatório (`[...path]`) a raiz cai fora da rota e a central mostra "Não foi possível carregar as integrações.".
+  Pontos de montagem sem rota na raiz continuam com `[...path]`.
+- Teste do roteador para a raiz (sem segmentos e com `params` sem `path`).
+
 ## 0.2.2
 
 - `configureIa({ userAgent: { name, url? } })`: o `User-Agent` das chamadas ao OpenCode Go e ao Command Code identifica o app consumidor; sem configuração vale a identidade neutra da biblioteca (`integracoes (...)`). Saem as constantes `OPENCODE_GO_USER_AGENT`/`COMMAND_CODE_USER_AGENT` (agora `opencodeGoUserAgent()`/`commandCodeUserAgent()`).

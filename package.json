@@ -193,6 +193,21 @@
             "types": "./dist/integrations/auth/react.d.ts",
             "import": "./dist/integrations/auth/react.js",
             "default": "./dist/integrations/auth/react.js"
+        },
+        "./perfix": {
+            "types": "./dist/integrations/perfix/index.d.ts",
+            "import": "./dist/integrations/perfix/index.js",
+            "default": "./dist/integrations/perfix/index.js"
+        },
+        "./perfix/server": {
+            "types": "./dist/integrations/perfix/server.d.ts",
+            "import": "./dist/integrations/perfix/server.js",
+            "default": "./dist/integrations/perfix/server.js"
+        },
+        "./perfix/react": {
+            "types": "./dist/integrations/perfix/react.d.ts",
+            "import": "./dist/integrations/perfix/react.js",
+            "default": "./dist/integrations/perfix/react.js"
         }
     },
     "files": [

@@ -6,6 +6,7 @@ import type { IntegrationRegistry } from "../core/registry"
 import type { IntegrationClientAdapter, IntegrationsSlots } from "./adapter"
 import { setClientRuntime, type IntegrationsHttpClient, type IntegrationsRealtimeClient } from "./runtime"
 import type { TextareaProps } from "./ui/textarea"
+import { IntegrationTabRouteProvider, type IntegrationTabRouteHook } from "./central/tabs/useIntegrationTab"
 
 export interface IntegrationsUiOverrides {
     /** Campo de texto longo (ex.: o do app com modo Vim). */
@@ -21,6 +22,8 @@ export interface IntegrationsContextValue {
     slots: IntegrationsSlots
     ui: IntegrationsUiOverrides
     icons: IntegrationIcons
+    /** Roteador de abas do app (`null`: abas em `?aba=`). */
+    tabRoute: IntegrationTabRouteHook | null
 }
 
 const IntegrationsContext = createContext<IntegrationsContextValue | null>(null)
@@ -39,6 +42,11 @@ export interface IntegrationsProviderProps {
     ui?: IntegrationsUiOverrides
     /** Ícones pelo nome declarado nas definições (`icon`). */
     icons?: IntegrationIcons
+    /**
+     * Roteador das abas das páginas de integração (padrão: `?aba=`). Com ele, a aba segue o formato do app (ex.: no
+     * caminho, `/integracoes/<id>/<aba>`) e todo subcaminho de uma integração sem página própria abre a página dela.
+     */
+    tabRoute?: IntegrationTabRouteHook
     children: ReactNode
 }
 
@@ -57,11 +65,21 @@ export function clientDefinition(id: string): IntegrationDefinition | undefined 
 
 const NO_ICONS: IntegrationIcons = {}
 
-export function IntegrationsProvider({ registry, clients = [], api, apiBasePath = "/api", realtime, appChannel, slots = {}, ui = {}, icons = NO_ICONS, children }: IntegrationsProviderProps) {
+export function IntegrationsProvider({ registry, clients = [], api, apiBasePath = "/api", realtime, appChannel, slots = {}, ui = {}, icons = NO_ICONS, tabRoute, children }: IntegrationsProviderProps) {
     // Singleton de módulo atualizado no render: hooks e funções fora da árvore leem a mesma configuração.
     setClientRuntime({ api, apiBasePath, realtime, appChannel })
     currentRegistry = registry
-    return <IntegrationsContext.Provider value={{ registry, clients, slots, ui, icons }}>{children}</IntegrationsContext.Provider>
+    return (
+        <IntegrationsContext.Provider value={{ registry, clients, slots, ui, icons, tabRoute: tabRoute ?? null }}>
+            <IntegrationTabRouteProvider value={{ hook: tabRoute ?? null, basePath: null }}>{children}</IntegrationTabRouteProvider>
+        </IntegrationsContext.Provider>
+    )
+}
+
+/** Caminho da página de uma integração (inclusive as criadas em tempo de execução, pela `path` da definição). */
+export function integrationPagePath(registry: IntegrationRegistry, def: Pick<IntegrationDefinition, "id" | "path">): string {
+    if (registry.has(def.id)) return registry.path(def.id)
+    return `${registry.basePath}/${(def.path ?? def.id).replace(/^\/+|\/+$/g, "")}`
 }
 
 export function useIntegrationsContext(): IntegrationsContextValue {

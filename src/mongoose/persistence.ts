@@ -151,6 +151,14 @@ export function mongoosePersistence(): IntegrationsPersistence {
                 )
                 return claimed !== null
             },
+            async defer(jobId, { now, nextRunAt }) {
+                const { CronJobState } = await models()
+                const result = await CronJobState.updateOne(
+                    { jobId, nextRunAt: { $lte: now }, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
+                    { $set: { nextRunAt } },
+                )
+                return result.modifiedCount > 0
+            },
             async finish(jobId, lockedBy, result) {
                 const { CronJobState } = await models()
                 await CronJobState.updateOne({ jobId, lockedBy }, { $set: { lockedUntil: null, lockedBy: null, ...result } })

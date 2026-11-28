@@ -17,6 +17,8 @@ import { integrationErrorMessage, useRunCronJob } from "../hooks/useIntegrations
 import type { CronJobStateDto } from "../../core/dto"
 import { CronJobExtraFields } from "./CronJobExtraFields"
 import { ScheduleEditor } from "./ScheduleEditor"
+import { useBrasiliaMinutes } from "./ScheduleWindowFields"
+import { isOutsideWindowAt } from "../../core/schedule"
 
 interface CronJobsEditorProps {
     value: CronJobConfig[]
@@ -82,6 +84,31 @@ function JobStatus({ state, enabled, manualRunning }: { state?: CronJobStateDto;
             </span>
             {state?.lastRunAt && <LastRun state={state} />}
         </span>
+    )
+}
+
+/** "Fora da janela": rotina ligada, com janela, e o relógio de Brasília da tela fora dela (só depois da montagem). */
+function OutsideWindowBadge({ job }: { job: CronJobConfig }) {
+    const minutes = useBrasiliaMinutes()
+    const range = job.schedule.window
+    const outside = job.enabled && minutes !== null && isOutsideWindowAt(job.schedule, minutes)
+    return (
+        <AnimatePresence initial={false}>
+            {outside && range && (
+                <motion.span
+                    key="outside"
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    transition={{ duration: 0.15 }}
+                    data-testid="cron-outside-window"
+                    title={`Fora da janela (${range.start} às ${range.end}): a rotina volta a executar na próxima abertura.`}
+                    className="shrink-0 rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground"
+                >
+                    Fora da janela
+                </motion.span>
+            )}
+        </AnimatePresence>
     )
 }
 
@@ -192,6 +219,7 @@ export function CronJobsEditor({ value, onChange, states = [], disabled, savedJo
                                         className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                                     >
                                         <span className="truncate font-medium">{job.label}</span>
+                                        <OutsideWindowBadge job={job} />
                                         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} aria-hidden />
                                     </button>
                                     <RunNowButton

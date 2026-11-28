@@ -5,6 +5,7 @@ import { Input } from "../ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select"
 import { TimePicker } from "../ui/time-picker"
 import { cn } from "../lib/utils"
+import { ScheduleWindowFields } from "./ScheduleWindowFields"
 import {
     describeSchedule,
     isSecondsSchedule,
@@ -54,16 +55,23 @@ export function buildInterval(amount: number, unit: IntervalUnit): Schedule {
 /** Troca de tipo preservando o horário já escolhido, quando houver. */
 export function switchScheduleType(current: Schedule, type: ScheduleType): Schedule {
     const time = "time" in current ? current.time : "08:00"
+    // A janela de horário acompanha a troca; sem janela, a chave não aparece.
+    const range = current.window ? { window: current.window } : {}
     switch (type) {
         case "interval":
-            return current.type === "interval" ? current : { type, minutes: 60 }
+            return current.type === "interval" ? current : { type, minutes: 60, ...range }
         case "daily":
-            return { type, time }
+            return { type, time, ...range }
         case "weekly":
-            return { type, days: current.type === "weekly" ? current.days : [1, 2, 3, 4, 5], time }
+            return { type, days: current.type === "weekly" ? current.days : [1, 2, 3, 4, 5], time, ...range }
         case "monthly":
-            return { type, day: current.type === "monthly" ? current.day : 1, time }
+            return { type, day: current.type === "monthly" ? current.day : 1, time, ...range }
     }
+}
+
+/** Intervalo novo mantendo a janela do atual (intervalos em segundos não têm janela). */
+function withRange(next: Schedule, current: Schedule): Schedule {
+    return current.window && !isSecondsSchedule(next) ? ({ ...next, window: current.window } as Schedule) : next
 }
 
 /** Controle da linha de agendamento: ocupa a largura disponível, dividida com os vizinhos. */
@@ -107,12 +115,12 @@ export function ScheduleEditor({ value, onChange, disabled, validate, allowSecon
                             className={CONTROL}
                             aria-label="Intervalo"
                             value={intervalAmount(value, intervalUnit)}
-                            onChange={(event) => onChange(buildInterval(Math.floor(Number(event.target.value) || 1), intervalUnit))}
+                            onChange={(event) => onChange(withRange(buildInterval(Math.floor(Number(event.target.value) || 1), intervalUnit), value))}
                             disabled={disabled}
                         />
                         <Select
                             value={intervalUnit}
-                            onValueChange={(unit) => onChange(buildInterval(intervalAmount(value, intervalUnit), unit as IntervalUnit))}
+                            onValueChange={(unit) => onChange(withRange(buildInterval(intervalAmount(value, intervalUnit), unit as IntervalUnit), value))}
                             disabled={disabled}
                         >
                             <SelectTrigger className={CONTROL} aria-label="Unidade">
@@ -191,6 +199,8 @@ export function ScheduleEditor({ value, onChange, disabled, validate, allowSecon
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            <ScheduleWindowFields value={value} onChange={onChange} disabled={disabled} />
 
             <AnimatePresence mode="wait" initial={false}>
                 <motion.p

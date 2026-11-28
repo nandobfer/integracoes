@@ -35,9 +35,15 @@ export function toHealth(status, now = Date.now()) {
         checking: runningSince !== null && now - runningSince < RUNNING_STALE_MS,
     };
 }
-export async function listIntegrations() {
+/** Ações liberadas na integração (sem verificador do app, tudo liberado). */
+export function capabilitiesOf(def, check) {
+    const can = (action) => (check ? check(action, def) : true);
+    return { edit: can("edit"), explore: can("explore"), test: can("test"), logs: can("logs"), run: can("run"), reveal: can("reveal") };
+}
+/** Lista das integrações; com o verificador do app, só as que quem pediu pode ver. */
+export async function listIntegrations(check) {
     const registry = await activeRegistry();
-    const defs = registry.all();
+    const defs = check ? registry.all().filter((def) => check("view", def)) : registry.all();
     const statuses = await (await persistence()).statuses.list(defs.map((d) => d.id));
     const statusById = new Map(statuses.map((s) => [s.integrationId, s]));
     return Promise.all(defs.map(async (def) => {
@@ -53,6 +59,7 @@ export async function listIntegrations() {
             ...(def.kind ? { kind: def.kind } : {}),
             path: registry.path(def.id),
             configured: isIntegrationConfigured(def, resolved),
+            capabilities: capabilitiesOf(def, check),
         };
     }));
 }
@@ -88,7 +95,7 @@ export function jobsToReschedule(previous, next) {
 function hasCronJobs(def) {
     return def.publicFields.some((field) => field.kind === "cron-jobs");
 }
-export async function getIntegrationDetail(id) {
+export async function getIntegrationDetail(id, check) {
     const def = await requireDefinition(id);
     const store = await persistence();
     const stored = await loadStoredIntegration(id);
@@ -128,13 +135,14 @@ export async function getIntegrationDetail(id) {
         swaggerUrlManaged: Boolean(def.managedSwaggerPath),
         explorerAuth: def.explorer?.authLabel ?? null,
         cronStates,
+        capabilities: capabilitiesOf(def, check),
     };
 }
 /**
  * Aplica o PATCH. Segredos: `set` cifra, `clear` grava `null` (desliga, sem voltar ao ambiente),
  * ausente mantém. A auditoria registra QUAIS segredos mudaram, nunca os valores.
  */
-export async function updateIntegration(id, input, actorId) {
+export async function updateIntegration(id, input, actorId, check) {
     const def = await requireDefinition(id);
     const stored = await loadStoredIntegration(id);
     const before = buildResolvedIntegration(def, stored);
@@ -224,7 +232,36 @@ export async function updateIntegration(id, input, actorId) {
         if (isActivatable(def) && beforeValues.active !== true && newData.active === true)
             await runIntegrationEnableHook(def, actorId);
     }
-    return getIntegrationDetail(id);
+    return getIntegrationDetail(id, check);
+}
+/**
+ * Valor salvo de um campo privado em texto claro (botão "Visualizar" da tela), vindo do banco ou do ambiente.
+ * Chaveiro e segredos gerenciados pela configuração automática nunca são revelados. A auditoria registra quem
+ * revelou, qual campo e a origem — nunca o valor; o log também não leva o valor.
+ */
+export async function revealIntegrationSecret(id, key, actorId) {
+    const def = await requireDefinition(id);
+    const field = def.secretFields.find((item) => item.key === key);
+    if (!field)
+        throw new IntegrationUpdateError("Campo privado não encontrado", 404);
+    if (field.keyRing || isCardManagedField(field))
+        throw new IntegrationUpdateError(`${field.label}: este valor não pode ser exibido`);
+    const resolved = buildResolvedIntegration(def, await loadStoredIntegration(id));
+    if (resolved.secretErrors.includes(key))
+        throw new IntegrationUpdateError("O valor salvo não pôde ser lido com a chave de criptografia atual", 409);
+    const source = resolved.secretSources[key] ?? "none";
+    const value = resolved.values[key];
+    if (source === "none" || typeof value !== "string")
+        throw new IntegrationUpdateError(`${field.label}: não configurado`, 404);
+    await runtime().audit({
+        userId: actorId,
+        entidade: INTEGRATION_AUDIT_ENTITY,
+        entidadeId: id,
+        acao: "REVELAR_SEGREDO",
+        depois: { campo: key, origem: source },
+    });
+    runtime().logger.info({ integrationId: id, key, source, userId: actorId }, "[integrations] Campo privado revelado");
+    return { value, source };
 }
 /** Ações de uma integração ao ser ativada. Falha no gancho não desfaz a ativação. */
 export async function runIntegrationEnableHook(def, actorId) {

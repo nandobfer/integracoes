@@ -5,7 +5,8 @@ import { type IntegrationTester } from "../../server/tester";
 export declare function defaultCronJobs(): CronJobConfig[];
 /**
  * Rotinas internas são do código (não se criam nem se removem na tela, só se ligam/desligam): as que
- * faltam na lista salva entram com o padrão, para uma rotina nova aparecer também em quem já salvou.
+ * faltam na lista salva entram com o padrão, para uma rotina nova aparecer também em quem já salvou; as internas salvas
+ * que nenhuma integração declara mais (rotina removida do código) saem da lista.
  */
 export declare function withBuiltInJobs(jobs: unknown): CronJobConfig[];
 /** Teste de conexão: segredo + estado do agendador. `routesLabel`: as rotas protegidas pelo segredo (ex.: `/api/routines/*`). */

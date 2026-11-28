@@ -5,6 +5,7 @@ import type { IntegrationId } from "../../index"
 import { useIntegration } from "../hooks/useIntegrations"
 import { useIntegrationStatusLive } from "../hooks/useIntegrationStatusLive"
 import { IntegrationEditor } from "./detail/IntegrationEditor"
+import { IntegrationNotFound } from "./IntegrationNotFound"
 
 export { buildIntegrationPatch, FIELD_GRID } from "./detail/draft"
 
@@ -21,7 +22,7 @@ export function IntegrationDetailPage({ id }: { id: IntegrationId }) {
         )
     }
     if (isError || !data) {
-        return <p className="rounded-lg border border-destructive p-6 text-destructive">Integração não encontrada ou sem acesso.</p>
+        return <IntegrationNotFound />
     }
     return <IntegrationEditor id={id} data={data} />
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react"
 
 /** Parâmetro da URL com a aba ativa da página da integração. */
 export const TAB_PARAM = "aba"
@@ -56,12 +56,57 @@ function subscribe(onChange: () => void) {
 const getSnapshot = () => window.location.search
 const getServerSnapshot = () => ""
 
+/** Retorno de `useIntegrationTab` (e do roteador de abas do app). */
+export interface IntegrationTabState<T extends string> {
+    tab: T
+    requestTab: (next: T) => void
+    pendingTab: T | null
+    confirmDiscard: () => void
+    cancelDiscard: () => void
+}
+
+/** Pedido de aba entregue ao roteador do app (`IntegrationsProvider.tabRoute`). */
+export interface IntegrationTabRouteRequest<T extends string> {
+    /** Caminho da página da integração (já com a base da central), onde a aba é o próximo segmento. */
+    basePath: string
+    tabs: readonly T[]
+    fallback: T
+    hasChanges: boolean
+    discard: () => void
+    aliases?: TabAliases<T>
+    /** Parâmetro da aba no formato padrão (`?aba=`). */
+    param?: string
+}
+
+/**
+ * Roteador de abas do app: troca o padrão `?aba=` por outro formato (ex.: a aba no caminho,
+ * `/integracoes/<id>/<aba>`, no Zaturno). É um hook: chamado sempre, na mesma ordem.
+ */
+export type IntegrationTabRouteHook = <T extends string>(request: IntegrationTabRouteRequest<T>) => IntegrationTabState<T>
+
+const TabRouteContext = createContext<{ hook: IntegrationTabRouteHook | null; basePath: string | null }>({ hook: null, basePath: null })
+
+/** Uso interno: o provider entrega o roteador do app e a página da integração entrega o caminho dela. */
+export const IntegrationTabRouteProvider = TabRouteContext.Provider
+
+export function useIntegrationTabRoute() {
+    return useContext(TabRouteContext)
+}
+
 /**
  * Aba ativa com a URL como fonte única (`?aba=…`, padrão omitida, `history.replaceState`). Trocar
  * de aba com alterações não salvas pede "Descartar alterações?" (`pendingTab` até confirmar).
- * Copiado do Orquestrador WhatsApp do CRM, genérico.
+ * Com o roteador de abas do app (`IntegrationsProvider.tabRoute`), as abas do nível padrão (`?aba=`) seguem o
+ * formato dele (ex.: no caminho). Copiado do Orquestrador WhatsApp do CRM, genérico.
  */
-export function useIntegrationTab<T extends string>(tabs: readonly T[], fallback: T, hasChanges: boolean, discard: () => void, param = TAB_PARAM, aliases?: TabAliases<T>) {
+export function useIntegrationTab<T extends string>(tabs: readonly T[], fallback: T, hasChanges: boolean, discard: () => void, param = TAB_PARAM, aliases?: TabAliases<T>): IntegrationTabState<T> {
+    const route = useIntegrationTabRoute()
+    // O roteador do app vale só para o nível padrão e dentro da página de uma integração (fixo por toda a vida do componente).
+    const useTab: IntegrationTabRouteHook = param === TAB_PARAM && route.hook && route.basePath ? route.hook : useQueryTab
+    return useTab({ basePath: route.basePath ?? "", tabs, fallback, hasChanges, discard, aliases, param })
+}
+
+function useQueryTab<T extends string>({ tabs, fallback, hasChanges, discard, param = TAB_PARAM, aliases }: IntegrationTabRouteRequest<T>): IntegrationTabState<T> {
     const search = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
     const tab = parseTab(search, tabs, fallback, param, aliases)
 

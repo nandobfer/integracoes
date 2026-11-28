@@ -9,7 +9,7 @@ interface SecretValueInputProps {
     id: string;
     /** Nome do campo, usado no placeholder ("Novo valor para senha"). */
     label: string;
-    /** Já existe um valor salvo (que nunca volta ao navegador). */
+    /** Já existe um valor salvo (que só volta ao navegador pelo "Visualizar"). */
     configured: boolean;
     /** Situação exibida sem edição (ex.: "Configurado", "Não configurado"). */
     statusLabel: string;
@@ -24,11 +24,16 @@ interface SecretValueInputProps {
     initiallyEditing?: boolean;
     /** Valor de várias linhas (ex.: chave privada): textarea com os caracteres mascarados. */
     multiline?: boolean;
+    /**
+     * Busca o valor salvo em texto claro (botão "Visualizar", só para quem pode editar). Sem ele, o botão não
+     * aparece. O valor vive só no estado do campo: sai ao ocultar, ao entrar em edição e ao sair da tela.
+     */
+    onReveal?: () => Promise<string>;
 }
 /**
- * Campo secreto somente-escrita: o valor salvo nunca é exibido. Só dá para substituir (valor novo)
- * ou limpar; "Desfazer" volta a manter o atual. Usado nos campos privados das integrações e nos
- * headers/variáveis dos MCPs do Agente Opex.
+ * Campo secreto: o valor salvo fica mascarado. Clicar em qualquer ponto do campo abre a edição (valor novo, sem
+ * mostrar o antigo); "Limpar" remove e "Desfazer" volta a manter o atual. Com `onReveal`, o olho mostra e oculta o
+ * valor salvo. Usado nos campos privados das integrações e nos headers/variáveis dos MCPs do Agente Opex.
  */
-export declare function SecretValueInput({ id, label, configured, statusLabel, action, onChange, disabled, editBlockedReason, allowClear, initiallyEditing, multiline }: SecretValueInputProps): import("react").JSX.Element;
+export declare function SecretValueInput({ id, label, configured, statusLabel, action, onChange, disabled, editBlockedReason, allowClear, initiallyEditing, multiline, onReveal }: SecretValueInputProps): import("react").JSX.Element;
 export {};

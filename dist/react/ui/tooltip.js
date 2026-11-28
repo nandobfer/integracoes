@@ -1,7 +1,7 @@
 "use client";
 import { jsx as _jsx } from "react/jsx-runtime";
 import * as React from "react";
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { cn } from "../lib/utils.js";
 import { usePortalContainer } from "./portal-container.js";
 const TooltipProvider = TooltipPrimitive.Provider;

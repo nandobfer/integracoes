@@ -13,11 +13,13 @@ interface ApiDocsCardProps {
     setDraft: Dispatch<SetStateAction<Draft>>
     dirty: boolean
     readOnly?: boolean
+    /** Pode abrir o explorador (padrão: sim). */
+    canExplore?: boolean
     onExplore: () => void
 }
 
 /** Card "Documentação da API": URL do Swagger e entrada para o explorador. */
-export function ApiDocsCard({ data, draft, setDraft, dirty, readOnly, onExplore }: ApiDocsCardProps) {
+export function ApiDocsCard({ data, draft, setDraft, dirty, readOnly, canExplore = true, onExplore }: ApiDocsCardProps) {
     return (
         <motion.div {...cardMotion} transition={{ ...cardMotion.transition, delay: 0.03 }}>
             <Card>
@@ -35,7 +37,7 @@ export function ApiDocsCard({ data, draft, setDraft, dirty, readOnly, onExplore 
                         onChange={(swaggerUrl) => setDraft((prev) => ({ ...prev, swaggerUrl }))}
                         savedUrl={data.swaggerUrl}
                         dirty={dirty}
-                        canExplore
+                        canExplore={canExplore}
                         disabled={readOnly}
                         managed={data.swaggerUrlManaged === true}
                         onExplore={onExplore}

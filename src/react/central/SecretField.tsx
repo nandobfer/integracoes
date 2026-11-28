@@ -14,6 +14,8 @@ interface SecretFieldProps {
     onChange: (action: SecretAction | undefined) => void
     disabled?: boolean
     encryptionAvailable: boolean
+    /** Busca o valor salvo em texto claro ("Visualizar"); sem ele, só os pontos. */
+    onReveal?: () => Promise<string>
 }
 
 const SOURCE_LABEL: Record<IntegrationSecretStateDto["source"], string> = {
@@ -23,10 +25,10 @@ const SOURCE_LABEL: Record<IntegrationSecretStateDto["source"], string> = {
 }
 
 /**
- * Campo privado somente-escrita: o valor salvo nunca volta ao navegador. O administrador
- * pode apenas substituir (novo valor) ou limpar; "Desfazer" volta a manter o atual.
+ * Campo privado: o valor salvo fica mascarado. Quem edita substitui (novo valor, clicando no campo) ou limpa;
+ * "Desfazer" volta a manter o atual. Com `onReveal`, o olho mostra o valor salvo (buscado na hora, auditado).
  */
-export function SecretField({ field, state, action, onChange, disabled, encryptionAvailable }: SecretFieldProps) {
+export function SecretField({ field, state, action, onChange, disabled, encryptionAvailable, onReveal }: SecretFieldProps) {
     const inputId = `secret-${field.key}`
 
     return (
@@ -46,6 +48,7 @@ export function SecretField({ field, state, action, onChange, disabled, encrypti
                 disabled={disabled}
                 editBlockedReason={encryptionAvailable ? null : "Chave de criptografia ausente no servidor"}
                 multiline={field.multiline}
+                onReveal={state.configured && !state.unreadable && !field.keyRing ? onReveal : undefined}
             />
             {state.unreadable && (
                 <p className="flex items-center gap-1 text-xs text-amber-600">

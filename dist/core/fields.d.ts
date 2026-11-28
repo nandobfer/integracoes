@@ -82,6 +82,13 @@ export interface SecretFieldDef {
      */
     readonly keyRing?: boolean;
     /**
+     * Somente `keyRing`: chaveiro sem chave principal (rodízio). O valor é o da primeira chave **em uso**
+     * (`selectedApiKeyIds`, na ordem de cadastro) que decifra; sem nenhuma chave cadastrada, cai no ambiente (`env`).
+     * Com chaves cadastradas e nenhuma em uso, o segredo fica vazio (o ambiente não substitui uma escolha feita no
+     * chaveiro). Sem a opção, vale a chave principal (`activeApiKeyId`).
+     */
+    readonly keyRingRotation?: boolean;
+    /**
      * Gravado SOMENTE pela configuração automática da própria integração (ex.: token emitido pelo
      * app): fica fora do PATCH genérico e da tela de segredos. Equivale a `group: "card"` sem card.
      */

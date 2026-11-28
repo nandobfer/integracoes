@@ -5,10 +5,10 @@ import type { CronJobConfig } from "../core/crons"
 import { scheduleSignature } from "../core/schedule"
 import type { IntegrationLogLine } from "../core/log-format"
 import type { IntegrationUpdateInput } from "../core/schemas"
-import type { CronJobStateDto, IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto, IntegrationSecretStateDto } from "../core/dto"
+import type { CronJobStateDto, IntegrationCapabilities, IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto, IntegrationSecretStateDto, RevealedSecretDto } from "../core/dto"
 import { buildResolvedIntegration, getIntegration, isIntegrationConfigured, managedSwaggerUrl } from "./config"
 import { activeRegistry, requireDefinition, serverAdapterFor } from "./registry-runtime"
-import { runtime } from "./runtime"
+import { runtime, type IntegrationPermissionCheck } from "./runtime"
 import { SecretBoxKeyError, type EncryptedSecret } from "./secret-box"
 import { invalidateStoredIntegrations, loadStoredIntegration } from "./store"
 
@@ -17,7 +17,7 @@ export const INTEGRATION_AUDIT_ENTITY = "Integracao"
 export class IntegrationUpdateError extends Error {
     constructor(
         message: string,
-        readonly status: 400 | 409 = 400,
+        readonly status: 400 | 404 | 409 = 400,
     ) {
         super(message)
         this.name = "IntegrationUpdateError"
@@ -48,9 +48,16 @@ export function toHealth(
 }
 
 
-export async function listIntegrations(): Promise<IntegrationListItemDto[]> {
+/** Ações liberadas na integração (sem verificador do app, tudo liberado). */
+export function capabilitiesOf(def: IntegrationDefinition, check?: IntegrationPermissionCheck): IntegrationCapabilities {
+    const can = (action: Parameters<IntegrationPermissionCheck>[0]) => (check ? check(action, def) : true)
+    return { edit: can("edit"), explore: can("explore"), test: can("test"), logs: can("logs"), run: can("run"), reveal: can("reveal") }
+}
+
+/** Lista das integrações; com o verificador do app, só as que quem pediu pode ver. */
+export async function listIntegrations(check?: IntegrationPermissionCheck): Promise<IntegrationListItemDto[]> {
     const registry = await activeRegistry()
-    const defs = registry.all()
+    const defs = check ? registry.all().filter((def) => check("view", def)) : registry.all()
     const statuses = await (await persistence()).statuses.list(defs.map((d) => d.id))
     const statusById = new Map(statuses.map((s) => [s.integrationId, s]))
 
@@ -68,6 +75,7 @@ export async function listIntegrations(): Promise<IntegrationListItemDto[]> {
                 ...(def.kind ? { kind: def.kind } : {}),
                 path: registry.path(def.id),
                 configured: isIntegrationConfigured(def, resolved),
+                capabilities: capabilitiesOf(def, check),
             }
         }),
     )
@@ -106,7 +114,7 @@ function hasCronJobs(def: IntegrationDefinition): boolean {
     return def.publicFields.some((field) => field.kind === "cron-jobs")
 }
 
-export async function getIntegrationDetail(id: string): Promise<IntegrationDetailDto> {
+export async function getIntegrationDetail(id: string, check?: IntegrationPermissionCheck): Promise<IntegrationDetailDto> {
     const def = await requireDefinition(id)
     const store = await persistence()
     const stored = await loadStoredIntegration(id)
@@ -149,6 +157,7 @@ export async function getIntegrationDetail(id: string): Promise<IntegrationDetai
         swaggerUrlManaged: Boolean(def.managedSwaggerPath),
         explorerAuth: def.explorer?.authLabel ?? null,
         cronStates,
+        capabilities: capabilitiesOf(def, check),
     }
 }
 
@@ -156,7 +165,7 @@ export async function getIntegrationDetail(id: string): Promise<IntegrationDetai
  * Aplica o PATCH. Segredos: `set` cifra, `clear` grava `null` (desliga, sem voltar ao ambiente),
  * ausente mantém. A auditoria registra QUAIS segredos mudaram, nunca os valores.
  */
-export async function updateIntegration(id: string, input: IntegrationUpdateInput, actorId: string): Promise<IntegrationDetailDto> {
+export async function updateIntegration(id: string, input: IntegrationUpdateInput, actorId: string, check?: IntegrationPermissionCheck): Promise<IntegrationDetailDto> {
     const def = await requireDefinition(id)
     const stored = await loadStoredIntegration(id)
     const before = buildResolvedIntegration(def, stored)
@@ -248,7 +257,33 @@ export async function updateIntegration(id: string, input: IntegrationUpdateInpu
         if (isActivatable(def) && beforeValues.active !== true && newData.active === true) await runIntegrationEnableHook(def, actorId)
     }
 
-    return getIntegrationDetail(id)
+    return getIntegrationDetail(id, check)
+}
+
+/**
+ * Valor salvo de um campo privado em texto claro (botão "Visualizar" da tela), vindo do banco ou do ambiente.
+ * Chaveiro e segredos gerenciados pela configuração automática nunca são revelados. A auditoria registra quem
+ * revelou, qual campo e a origem — nunca o valor; o log também não leva o valor.
+ */
+export async function revealIntegrationSecret(id: string, key: string, actorId: string): Promise<RevealedSecretDto> {
+    const def = await requireDefinition(id)
+    const field = def.secretFields.find((item) => item.key === key)
+    if (!field) throw new IntegrationUpdateError("Campo privado não encontrado", 404)
+    if (field.keyRing || isCardManagedField(field)) throw new IntegrationUpdateError(`${field.label}: este valor não pode ser exibido`)
+    const resolved = buildResolvedIntegration(def, await loadStoredIntegration(id))
+    if (resolved.secretErrors.includes(key)) throw new IntegrationUpdateError("O valor salvo não pôde ser lido com a chave de criptografia atual", 409)
+    const source = resolved.secretSources[key] ?? "none"
+    const value = (resolved.values as Record<string, unknown>)[key]
+    if (source === "none" || typeof value !== "string") throw new IntegrationUpdateError(`${field.label}: não configurado`, 404)
+    await runtime().audit({
+        userId: actorId,
+        entidade: INTEGRATION_AUDIT_ENTITY,
+        entidadeId: id,
+        acao: "REVELAR_SEGREDO",
+        depois: { campo: key, origem: source },
+    })
+    runtime().logger.info({ integrationId: id, key, source, userId: actorId }, "[integrations] Campo privado revelado")
+    return { value, source }
 }
 
 /** Ações de uma integração ao ser ativada. Falha no gancho não desfaz a ativação. */

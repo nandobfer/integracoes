@@ -1,6 +1,6 @@
 import { persistence } from "./persistence"
 import type { CronJobConfig } from "../core/crons"
-import { isSecondsSchedule, nextRunAt, scheduleSignature, validateSchedule } from "../core/schedule"
+import { isOutsideWindow, isSecondsSchedule, nextRunAt, scheduleSignature, validateSchedule } from "../core/schedule"
 import { CRONS_INTEGRATION_ID, getIntegrationConfig, getInternalBaseUrl } from "./config"
 import { integrationDebug } from "./debug"
 import { runtime } from "./runtime"
@@ -152,6 +152,17 @@ export async function rescheduleJobs(jobs: CronJobConfig[], now: Date = new Date
     }
 }
 
+/**
+ * Execução vencida fora da janela de horário (processo fora do ar, agendador religado ou tick atrasado): não
+ * executa, só adia `nextRunAt` para a próxima ocorrência dentro da janela. Mesmo filtro atômico do lease, sem
+ * gravar `lastRunAt` nem status — adiar não é execução nem falha.
+ */
+async function deferOutsideWindow(job: CronJobConfig, now: Date): Promise<void> {
+    const states = await cronStates()
+    const next = nextRunAt(job.schedule, now)
+    if (await states.defer(job.id, { now, nextRunAt: next })) dbg.step(`"${job.label}" fora da janela: próxima em ${next.toISOString()}`)
+}
+
 async function claimJob(job: CronJobConfig, now: Date): Promise<boolean> {
     const states = await cronStates()
     return states.claim(job.id, { now, lockedUntil: new Date(now.getTime() + leaseMsFor(job)), lockedBy: instance(), due: true, nextRunAt: nextRunAt(job.schedule, now) })
@@ -221,6 +232,10 @@ export async function runJobNow(jobId: string, now: Date = new Date()): Promise<
 /** Sincroniza o estado, reivindica e executa a rotina vencida; `true` quando esta instância executou. */
 async function runDueJob(job: CronJobConfig, now: Date, cronSecret: string | undefined): Promise<boolean> {
     await syncJobState(job, now)
+    if (isOutsideWindow(job.schedule, now)) {
+        await deferOutsideWindow(job, now)
+        return false
+    }
     if (!(await claimJob(job, now))) return false
     const startedAt = Date.now()
     // Rotinas em segundos não poluem o debug a cada execução: só as falhas aparecem.

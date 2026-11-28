@@ -69,7 +69,7 @@ export function AiProvidersTab() {
                                     </span>
                                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
                                 </Link>
-                                <TableAction type="test" onClick={() => setTesting(provider.id)} />
+                                {(provider.capabilities?.test ?? true) && <TableAction type="test" onClick={() => setTesting(provider.id)} />}
                             </motion.li>
                         ))}
                     </motion.ul>

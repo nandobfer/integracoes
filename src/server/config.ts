@@ -108,6 +108,37 @@ function resolveKeyRingSecret(key: string, stored: StoredIntegration | null, int
     return { source: "none" }
 }
 
+/**
+ * Chaveiro em rodízio (`keyRingRotation`): a primeira chave em uso que decifra, na ordem de cadastro. Chaveiro vazio
+ * cai no ambiente; com chaves cadastradas e nenhuma em uso (ou ilegível), o segredo fica vazio.
+ */
+function resolveRotationKeyRingSecret(key: string, env: readonly string[] | undefined, stored: StoredIntegration | null, integrationId: string, errors: string[]): { value?: string; source: SecretSource } {
+    if (!stored?.apiKeys?.length) {
+        const fromEnv = readEnv(env)
+        return fromEnv ? { value: fromEnv, source: "env" } : { source: "none" }
+    }
+    const selected = rotationApiKeysOf(stored)
+    if (selected.length === 0) return { source: "none" }
+    for (const item of selected) {
+        if (!isEncryptedSecret(item.secret)) continue
+        try {
+            const value = runtime().secretBox.decrypt(item.secret)
+            if (value.trim()) return { value, source: "db" }
+        } catch (error) {
+            runtime().logger.error({ integrationId, key, keyId: item.id, err: error instanceof Error ? error.message : error }, "[integrations] Falha ao descriptografar uma chave em uso do chaveiro")
+        }
+    }
+    errors.push(key)
+    return { source: "none" }
+}
+
+/** Chaves em uso de um chaveiro em rodízio (sem principal), na ordem de cadastro (`createdAt`, depois `id`). */
+export function rotationApiKeysOf(stored: Pick<StoredIntegration, "apiKeys" | "selectedApiKeyIds"> | null): StoredApiKey[] {
+    const ids = new Set(stored?.selectedApiKeyIds ?? [])
+    if (ids.size === 0) return []
+    return (stored?.apiKeys ?? []).filter((item) => ids.has(item.id)).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id.localeCompare(b.id))
+}
+
 /** Chave principal do chaveiro (`null` sem chaveiro, sem principal ou com o id inexistente). */
 export function activeApiKeyOf(stored: Pick<StoredIntegration, "apiKeys" | "activeApiKeyId"> | null): StoredApiKey | null {
     if (!stored?.activeApiKeyId) return null
@@ -133,7 +164,11 @@ export function buildResolvedIntegration<Values = Record<string, unknown>>(def: 
     const secretSources: Record<string, SecretSource> = {}
     const secretErrors: string[] = []
     for (const field of def.secretFields) {
-        const { value, source } = field.keyRing ? resolveKeyRingSecret(field.key, stored, def.id, secretErrors) : resolveSecret(field.key, field.env, stored, def.id, secretErrors)
+        const { value, source } = field.keyRing
+            ? field.keyRingRotation
+                ? resolveRotationKeyRingSecret(field.key, field.env, stored, def.id, secretErrors)
+                : resolveKeyRingSecret(field.key, stored, def.id, secretErrors)
+            : resolveSecret(field.key, field.env, stored, def.id, secretErrors)
         values[field.key] = value
         secretSources[field.key] = source
     }
@@ -141,8 +176,10 @@ export function buildResolvedIntegration<Values = Record<string, unknown>>(def: 
     const adapter = serverAdapterFor(def)
     if (adapter?.resolveValues) values = adapter.resolveValues(values)
 
+    // Chaveiro em rodízio: trocar as chaves em uso também muda a versão (clientes em cache se refazem).
+    const rotation = def.secretFields.some((field) => field.keyRing && field.keyRingRotation) ? rotationApiKeysOf(stored).map((item) => item.id) : []
     const version = createHash("sha1")
-        .update(JSON.stringify(values))
+        .update(JSON.stringify(rotation.length ? [values, rotation] : values))
         .digest("hex")
         .slice(0, 12)
 

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../..
 import type { SecretFieldDef } from "../../../index"
 import type { IntegrationDetailDto } from "../../../core/dto"
 import { SecretField } from "../SecretField"
+import { revealIntegrationSecret } from "../../hooks/useIntegrations"
 import { cardMotion, FIELD_GRID, type Draft } from "./draft"
 
 interface SecretFieldsCardProps {
@@ -14,16 +15,20 @@ interface SecretFieldsCardProps {
     draft: Draft
     setDraft: Dispatch<SetStateAction<Draft>>
     readOnly?: boolean
+    /** Mostra o botão "Visualizar" (quem pode editar a integração). */
+    canReveal?: boolean
 }
 
 /** Card "Campos privados": segredos criptografados no servidor. */
-export function SecretFieldsCard({ fields, data, draft, setDraft, readOnly }: SecretFieldsCardProps) {
+export function SecretFieldsCard({ fields, data, draft, setDraft, readOnly, canReveal = false }: SecretFieldsCardProps) {
     return (
         <motion.div {...cardMotion} transition={{ ...cardMotion.transition, delay: 0.1 }}>
             <Card>
                 <CardHeader>
                     <CardTitle className="text-base">Campos privados</CardTitle>
-                    <CardDescription>Criptografados no servidor. O valor salvo nunca é exibido.</CardDescription>
+                    <CardDescription>
+                        {canReveal ? "Criptografados no servidor. Clique no campo para trocar o valor; o olho mostra o valor salvo." : "Criptografados no servidor. O valor salvo não é exibido."}
+                    </CardDescription>
                 </CardHeader>
                 <CardContent className={FIELD_GRID}>
                     {fields.map((field) => (
@@ -35,6 +40,7 @@ export function SecretFieldsCard({ fields, data, draft, setDraft, readOnly }: Se
                             onChange={(action) => setDraft({ ...draft, secrets: { ...draft.secrets, [field.key]: action } })}
                             disabled={readOnly}
                             encryptionAvailable={data.encryptionKeyConfigured}
+                            onReveal={canReveal && !readOnly ? async () => (await revealIntegrationSecret(data.id, field.key)).value : undefined}
                         />
                     ))}
                 </CardContent>

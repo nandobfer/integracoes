@@ -13,6 +13,6 @@ export interface CronsExtraTab {
  * **Rotinas** (lista das rotinas agendadas, com busca) e as abas extras do app (`extraTabs`).
  * Trocar de aba com alterações pede descarte.
  */
-export declare function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, extraTabs }: IntegrationEditorFormProps & {
+export declare function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, readOnly, capabilities, extraTabs }: IntegrationEditorFormProps & {
     extraTabs?: readonly CronsExtraTab[];
 }): import("react").JSX.Element;

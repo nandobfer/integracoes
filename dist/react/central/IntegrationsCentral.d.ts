@@ -1,3 +1,5 @@
+export { IntegrationNotFound };
+import { IntegrationNotFound } from "./IntegrationNotFound";
 /**
  * Central inteira a partir do registro: a lista (`/integracoes`), a página de cada integração e as
  * páginas próprias declaradas pelos adaptadores (`pages`). O app monta UMA página catch-all

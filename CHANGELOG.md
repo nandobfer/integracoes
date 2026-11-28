@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.6.0
+
+- **Permissões por ação na lista e no detalhe:** hook opcional `IntegrationsServerDeps.permissions(request)` (verificador
+  `(action, definition) => boolean`). A lista traz só as integrações que a pessoa vê; o detalhe ganha
+  `capabilities` (`edit`, `explore`, `test`, `logs`, `run`, `reveal`, `FULL_CAPABILITIES` sem o hook), calculadas no
+  servidor. O editor recebe `readOnly` e `capabilities` (`IntegrationEditorFormProps`); a lista esconde teste e logs de
+  quem não pode e o `CronJobsCard` aceita `canRun`.
+- **Revelar campo privado:** ação `reveal` (padrão: a de `edit`) e `POST /:id/secrets/:key/reveal`, com o valor do
+  banco ou do ambiente, `Cache-Control: no-store`, auditoria `REVELAR_SEGREDO` e log sem o valor; campos `managed` e de
+  chaveiro são recusados. `SecretValueInput`: o campo inteiro abre a edição (Enter/Espaço, foco e cursor no fim) e o
+  olho ("Visualizar"/"Ocultar") mostra o valor só no estado do componente.
+- **404 do app:** `slots.notFound` no `IntegrationsProvider` (`IntegrationNotFound` como padrão).
+- **Abas no caminho do app:** `tabRoute` no `IntegrationsProvider` (hook do app para a aba da integração; subcaminho
+  depois da aba cai na página da integração).
+- **Chaveiro em rodízio:** `SecretFieldDef.keyRingRotation` (sem chave principal: vale a primeira chave em uso pela
+  ordem de cadastro; vazio cai no ambiente; cadastradas sem uso deixam o segredo vazio).
+- **Janela de horário nas rotinas:** `schedule.window` (`start`/`end`), aplicada pelo agendador (operação de
+  persistência `cronStates.defer`) e editada no `ScheduleEditor`/`CronJobsEditor`.
+- **Rotas de adaptador com `*`** no fim do caminho (resto em `params["*"]`, sem decodificar) para proxies.
+- `IntegrationsServerDeps.configCacheTtlMs` (validade do cache das configurações; `0` relê sempre).
+- `DetailHeader`/`DetailActions` exportados para os editores do app e `parentId` no `IntegrationList`.
+- **Quebra:** a UI usa o pacote único `radix-ui` (dependência de par) no lugar dos `@radix-ui/react-*` separados.
+
 ## 0.5.0
 
 - **Integração Gotenberg (PDF)** (`/gotenberg` e `/gotenberg/server`): `gotenbergIntegration()` (id `gotenberg`,

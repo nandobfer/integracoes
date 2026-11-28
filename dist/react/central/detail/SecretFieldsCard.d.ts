@@ -8,7 +8,9 @@ interface SecretFieldsCardProps {
     draft: Draft;
     setDraft: Dispatch<SetStateAction<Draft>>;
     readOnly?: boolean;
+    /** Mostra o botão "Visualizar" (quem pode editar a integração). */
+    canReveal?: boolean;
 }
 /** Card "Campos privados": segredos criptografados no servidor. */
-export declare function SecretFieldsCard({ fields, data, draft, setDraft, readOnly }: SecretFieldsCardProps): import("react").JSX.Element;
+export declare function SecretFieldsCard({ fields, data, draft, setDraft, readOnly, canReveal }: SecretFieldsCardProps): import("react").JSX.Element;
 export {};

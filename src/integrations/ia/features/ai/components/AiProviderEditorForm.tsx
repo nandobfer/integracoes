@@ -50,7 +50,7 @@ const USAGE_TAB: IntegrationTabDef<string> = { id: "consumo", label: "Consumo", 
  * provedor informa); OpenCode Go e Command Code mostram também a assinatura. Trocar de aba com
  * alterações pede descarte.
  */
-export function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, providerTabs = {} }: IntegrationEditorFormProps & AiProviderPageOptions) {
+export function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, readOnly, capabilities, providerTabs = {} }: IntegrationEditorFormProps & AiProviderPageOptions) {
     const provider = aiProviderOfIntegration(def.id)
     const extras = useMemo(() => (provider && !isCustomAiProviderId(provider.id) ? (providerTabs[provider.id] ?? []) : []), [provider, providerTabs])
     const tabs = useMemo<IntegrationTabDef<string>[]>(() => {
@@ -79,7 +79,7 @@ export function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pendin
             className="flex min-w-0 flex-col gap-6"
             onSubmit={(event) => {
                 event.preventDefault()
-                if (tab === "configuracao" && dirty) void onSave()
+                if (tab === "configuracao" && dirty && !readOnly) void onSave()
             }}
         >
             <DetailHeader def={def} data={data} hasAnySecret={def.secretFields.length > 0} />
@@ -88,9 +88,9 @@ export function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pendin
                     <>
                         {provider && isCustomAiProviderId(provider.id) && <CustomProviderCard providerId={provider.id} />}
                         {keyRingProvider && provider && <ApiKeysCard provider={keyRingProvider} providerName={provider.name} />}
-                        {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} />}
-                        {regularFields.length > 0 && <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} />}
-                        <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />
+                        {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} readOnly={readOnly} canReveal={capabilities.reveal} />}
+                        {regularFields.length > 0 && <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} readOnly={readOnly} />}
+                        {!readOnly && <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />}
                     </>
                 )}
                 {tab === "modelos" && provider && <AiModelsCard provider={provider.id} dirty={dirty} />}

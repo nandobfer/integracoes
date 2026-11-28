@@ -12,13 +12,14 @@ export function defaultCronJobs() {
 }
 /**
  * Rotinas internas são do código (não se criam nem se removem na tela, só se ligam/desligam): as que
- * faltam na lista salva entram com o padrão, para uma rotina nova aparecer também em quem já salvou.
+ * faltam na lista salva entram com o padrão, para uma rotina nova aparecer também em quem já salvou; as internas salvas
+ * que nenhuma integração declara mais (rotina removida do código) saem da lista.
  */
 export function withBuiltInJobs(jobs) {
     const defaults = defaultCronJobs();
     if (!Array.isArray(jobs))
         return defaults;
-    const saved = jobs;
+    const saved = jobs.filter((item) => item.kind !== "internal" || defaults.some((job) => job.id === item.id));
     const missing = defaults.filter((job) => job.kind === "internal" && !saved.some((item) => item.id === job.id));
     return missing.length ? [...saved, ...missing] : saved;
 }

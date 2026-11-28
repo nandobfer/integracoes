@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 /** Parâmetro da URL com a aba ativa da página da integração. */
 export const TAB_PARAM = "aba";
 const TAB_CHANGE_EVENT = "integration-tab-change";
@@ -52,12 +52,25 @@ function subscribe(onChange) {
 }
 const getSnapshot = () => window.location.search;
 const getServerSnapshot = () => "";
+const TabRouteContext = createContext({ hook: null, basePath: null });
+/** Uso interno: o provider entrega o roteador do app e a página da integração entrega o caminho dela. */
+export const IntegrationTabRouteProvider = TabRouteContext.Provider;
+export function useIntegrationTabRoute() {
+    return useContext(TabRouteContext);
+}
 /**
  * Aba ativa com a URL como fonte única (`?aba=…`, padrão omitida, `history.replaceState`). Trocar
  * de aba com alterações não salvas pede "Descartar alterações?" (`pendingTab` até confirmar).
- * Copiado do Orquestrador WhatsApp do CRM, genérico.
+ * Com o roteador de abas do app (`IntegrationsProvider.tabRoute`), as abas do nível padrão (`?aba=`) seguem o
+ * formato dele (ex.: no caminho). Copiado do Orquestrador WhatsApp do CRM, genérico.
  */
 export function useIntegrationTab(tabs, fallback, hasChanges, discard, param = TAB_PARAM, aliases) {
+    const route = useIntegrationTabRoute();
+    // O roteador do app vale só para o nível padrão e dentro da página de uma integração (fixo por toda a vida do componente).
+    const useTab = param === TAB_PARAM && route.hook && route.basePath ? route.hook : useQueryTab;
+    return useTab({ basePath: route.basePath ?? "", tabs, fallback, hasChanges, discard, aliases, param });
+}
+function useQueryTab({ tabs, fallback, hasChanges, discard, param = TAB_PARAM, aliases }) {
     const search = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
     const tab = parseTab(search, tabs, fallback, param, aliases);
     useEffect(() => {

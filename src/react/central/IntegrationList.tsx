@@ -20,19 +20,17 @@ import { IntegrationRowActions } from "./IntegrationRowActions"
  * integração), com os botões "Testar conexão" e "Logs de debug" fora do link. Mesmo desenho do card
  * dos provedores de IA (`AiProvidersTab`).
  */
-export function IntegrationList() {
-    const { integrations, isLoading, isError } = useTopLevelIntegrations()
-    // Integrações futuras: só a linha informativa, sem status, teste, debug nem edição.
+export function IntegrationList({ parentId }: { parentId?: string } = {}) {
+    const { integrations, isLoading, isError } = useTopLevelIntegrations(parentId)
+    // Integrações futuras: só a linha informativa, sem status, teste, debug nem edição (só na lista principal).
     const registry = useIntegrationsRegistry()
-    const inDevelopment = registry.inDevelopment()
+    const inDevelopment = parentId ? [] : registry.inDevelopment()
     const dialogs = useIntegrationActionDialogs()
 
     return (
         <div className="flex flex-col gap-6">
-            <CadastroHeader
-                title="Integrações"
-                description="Serviços usados pelo app: status da conexão, configuração e logs de debug"
-            />
+            {/* Dentro da página da mãe (`parentId`), só a lista das filhas. */}
+            {!parentId && <CadastroHeader title="Integrações" description="Serviços usados pelo app: status da conexão, configuração e logs de debug" />}
 
             <CadastroTableCard>
                 {isLoading ? (
@@ -72,7 +70,12 @@ export function IntegrationList() {
                                     </span>
                                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
                                 </Link>
-                                <IntegrationRowActions onTest={() => dialogs.openTest(integration.id)} onDebug={() => dialogs.openDebug(integration.id)} />
+                                <IntegrationRowActions
+                                    onTest={() => dialogs.openTest(integration.id)}
+                                    onDebug={() => dialogs.openDebug(integration.id)}
+                                    canTest={integration.capabilities?.test ?? true}
+                                    canLogs={integration.capabilities?.logs ?? true}
+                                />
                             </motion.li>
                         ))}
                         {inDevelopment.map((item) => (

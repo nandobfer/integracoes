@@ -5,7 +5,7 @@ import { apiErrorMessage, integrationsApi, isRealtimeAvailable } from "../runtim
 import { clientDefinition, rememberDefinition } from "../provider"
 import type { IntegrationId } from "../../index"
 import type { IntegrationUpdateInput } from "../../core/schemas"
-import type { IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto } from "../../core/dto"
+import type { IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto, RevealedSecretDto } from "../../core/dto"
 
 export const INTEGRATIONS_QUERY_KEY = "integrations"
 export const integrationsListKey = [INTEGRATIONS_QUERY_KEY, "list"] as const
@@ -99,6 +99,15 @@ export function useUpdateIntegration(id: IntegrationId) {
             void queryClient.invalidateQueries({ queryKey: integrationsListKey })
         },
     })
+}
+
+/**
+ * Valor salvo de um campo privado, buscado na hora (botão "Visualizar"). Fica fora do cache do TanStack Query de
+ * propósito: o valor vive só no estado do campo enquanto ele está na tela.
+ */
+export async function revealIntegrationSecret(id: IntegrationId, key: string): Promise<RevealedSecretDto> {
+    const { data } = await integrationsApi().post<{ data: RevealedSecretDto }>(`/integrations/${encodeURIComponent(id)}/secrets/${encodeURIComponent(key)}/reveal`)
+    return data.data
 }
 
 export interface CronJobRunResult {

@@ -4,6 +4,7 @@ import type { IntegrationRegistry } from "../core/registry";
 import type { IntegrationClientAdapter, IntegrationsSlots } from "./adapter";
 import { type IntegrationsHttpClient, type IntegrationsRealtimeClient } from "./runtime";
 import type { TextareaProps } from "./ui/textarea";
+import { type IntegrationTabRouteHook } from "./central/tabs/useIntegrationTab";
 export interface IntegrationsUiOverrides {
     /** Campo de texto longo (ex.: o do app com modo Vim). */
     Textarea?: ComponentType<TextareaProps>;
@@ -19,6 +20,8 @@ export interface IntegrationsContextValue {
     slots: IntegrationsSlots;
     ui: IntegrationsUiOverrides;
     icons: IntegrationIcons;
+    /** Roteador de abas do app (`null`: abas em `?aba=`). */
+    tabRoute: IntegrationTabRouteHook | null;
 }
 export interface IntegrationsProviderProps {
     registry: IntegrationRegistry;
@@ -34,12 +37,19 @@ export interface IntegrationsProviderProps {
     ui?: IntegrationsUiOverrides;
     /** Ícones pelo nome declarado nas definições (`icon`). */
     icons?: IntegrationIcons;
+    /**
+     * Roteador das abas das páginas de integração (padrão: `?aba=`). Com ele, a aba segue o formato do app (ex.: no
+     * caminho, `/integracoes/<id>/<aba>`) e todo subcaminho de uma integração sem página própria abre a página dela.
+     */
+    tabRoute?: IntegrationTabRouteHook;
     children: ReactNode;
 }
 export declare function rememberDefinition(def: IntegrationDefinition): void;
 /** Definição pelo id: a do registro do app ou a recebida da API. */
 export declare function clientDefinition(id: string): IntegrationDefinition | undefined;
-export declare function IntegrationsProvider({ registry, clients, api, apiBasePath, realtime, appChannel, slots, ui, icons, children }: IntegrationsProviderProps): import("react").JSX.Element;
+export declare function IntegrationsProvider({ registry, clients, api, apiBasePath, realtime, appChannel, slots, ui, icons, tabRoute, children }: IntegrationsProviderProps): import("react").JSX.Element;
+/** Caminho da página de uma integração (inclusive as criadas em tempo de execução, pela `path` da definição). */
+export declare function integrationPagePath(registry: IntegrationRegistry, def: Pick<IntegrationDefinition, "id" | "path">): string;
 export declare function useIntegrationsContext(): IntegrationsContextValue;
 /** Overrides de UI sem exigir o provider (componentes da biblioteca usados fora da central). */
 export declare function useIntegrationsUi(): IntegrationsUiOverrides;

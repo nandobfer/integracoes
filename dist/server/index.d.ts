@@ -19,7 +19,7 @@ export { handleIntegrationsRequest, nextIntegrationsHandlers, json, ok as jsonOk
 export { ExplorerError, executeExplorerOperation, getExplorerSpec } from "./openapi/explorer-service";
 export { resolveExplorerTarget, type ResolvedExplorerTarget } from "./openapi/adapters";
 export { OpenApiSpecError, parseOpenApiSpec } from "./openapi/parser";
-export { loadOpenApiSpec } from "./openapi/spec-source";
+export { findSpecUrlCandidates, loadOpenApiSpec } from "./openapi/spec-source";
 /**
  * Instância da central no servidor. Chame UMA vez por processo (ex.: `src/lib/integrations/runtime.ts`)
  * com as dependências do app. Devolve as funções já tipadas pelo mapa de valores do app.

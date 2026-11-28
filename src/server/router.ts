@@ -5,7 +5,7 @@ import type { IntegrationTestEvent } from "../core/dto"
 import type { HttpMethod, IntegrationRoute, IntegrationRouteContext } from "./adapter"
 import { getDefinition } from "./registry-runtime"
 import { runtime, type IntegrationAction } from "./runtime"
-import { getIntegrationDetail, IntegrationUpdateError, INTEGRATION_AUDIT_ENTITY, listIntegrationLogs, listIntegrations, updateIntegration } from "./service"
+import { getIntegrationDetail, IntegrationUpdateError, INTEGRATION_AUDIT_ENTITY, listIntegrationLogs, listIntegrations, revealIntegrationSecret, updateIntegration } from "./service"
 import { runIntegrationTest } from "./test-runner"
 import { isDomainError } from "./services"
 import { ExplorerError, executeExplorerOperation, getExplorerSpec } from "./openapi/explorer-service"
@@ -29,6 +29,11 @@ export const ok = (data: unknown, extra: Record<string, unknown> = {}) => json({
 export const fail = (error: string, status = 400, extra: Record<string, unknown> = {}) => json({ success: false, error, ...extra }, status)
 
 const notFound = () => fail("Integração não encontrada", 404)
+
+/** Verificador do app para a requisição (`permissions`); sem ele, tudo liberado. */
+async function permissionCheck(request: Request) {
+    return runtime().permissions?.(request)
+}
 
 function logRouteError(route: string, method: string, error: unknown) {
     runtime().logger.error({ err: error, route, method }, "[integrations] Erro na rota")
@@ -63,9 +68,9 @@ const BUILTIN_ROUTES: IntegrationRoute[] = [
         method: "GET",
         path: "",
         action: "view",
-        async handler() {
+        async handler({ request }) {
             try {
-                return ok(await listIntegrations())
+                return ok(await listIntegrations(await permissionCheck(request)))
             } catch (error) {
                 logRouteError("/api/integrations", "GET", error)
                 return fail("Erro ao listar integrações", 500)
@@ -76,9 +81,9 @@ const BUILTIN_ROUTES: IntegrationRoute[] = [
         method: "GET",
         path: ":id",
         action: "view",
-        async handler({ params }) {
+        async handler({ params, request }) {
             try {
-                return ok(await getIntegrationDetail(params.id!))
+                return ok(await getIntegrationDetail(params.id!, await permissionCheck(request)))
             } catch (error) {
                 logRouteError("/api/integrations/[id]", "GET", error)
                 return fail("Erro ao carregar a integração", 500)
@@ -95,12 +100,28 @@ const BUILTIN_ROUTES: IntegrationRoute[] = [
                 const body = await request.json().catch(() => null)
                 const parsed = buildIntegrationUpdateSchema(def).safeParse(body)
                 if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Dados inválidos", 400, { code: "VALIDATION_ERROR", details: parsed.error.issues })
-                const data = await updateIntegration(def.id, parsed.data as IntegrationUpdateInput, actor.id)
+                const data = await updateIntegration(def.id, parsed.data as IntegrationUpdateInput, actor.id, await permissionCheck(request))
                 return json({ success: true, data, message: "Integração salva" })
             } catch (error) {
                 if (error instanceof IntegrationUpdateError) return fail(error.message, error.status)
                 logRouteError("/api/integrations/[id]", "PATCH", error)
                 return fail("Erro ao salvar a integração", 500)
+            }
+        },
+    },
+    {
+        method: "POST",
+        path: ":id/secrets/:key/reveal",
+        action: "reveal",
+        async handler({ params, actor }) {
+            try {
+                const data = await revealIntegrationSecret(params.id!, params.key!, actor.id)
+                // O valor revelado nunca fica em cache de navegador ou proxy.
+                return Response.json({ success: true, data }, { headers: { "Cache-Control": "no-store, max-age=0", Pragma: "no-cache" } })
+            } catch (error) {
+                if (error instanceof IntegrationUpdateError) return fail(error.message, error.status)
+                logRouteError("/api/integrations/[id]/secrets/[key]/reveal", "POST", error)
+                return fail("Erro ao exibir o campo privado", 500)
             }
         },
     },
@@ -225,10 +246,17 @@ function splitPath(path: string): string[] {
     return path.split("/").filter(Boolean)
 }
 
+/**
+ * `:nome` casa um segmento; `*` no FIM casa um ou mais segmentos restantes (em `params["*"]`, unidos por `/` e SEM
+ * decodificar, para um proxy distinguir `%2F` de `/`) — ex.: `engramind/universo/*`.
+ */
 function matchPath(pattern: string[], segments: string[]): Record<string, string> | null {
-    if (pattern.length !== segments.length) return null
+    const splat = pattern[pattern.length - 1] === "*"
+    const fixed = splat ? pattern.length - 1 : pattern.length
+    if (splat ? segments.length <= fixed : pattern.length !== segments.length) return null
     const params: Record<string, string> = {}
-    for (let index = 0; index < pattern.length; index++) {
+    if (splat) params["*"] = segments.slice(fixed).join("/")
+    for (let index = 0; index < fixed; index++) {
         const part = pattern[index]!
         const value = segments[index]!
         if (part.startsWith(":")) params[part.slice(1)] = decodeURIComponent(value)
@@ -239,7 +267,7 @@ function matchPath(pattern: string[], segments: string[]): Record<string, string
 
 /** Rotas estáticas antes das com parâmetro (`github/links` vence `:id/logs`). */
 function specificity(path: string): number[] {
-    return splitPath(path).map((part) => (part.startsWith(":") ? 0 : 1))
+    return splitPath(path).map((part) => (part.startsWith(":") || part === "*" ? 0 : 1))
 }
 
 function compareSpecificity(a: number[], b: number[]): number {

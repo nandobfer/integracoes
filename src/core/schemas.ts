@@ -12,19 +12,26 @@ import { isValidPusherClientUrls, isValidPusherUrl } from "./pusher-url"
 
 const TIME = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Horário inválido (HH:mm)")
 
+/** Janela de horário opcional (`start`/`end`, HH:mm em Brasília); as regras ficam em `validateSchedule`. */
+const windowSchema = z.object({ start: TIME, end: TIME }).optional()
+
 export const scheduleSchema: z.ZodType<Schedule> = z
     .discriminatedUnion("type", [
         // Intervalo em minutos ou, só nas rotinas, em segundos (`seconds`, mínimo 10): exatamente um dos dois.
         z
-            .object({ type: z.literal("interval"), minutes: z.number().int().optional(), seconds: z.number().int().optional() })
+            .object({ type: z.literal("interval"), minutes: z.number().int().optional(), seconds: z.number().int().optional(), window: windowSchema })
             .refine((value) => (value.minutes === undefined) !== (value.seconds === undefined), "Informe o intervalo em minutos ou em segundos"),
-        z.object({ type: z.literal("daily"), time: TIME }),
-        z.object({ type: z.literal("weekly"), days: z.array(z.number().int()), time: TIME }),
-        z.object({ type: z.literal("monthly"), day: z.number().int(), time: TIME }),
+        z.object({ type: z.literal("daily"), time: TIME, window: windowSchema }),
+        z.object({ type: z.literal("weekly"), days: z.array(z.number().int()), time: TIME, window: windowSchema }),
+        z.object({ type: z.literal("monthly"), day: z.number().int(), time: TIME, window: windowSchema }),
     ])
     .transform((value): Schedule => {
-        if (value.type !== "interval") return value
-        return value.seconds !== undefined ? { type: "interval", seconds: value.seconds } : { type: "interval", minutes: value.minutes ?? 0 }
+        // Sem janela, a chave não aparece (o "Executar agora" compara as rotinas por JSON).
+        const { window, ...rest } = value
+        const range = window ? { window } : {}
+        if (rest.type !== "interval") return { ...rest, ...range } as Schedule
+        if (rest.seconds !== undefined) return window ? ({ type: "interval", seconds: rest.seconds, window } as unknown as Schedule) : { type: "interval", seconds: rest.seconds }
+        return { type: "interval", minutes: rest.minutes ?? 0, ...range }
     })
     .superRefine((schedule, ctx) => {
         const error = validateSchedule(schedule)

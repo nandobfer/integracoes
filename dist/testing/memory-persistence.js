@@ -187,6 +187,15 @@ export function memoryPersistence(initial = {}) {
                 Object.assign(current, { lockedUntil, lockedBy, lastRunAt: now, ...(nextRunAt ? { nextRunAt } : {}) });
                 return true;
             },
+            async defer(jobId, { now, nextRunAt }) {
+                const current = state.cronStates.get(jobId);
+                if (!current?.nextRunAt || current.nextRunAt.getTime() > now.getTime())
+                    return false;
+                if (current.lockedUntil && current.lockedUntil.getTime() > now.getTime())
+                    return false;
+                current.nextRunAt = nextRunAt;
+                return true;
+            },
             async finish(jobId, lockedBy, result) {
                 const current = state.cronStates.get(jobId);
                 if (!current || current.lockedBy !== lockedBy)

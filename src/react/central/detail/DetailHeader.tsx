@@ -17,14 +17,16 @@ interface DetailHeaderProps {
     def: IntegrationDef
     data: IntegrationDetailDto
     hasAnySecret: boolean
+    /** Destino e rótulo do voltar (padrão: a integração-mãe ou a lista). */
+    back?: { href: string; label: string }
 }
 
 /** Cabeçalho (voltar, nome, status, última alteração, botão dos logs de debug à direita) e aviso de chave de criptografia ausente. */
-export function DetailHeader({ def, data, hasAnySecret }: DetailHeaderProps) {
+export function DetailHeader({ def, data, hasAnySecret, back: customBack }: DetailHeaderProps) {
     // Integração-filha (ex.: provedor de IA) volta para a página da mãe.
     const registry = useIntegrationsRegistry()
     const parentName = useIntegrationName(def.parent ?? "")
-    const back = def.parent ? { href: registry.path(def.parent), label: `Voltar para ${parentName}` } : { href: registry.basePath, label: "Voltar para Integrações" }
+    const back = customBack ?? (def.parent ? { href: registry.path(def.parent), label: `Voltar para ${parentName}` } : { href: registry.basePath, label: "Voltar para Integrações" })
     return (
         <>
             <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="flex items-start gap-3">

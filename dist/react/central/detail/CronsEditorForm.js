@@ -9,6 +9,7 @@ import { ApiDocsCard } from "./ApiDocsCard.js";
 import { CronJobsCard } from "./CronJobsCard.js";
 import { DetailActions } from "./DetailActions.js";
 import { DetailHeader } from "./DetailHeader.js";
+import { hasApiDocs } from "./EditorForm.js";
 import { PublicFieldsCard } from "./PublicFieldsCard.js";
 import { SecretFieldsCard } from "./SecretFieldsCard.js";
 import { IntegrationTabs } from "../tabs/IntegrationTabs.js";
@@ -22,7 +23,7 @@ const BASE_TABS = [
  * **Rotinas** (lista das rotinas agendadas, com busca) e as abas extras do app (`extraTabs`).
  * Trocar de aba com alterações pede descarte.
  */
-export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, extraTabs = [] }) {
+export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, readOnly, capabilities, extraTabs = [] }) {
     const tabs = useMemo(() => [...BASE_TABS, ...extraTabs.map(({ id, label, icon }) => ({ id, label, icon }))], [extraTabs]);
     const tabIds = useMemo(() => tabs.map((item) => item.id), [tabs]);
     const { tab, requestTab, pendingTab, confirmDiscard, cancelDiscard } = useIntegrationTab(tabIds, "geral", dirty, onUndo);
@@ -48,7 +49,7 @@ export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, on
     const jobsField = def.publicFields.find((field) => field.kind === "cron-jobs");
     return (_jsxs(motion.form, { initial: { opacity: 0, x: -24 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -24 }, transition: { duration: 0.22, ease: "easeOut" }, className: "flex min-w-0 flex-col gap-6", onSubmit: (event) => {
             event.preventDefault();
-            if (dirty)
+            if (dirty && !readOnly)
                 void onSave();
-        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), slots.cronsNotice, _jsxs(IntegrationTabs, { tabs: tabs, active: tab, onSelect: requestTab, pendingTab: pendingTab, onConfirmDiscard: confirmDiscard, onCancelDiscard: cancelDiscard, label: "Se\u00E7\u00F5es da integra\u00E7\u00E3o Crons", children: [tab === "geral" && (_jsxs(_Fragment, { children: [regularFields.length > 0 && _jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic }), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft }), _jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: dirty, onExplore: onExplore ?? (() => undefined) }), _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] })), tab === "rotinas" && (_jsxs(_Fragment, { children: [jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, canRun: true, hiddenJobIds: hiddenJobIds })), _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] })), extraTabs.map(({ id, component: Tab }) => (tab === id ? _jsx(Tab, {}, id) : null))] })] }, "form"));
+        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), slots.cronsNotice, _jsxs(IntegrationTabs, { tabs: tabs, active: tab, onSelect: requestTab, pendingTab: pendingTab, onConfirmDiscard: confirmDiscard, onCancelDiscard: cancelDiscard, label: "Se\u00E7\u00F5es da integra\u00E7\u00E3o Crons", children: [tab === "geral" && (_jsxs(_Fragment, { children: [regularFields.length > 0 && _jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic, readOnly: readOnly }), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft, readOnly: readOnly, canReveal: capabilities.reveal }), hasApiDocs(def) && _jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: dirty, readOnly: readOnly, canExplore: capabilities.explore, onExplore: onExplore ?? (() => undefined) }), !readOnly && _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] })), tab === "rotinas" && (_jsxs(_Fragment, { children: [jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, readOnly: readOnly, canRun: capabilities.run, hiddenJobIds: hiddenJobIds })), !readOnly && _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] })), extraTabs.map(({ id, component: Tab }) => (tab === id ? _jsx(Tab, {}, id) : null))] })] }, "form"));
 }

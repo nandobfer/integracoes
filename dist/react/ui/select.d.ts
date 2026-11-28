@@ -1,5 +1,5 @@
 import * as React from "react";
-import * as SelectPrimitive from "@radix-ui/react-select";
+import { Select as SelectPrimitive } from "radix-ui";
 /**
  * Dentro de um `<form>`, o Radix espelha o valor num `<select>` nativo oculto e dispara
  * `onValueChange("")` quando o valor controlado muda antes de a opção existir (ex.: `form.reset`

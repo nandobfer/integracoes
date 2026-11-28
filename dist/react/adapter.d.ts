@@ -1,6 +1,6 @@
 import type { ComponentType, Dispatch, ReactNode, SetStateAction } from "react";
 import type { IntegrationDefinition } from "../core/definition";
-import type { IntegrationDetailDto } from "../core/dto";
+import type { IntegrationCapabilities, IntegrationDetailDto } from "../core/dto";
 import type { Draft } from "./central/detail/draft";
 /**
  * Contrato de adaptador — parte de CLIENTE. Liga-se à definição pura pelo `id` (ou pelo `kind`) e só
@@ -17,6 +17,10 @@ export interface IntegrationEditorFormProps {
     onSave: () => Promise<boolean>;
     onUndo: () => void;
     onExplore?: () => void;
+    /** Sem permissão de editar: os campos ficam desabilitados e as ações de salvar somem. */
+    readOnly: boolean;
+    /** Ações liberadas a quem abriu a página (`data.capabilities`, tudo liberado quando o app não informa). */
+    capabilities: IntegrationCapabilities;
 }
 export interface IntegrationPageProps {
     /** Parâmetros do subcaminho (`centrais/:id` → `params.id`). */
@@ -46,4 +50,9 @@ export declare function extendIntegrationClient(adapter: IntegrationClientAdapte
 export interface IntegrationsSlots {
     /** Aviso exibido no topo das rotinas (ex.: prévia sem agendador automático). */
     cronsNotice?: ReactNode;
+    /**
+     * Integração inexistente ou sem acesso (caminho desconhecido ou detalhe recusado): o app pode mostrar a própria
+     * página 404 genérica, sem revelar se a integração existe.
+     */
+    notFound?: ReactNode;
 }

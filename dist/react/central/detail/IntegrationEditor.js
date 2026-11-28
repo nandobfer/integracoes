@@ -9,7 +9,9 @@ import { buildIntegrationUpdateSchema } from "../../../core/schemas.js";
 import { integrationErrorMessage, useUpdateIntegration } from "../../hooks/useIntegrations.js";
 import { useScrollViewportHeight } from "../../hooks/useScrollViewportHeight.js";
 import { useMediaQuery } from "../../hooks/useMediaQuery.js";
-import { clientDefinition, useClientAdapter, useIntegrationsRegistry } from "../../provider.js";
+import { FULL_CAPABILITIES } from "../../../core/dto.js";
+import { clientDefinition, integrationPagePath, useClientAdapter, useIntegrationsContext } from "../../provider.js";
+import { IntegrationTabRouteProvider } from "../tabs/useIntegrationTab.js";
 import { buildIntegrationPatch, draftFrom } from "./draft.js";
 import { EditorForm } from "./EditorForm.js";
 import { ExplorerPane } from "./ExplorerPane.js";
@@ -20,9 +22,11 @@ import { useLogsMaximized } from "./useLogsMaximized.js";
 export function IntegrationEditor({ id, data }) {
     // A definição vem da API (vale também para as integrações criadas em tempo de execução); sem ela,
     // a do registro do app.
-    const registry = useIntegrationsRegistry();
+    const { registry, tabRoute } = useIntegrationsContext();
     const def = (data.definition ?? registry.get(id) ?? clientDefinition(id));
+    const tabRouteValue = useMemo(() => ({ hook: tabRoute, basePath: integrationPagePath(registry, def) }), [tabRoute, registry, def]);
     const Editor = useClientAdapter(def)?.editor ?? EditorForm;
+    const capabilities = data.capabilities ?? FULL_CAPABILITIES;
     const mutation = useUpdateIntegration(id);
     const [draft, setDraft] = useState(() => draftFrom(data));
     // Explorador substitui o formulário na coluna da esquerda (o debug segue à direita).
@@ -43,7 +47,7 @@ export function IntegrationEditor({ id, data }) {
     // Debug ocupa exatamente a área visível do <main> rolável: a última linha sempre aparece.
     const debugHeight = useScrollViewportHeight(gridRef, columnOpen);
     const { logsCardRef, logsMaximized, setLogsMaximized } = useLogsMaximized(columnOpen);
-    const debugToggle = useMemo(() => ({ available: true, open: debugOpen, toggle: () => setDebugOpen((open) => !open), panelId }), [debugOpen, panelId]);
+    const debugToggle = useMemo(() => ({ available: capabilities.logs, open: debugOpen, toggle: () => setDebugOpen((open) => !open), panelId }), [capabilities.logs, debugOpen, panelId]);
     const patch = useMemo(() => buildIntegrationPatch(def.publicFields, data, draft), [data, def.publicFields, draft]);
     const dirty = Object.keys(patch).length > 0;
     /** Salva o rascunho; `true` se salvou. */
@@ -70,5 +74,5 @@ export function IntegrationEditor({ id, data }) {
             return false;
         }
     };
-    return (_jsxs(IntegrationDebugToggleProvider, { value: debugToggle, children: [_jsxs("div", { ref: gridRef, className: cn("grid items-start gap-6", columnOpen && "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"), children: [_jsx(AnimatePresence, { mode: "wait", initial: false, children: exploring && data.swaggerUrl ? (_jsx(ExplorerPane, { id: id, integrationName: def.name, swaggerUrl: data.swaggerUrl, onBack: () => setExploring(false) }, "explorer")) : (_jsx(Editor, { def: def, data: data, draft: draft, setDraft: setDraft, dirty: dirty, pending: mutation.isPending, onSave: save, onUndo: () => setDraft(draftFrom(data)), onExplore: () => setExploring(true) }, "form")) }), _jsx(LogsPanel, { id: id, visible: columnOpen, debugHeight: debugHeight, logsCardRef: logsCardRef, maximized: logsMaximized, onMaximizedChange: setLogsMaximized, onClose: () => setDebugOpen(false), panelId: panelId })] }), _jsx(IntegrationDebugDialog, { integrationId: debugOpen && narrow ? id : null, onOpenChange: (open) => !open && setDebugOpen(false) })] }));
+    return (_jsx(IntegrationTabRouteProvider, { value: tabRouteValue, children: _jsxs(IntegrationDebugToggleProvider, { value: debugToggle, children: [_jsxs("div", { ref: gridRef, className: cn("grid items-start gap-6", columnOpen && "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"), children: [_jsx(AnimatePresence, { mode: "wait", initial: false, children: exploring && data.swaggerUrl ? (_jsx(ExplorerPane, { id: id, integrationName: def.name, swaggerUrl: data.swaggerUrl, onBack: () => setExploring(false) }, "explorer")) : (_jsx(Editor, { def: def, data: data, draft: draft, setDraft: setDraft, dirty: dirty, pending: mutation.isPending, onSave: save, onUndo: () => setDraft(draftFrom(data)), onExplore: () => setExploring(true), readOnly: !capabilities.edit, capabilities: capabilities }, "form")) }), _jsx(LogsPanel, { id: id, visible: columnOpen, debugHeight: debugHeight, logsCardRef: logsCardRef, maximized: logsMaximized, onMaximizedChange: setLogsMaximized, onClose: () => setDebugOpen(false), panelId: panelId })] }), _jsx(IntegrationDebugDialog, { integrationId: debugOpen && narrow ? id : null, onOpenChange: (open) => !open && setDebugOpen(false) })] }) }));
 }

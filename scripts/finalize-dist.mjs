@@ -44,7 +44,7 @@ function kindsOf(file, stack = new Set()) {
             const target = resolveSource(resolve(dirname(file), spec))
             if (target) for (const kind of kindsOf(target, next)) found.add(kind)
         } else if (spec.startsWith("node:") || spec.startsWith("@ai-sdk/") || spec.startsWith("@aws-sdk/") || SERVER_PACKAGES.has(spec)) found.add("server")
-        else if (CLIENT_PACKAGES.has(spec) || /^(@radix-ui|@dnd-kit|next\/link|next\/navigation|@tanstack\/react-virtual|@xterm\/)/.test(spec)) found.add("client")
+        else if (CLIENT_PACKAGES.has(spec) || /^(@radix-ui|radix-ui$|@dnd-kit|next\/link|next\/navigation|@tanstack\/react-virtual|@xterm\/)/.test(spec)) found.add("client")
     }
     kinds.set(file, found)
     return found

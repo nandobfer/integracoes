@@ -47,7 +47,7 @@ const exemploDetail = {
 
 const PlugIcon = (props: { className?: string }) => <svg data-testid="icon-plug" {...props} />
 
-function renderCentral(slug: string[], clients = [] as ReturnType<typeof defineIntegrationClient>[]) {
+function renderCentral(slug: string[], clients = [] as ReturnType<typeof defineIntegrationClient>[], extra: Partial<Parameters<typeof IntegrationsProvider>[0]> = {}) {
     const list = [item("ai", "Inteligência Artificial", "/integracoes/ia"), item("ai_gemini", "Gemini", "/integracoes/ia/gemini", { parent: "ai" }), item("exemplo", "Exemplo", "/integracoes/exemplo", { configured: false, source: "app", icon: "plug" }), item("ai_logo", "Com logo", "/integracoes/ai_logo", { icon: "https://exemplo.com/logo.svg" })]
     const get = vi.fn(async (url: string) => {
         if (url === "/integrations") return { data: { success: true, data: list } }
@@ -57,7 +57,7 @@ function renderCentral(slug: string[], clients = [] as ReturnType<typeof defineI
     const api = { get, post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as IntegrationsHttpClient
     return render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <IntegrationsProvider registry={registry} clients={clients} api={api} icons={{ plug: PlugIcon }}>
+            <IntegrationsProvider registry={registry} clients={clients} api={api} icons={{ plug: PlugIcon }} {...extra}>
                 <IntegrationsCentral slug={slug} />
             </IntegrationsProvider>
         </QueryClientProvider>,
@@ -118,5 +118,27 @@ describe("IntegrationsCentral", () => {
     it("caminho desconhecido mostra o aviso de não encontrada", () => {
         renderCentral(["nao-existe"])
         expect(screen.getByText(/Integração não encontrada/)).toBeTruthy()
+    })
+
+    it("com `slots.notFound`, o caminho desconhecido mostra a 404 do app", () => {
+        renderCentral(["nao-existe"], [], { slots: { notFound: <p>Página 404 do app</p> } })
+        expect(screen.getByText("Página 404 do app")).toBeTruthy()
+        expect(screen.queryByText(/Integração não encontrada/)).toBeNull()
+    })
+
+    it("com o roteador de abas do app, o subcaminho abre a página da integração e a aba vem do caminho", async () => {
+        const requests: Array<{ basePath: string; tabs: readonly string[] }> = []
+        const tabRoute = <T extends string>(request: { basePath: string; tabs: readonly T[]; fallback: T }) => {
+            requests.push(request)
+            return { tab: request.tabs[1] ?? request.fallback, requestTab: vi.fn(), pendingTab: null, confirmDiscard: vi.fn(), cancelDiscard: vi.fn() }
+        }
+        const { useIntegrationTab } = await import("../../src/react/central/tabs/useIntegrationTab")
+        const Editor = () => {
+            const { tab } = useIntegrationTab(["geral", "avancado"] as const, "geral", false, () => undefined)
+            return <p>Aba {tab}</p>
+        }
+        renderCentral(["exemplo", "avancado"], [defineIntegrationClient({ id: "exemplo", editor: Editor })], { tabRoute })
+        expect(await screen.findByText("Aba avancado")).toBeTruthy()
+        expect(requests.at(-1)?.basePath).toBe("/integracoes/exemplo")
     })
 })

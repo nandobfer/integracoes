@@ -8,10 +8,12 @@ interface SecretFieldProps {
     onChange: (action: SecretAction | undefined) => void;
     disabled?: boolean;
     encryptionAvailable: boolean;
+    /** Busca o valor salvo em texto claro ("Visualizar"); sem ele, só os pontos. */
+    onReveal?: () => Promise<string>;
 }
 /**
- * Campo privado somente-escrita: o valor salvo nunca volta ao navegador. O administrador
- * pode apenas substituir (novo valor) ou limpar; "Desfazer" volta a manter o atual.
+ * Campo privado: o valor salvo fica mascarado. Quem edita substitui (novo valor, clicando no campo) ou limpa;
+ * "Desfazer" volta a manter o atual. Com `onReveal`, o olho mostra o valor salvo (buscado na hora, auditado).
  */
-export declare function SecretField({ field, state, action, onChange, disabled, encryptionAvailable }: SecretFieldProps): import("react").JSX.Element;
+export declare function SecretField({ field, state, action, onChange, disabled, encryptionAvailable, onReveal }: SecretFieldProps): import("react").JSX.Element;
 export {};

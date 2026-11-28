@@ -25,6 +25,8 @@ export interface ResolvedIntegration<Values = Record<string, unknown>> {
 export declare function coercePublicValue(field: PublicFieldDef, raw: unknown): PublicFieldValue | undefined;
 /** Valor efetivo de um campo público, com a precedência banco → env → default. */
 export declare function resolvePublicField(field: PublicFieldDef, stored: StoredIntegration | null): PublicFieldValue | undefined;
+/** Chaves em uso de um chaveiro em rodízio (sem principal), na ordem de cadastro (`createdAt`, depois `id`). */
+export declare function rotationApiKeysOf(stored: Pick<StoredIntegration, "apiKeys" | "selectedApiKeyIds"> | null): StoredApiKey[];
 /** Chave principal do chaveiro (`null` sem chaveiro, sem principal ou com o id inexistente). */
 export declare function activeApiKeyOf(stored: Pick<StoredIntegration, "apiKeys" | "activeApiKeyId"> | null): StoredApiKey | null;
 /**

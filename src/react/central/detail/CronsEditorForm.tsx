@@ -11,6 +11,7 @@ import { ApiDocsCard } from "./ApiDocsCard"
 import { CronJobsCard } from "./CronJobsCard"
 import { DetailActions } from "./DetailActions"
 import { DetailHeader } from "./DetailHeader"
+import { hasApiDocs } from "./EditorForm"
 import { PublicFieldsCard } from "./PublicFieldsCard"
 import { SecretFieldsCard } from "./SecretFieldsCard"
 import { IntegrationTabs, type IntegrationTabDef } from "../tabs/IntegrationTabs"
@@ -34,7 +35,7 @@ const BASE_TABS: IntegrationTabDef<string>[] = [
  * **Rotinas** (lista das rotinas agendadas, com busca) e as abas extras do app (`extraTabs`).
  * Trocar de aba com alterações pede descarte.
  */
-export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, extraTabs = [] }: IntegrationEditorFormProps & { extraTabs?: readonly CronsExtraTab[] }) {
+export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, readOnly, capabilities, extraTabs = [] }: IntegrationEditorFormProps & { extraTabs?: readonly CronsExtraTab[] }) {
     const tabs = useMemo(() => [...BASE_TABS, ...extraTabs.map(({ id, label, icon }) => ({ id, label, icon }))], [extraTabs])
     const tabIds = useMemo(() => tabs.map((item) => item.id), [tabs])
     const { tab, requestTab, pendingTab, confirmDiscard, cancelDiscard } = useIntegrationTab<string>(tabIds, "geral", dirty, onUndo)
@@ -71,7 +72,7 @@ export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, on
             className="flex min-w-0 flex-col gap-6"
             onSubmit={(event) => {
                 event.preventDefault()
-                if (dirty) void onSave()
+                if (dirty && !readOnly) void onSave()
             }}
         >
             <DetailHeader def={def} data={data} hasAnySecret={def.secretFields.length > 0} />
@@ -79,10 +80,10 @@ export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, on
             <IntegrationTabs tabs={tabs} active={tab} onSelect={requestTab} pendingTab={pendingTab} onConfirmDiscard={confirmDiscard} onCancelDiscard={cancelDiscard} label="Seções da integração Crons">
                 {tab === "geral" && (
                     <>
-                        {regularFields.length > 0 && <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} />}
-                        {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} />}
-                        <ApiDocsCard data={data} draft={draft} setDraft={setDraft} dirty={dirty} onExplore={onExplore ?? (() => undefined)} />
-                        <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />
+                        {regularFields.length > 0 && <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} readOnly={readOnly} />}
+                        {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} readOnly={readOnly} canReveal={capabilities.reveal} />}
+                        {hasApiDocs(def) && <ApiDocsCard data={data} draft={draft} setDraft={setDraft} dirty={dirty} readOnly={readOnly} canExplore={capabilities.explore} onExplore={onExplore ?? (() => undefined)} />}
+                        {!readOnly && <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />}
                     </>
                 )}
                 {tab === "rotinas" && (
@@ -93,11 +94,12 @@ export function CronsEditorForm({ def, data, draft, setDraft, dirty, pending, on
                                 data={data}
                                 publicValues={draft.publicValues}
                                 setPublic={setPublic}
-                                canRun
+                                readOnly={readOnly}
+                                canRun={capabilities.run}
                                 hiddenJobIds={hiddenJobIds}
                             />
                         )}
-                        <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />
+                        {!readOnly && <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />}
                     </>
                 )}
                 {extraTabs.map(({ id, component: Tab }) => (tab === id ? <Tab key={id} /> : null))}

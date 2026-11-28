@@ -115,6 +115,11 @@ export interface CronStatesPersistence {
      * grava a próxima execução. Devolve se reivindicou.
      */
     claim(jobId: string, claim: { now: Date; lockedUntil: Date; lockedBy: string; due: boolean; nextRunAt?: Date }): Promise<boolean>
+    /**
+     * Adia a execução vencida (`nextRunAt <= now`) e livre de lease para `nextRunAt`, sem tocar no resultado (rotina
+     * fora da janela de horário). Devolve se adiou.
+     */
+    defer(jobId: string, next: { now: Date; nextRunAt: Date }): Promise<boolean>
     /** Libera o lease desta instância e grava o resultado da execução. */
     finish(jobId: string, lockedBy: string, result: { lastFinishedAt: Date; lastStatus: "ok" | "error"; lastError: string | null; lastDurationMs: number }): Promise<void>
 }

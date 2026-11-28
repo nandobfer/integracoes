@@ -18,6 +18,20 @@ export interface IntegrationStatusEvent {
     checking: boolean;
     health?: IntegrationHealthDto;
 }
+/**
+ * O que quem pediu pode fazer na integração. Calculado pelo `permissions` do app no servidor (sem ele, tudo
+ * liberado): sem `edit` o editor fica somente leitura; sem `reveal` o botão de visualizar segredo não aparece.
+ */
+export interface IntegrationCapabilities {
+    edit: boolean;
+    explore: boolean;
+    test: boolean;
+    logs: boolean;
+    run: boolean;
+    reveal: boolean;
+}
+/** Tudo liberado (app sem `permissions`, ex.: o Opex de um dono só). */
+export declare const FULL_CAPABILITIES: IntegrationCapabilities;
 export interface IntegrationListItemDto {
     id: string;
     name: string;
@@ -35,6 +49,8 @@ export interface IntegrationListItemDto {
     path: string;
     /** Campos obrigatórios preenchidos (não garante que a conexão funcione). */
     configured: boolean;
+    /** Ações liberadas a quem pediu (ex.: testar e ver os logs pela lista). Ausente em respostas antigas: tudo liberado. */
+    capabilities?: IntegrationCapabilities;
 }
 export type SecretSource = "db" | "env" | "none";
 export interface IntegrationSecretStateDto {
@@ -73,6 +89,13 @@ export interface IntegrationDetailDto {
     /** Resumo da autenticação que o explorador injeta; `null` = sem adaptador. */
     explorerAuth: string | null;
     cronStates?: CronJobStateDto[];
+    /** Ações liberadas a quem pediu. Ausente em respostas antigas: tudo liberado. */
+    capabilities?: IntegrationCapabilities;
+}
+/** Resposta de `POST /integrations/[id]/secrets/[key]/reveal`: o valor em texto claro e de onde veio. */
+export interface RevealedSecretDto {
+    value: string;
+    source: Exclude<SecretSource, "none">;
 }
 /** Linha do stream NDJSON de `POST /integrations/[id]/test`. */
 export type IntegrationTestEvent = {

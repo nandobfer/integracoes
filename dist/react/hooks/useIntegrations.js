@@ -80,6 +80,14 @@ export function useUpdateIntegration(id) {
         },
     });
 }
+/**
+ * Valor salvo de um campo privado, buscado na hora (botão "Visualizar"). Fica fora do cache do TanStack Query de
+ * propósito: o valor vive só no estado do campo enquanto ele está na tela.
+ */
+export async function revealIntegrationSecret(id, key) {
+    const { data } = await integrationsApi().post(`/integrations/${encodeURIComponent(id)}/secrets/${encodeURIComponent(key)}/reveal`);
+    return data.data;
+}
 /** "Executar agora" de uma rotina salva dos Crons. Atualiza o estado das rotinas ao terminar. */
 export function useRunCronJob(integrationId = "crons") {
     const queryClient = useQueryClient();

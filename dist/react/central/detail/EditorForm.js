@@ -9,9 +9,16 @@ import { DetailActions } from "./DetailActions.js";
 import { DetailHeader } from "./DetailHeader.js";
 import { PublicFieldsCard } from "./PublicFieldsCard.js";
 import { SecretFieldsCard } from "./SecretFieldsCard.js";
+/**
+ * A integração tem API para documentar: sem permissões declaradas (Opex) sempre; com permissões, só quando declara a
+ * chave de explorar (ex.: Tema, sem API, não mostra o card).
+ */
+export function hasApiDocs(def) {
+    return !def.permissions || Boolean(def.permissions.explore);
+}
 /** Formulário de configuração da integração (coluna da esquerda). */
 export function EditorForm(props) {
-    const { def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore } = props;
+    const { def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, readOnly, capabilities } = props;
     const Cards = useClientAdapter(def)?.cards;
     const setPublic = (key, value) => setDraft((prev) => ({ ...prev, publicValues: { ...prev.publicValues, [key]: value } }));
     const secretFields = def.secretFields.filter((field) => !isCardManagedField(field));
@@ -19,7 +26,7 @@ export function EditorForm(props) {
     const jobsField = def.publicFields.find((field) => field.kind === "cron-jobs");
     return (_jsxs(motion.form, { initial: { opacity: 0, x: -24 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -24 }, transition: { duration: 0.22, ease: "easeOut" }, className: "flex min-w-0 flex-col gap-6", onSubmit: (event) => {
             event.preventDefault();
-            if (dirty)
+            if (dirty && !readOnly)
                 void onSave();
-        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), _jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: dirty, onExplore: onExplore ?? (() => undefined) }), Cards && _jsx(Cards, { ...props }), regularFields.length > 0 && (_jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic })), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft }), jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, canRun: true })), _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] }, "form"));
+        }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), hasApiDocs(def) && (_jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: dirty, readOnly: readOnly, canExplore: capabilities.explore, onExplore: onExplore ?? (() => undefined) })), Cards && _jsx(Cards, { ...props }), regularFields.length > 0 && (_jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic, readOnly: readOnly })), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft, readOnly: readOnly, canReveal: capabilities.reveal }), jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, readOnly: readOnly, canRun: capabilities.run })), !readOnly && _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] }, "form"));
 }

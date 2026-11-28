@@ -38,8 +38,39 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 export function isValidTime(time) {
     return TIME_RE.test(time);
 }
+/** Janela padrão ao ligar "Limitar a uma janela de horário". */
+export const DEFAULT_SCHEDULE_WINDOW = { start: "08:00", end: "18:00" };
+function toMinutes(time) {
+    const [h, m] = time.split(":").map(Number);
+    return h * 60 + m;
+}
+function validateWindow(schedule, window) {
+    if (isSecondsSchedule(schedule))
+        return "Intervalos em segundos não aceitam janela de horário";
+    if (!isValidTime(window.start))
+        return "Informe o início da janela (HH:mm)";
+    if (!isValidTime(window.end))
+        return "Informe o fim da janela (HH:mm)";
+    if (toMinutes(window.end) <= toMinutes(window.start)) {
+        return "O fim da janela precisa ser depois do início (a janela não pode atravessar a meia-noite)";
+    }
+    if (schedule.type === "interval") {
+        return schedule.minutes >= 24 * 60 ? "Com janela de horário, o intervalo precisa ser menor que 24 horas" : null;
+    }
+    const time = toMinutes(schedule.time);
+    if (time < toMinutes(window.start) || time > toMinutes(window.end)) {
+        return `O horário ${schedule.time} está fora da janela (${window.start} às ${window.end}). Ajuste o horário ou a janela.`;
+    }
+    return null;
+}
 /** Mensagem de erro em pt-BR, ou `null` quando o agendamento é válido. */
 export function validateSchedule(schedule) {
+    const error = validateBase(schedule);
+    if (error || !schedule.window)
+        return error;
+    return validateWindow(schedule, schedule.window);
+}
+function validateBase(schedule) {
     switch (schedule.type) {
         case "interval":
             if (isSecondsSchedule(schedule)) {
@@ -128,6 +159,8 @@ function parseTime(time) {
  */
 export function nextRunAt(schedule, from) {
     const fromMs = from.getTime();
+    if (schedule.type === "interval" && schedule.window && !isSecondsSchedule(schedule))
+        return nextIntervalInWindow(schedule.minutes, schedule.window, from);
     if (schedule.type === "interval") {
         const step = intervalMs(schedule) ?? MINUTE_MS;
         return new Date((Math.floor(fromMs / step) + 1) * step);
@@ -163,6 +196,40 @@ export function nextRunAt(schedule, from) {
     }
     throw new Error("Não foi possível calcular a próxima execução");
 }
+/**
+ * Intervalo com janela: a grade recomeça todo dia no início da janela (início, início + passo, … até o fim,
+ * inclusive), em vez da grade fixa desde a época Unix. Determinístico: todas as instâncias chegam ao mesmo instante.
+ */
+function nextIntervalInWindow(minutes, window, from) {
+    const fromMs = from.getTime();
+    const step = Math.max(1, Math.floor(minutes)) * MINUTE_MS;
+    const start = parseTime(window.start);
+    const end = parseTime(window.end);
+    const today = zonedParts(from);
+    const baseNoonUtc = Date.UTC(today.year, today.month - 1, today.day, 12);
+    for (let offset = 0; offset < 3; offset++) {
+        const day = new Date(baseNoonUtc + offset * DAY_MS);
+        const [y, m, d] = [day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate()];
+        const opens = zonedWallTimeToDate(y, m, d, start.hour, start.minute).getTime();
+        const closes = zonedWallTimeToDate(y, m, d, end.hour, end.minute).getTime();
+        const k = Math.max(0, Math.floor((fromMs - opens) / step) + 1);
+        const candidate = opens + k * step;
+        if (candidate <= closes && candidate > fromMs)
+            return new Date(candidate);
+    }
+    throw new Error("Não foi possível calcular a próxima execução dentro da janela");
+}
+/** A rotina tem janela e `now` (horário de Brasília) está fora dela — extremos contam como dentro. */
+export function isOutsideWindow(schedule, now) {
+    const p = zonedParts(now);
+    return isOutsideWindowAt(schedule, p.hour * 60 + p.minute);
+}
+/** Igual a `isOutsideWindow`, com os minutos desde a meia-noite de Brasília (relógio da tela). */
+export function isOutsideWindowAt(schedule, brasiliaMinutes) {
+    if (!schedule.window)
+        return false;
+    return brasiliaMinutes < toMinutes(schedule.window.start) || brasiliaMinutes > toMinutes(schedule.window.end);
+}
 // ---------------------------------------------------------------------------
 // Descrição legível
 // ---------------------------------------------------------------------------
@@ -188,6 +255,10 @@ function joinPt(items) {
     return `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
 }
 export function describeSchedule(schedule) {
+    const base = describeBase(schedule);
+    return schedule.window ? `${base}, das ${schedule.window.start} às ${schedule.window.end}` : base;
+}
+function describeBase(schedule) {
     switch (schedule.type) {
         case "interval":
             return isSecondsSchedule(schedule) ? describeSeconds(schedule.seconds) : describeInterval(schedule.minutes);
@@ -205,8 +276,15 @@ export function describeSchedule(schedule) {
             return `Todo dia ${schedule.day} do mês às ${schedule.time}`;
     }
 }
-/** Chave estável do agendamento: quando muda, o scheduler recalcula o `nextRunAt`. */
+/**
+ * Chave estável do agendamento: quando muda, o scheduler recalcula o `nextRunAt`. Sem janela, a assinatura é a de
+ * sempre (rotinas salvas não são recalculadas); com janela, ganha o sufixo `|início-fim`.
+ */
 export function scheduleSignature(schedule) {
+    const base = signatureBase(schedule);
+    return schedule.window ? `${base}|${schedule.window.start}-${schedule.window.end}` : base;
+}
+function signatureBase(schedule) {
     switch (schedule.type) {
         case "interval":
             return isSecondsSchedule(schedule) ? `interval:${schedule.seconds}s` : `interval:${schedule.minutes}`;

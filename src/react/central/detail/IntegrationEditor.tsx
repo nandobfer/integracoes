@@ -9,8 +9,9 @@ import { buildIntegrationUpdateSchema } from "../../../core/schemas"
 import { integrationErrorMessage, useUpdateIntegration } from "../../hooks/useIntegrations"
 import { useScrollViewportHeight } from "../../hooks/useScrollViewportHeight"
 import { useMediaQuery } from "../../hooks/useMediaQuery"
-import type { IntegrationDetailDto } from "../../../core/dto"
-import { clientDefinition, useClientAdapter, useIntegrationsRegistry } from "../../provider"
+import { FULL_CAPABILITIES, type IntegrationDetailDto } from "../../../core/dto"
+import { clientDefinition, integrationPagePath, useClientAdapter, useIntegrationsContext } from "../../provider"
+import { IntegrationTabRouteProvider } from "../tabs/useIntegrationTab"
 import { buildIntegrationPatch, draftFrom, type Draft } from "./draft"
 import { EditorForm } from "./EditorForm"
 import { ExplorerPane } from "./ExplorerPane"
@@ -22,9 +23,11 @@ import { useLogsMaximized } from "./useLogsMaximized"
 export function IntegrationEditor({ id, data }: { id: IntegrationId; data: IntegrationDetailDto }) {
     // A definição vem da API (vale também para as integrações criadas em tempo de execução); sem ela,
     // a do registro do app.
-    const registry = useIntegrationsRegistry()
+    const { registry, tabRoute } = useIntegrationsContext()
     const def = (data.definition ?? registry.get(id) ?? clientDefinition(id))!
+    const tabRouteValue = useMemo(() => ({ hook: tabRoute, basePath: integrationPagePath(registry, def) }), [tabRoute, registry, def])
     const Editor = useClientAdapter(def)?.editor ?? EditorForm
+    const capabilities = data.capabilities ?? FULL_CAPABILITIES
     const mutation = useUpdateIntegration(id)
     const [draft, setDraft] = useState<Draft>(() => draftFrom(data))
     // Explorador substitui o formulário na coluna da esquerda (o debug segue à direita).
@@ -46,8 +49,8 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
     const debugHeight = useScrollViewportHeight(gridRef, columnOpen)
     const { logsCardRef, logsMaximized, setLogsMaximized } = useLogsMaximized(columnOpen)
     const debugToggle = useMemo(
-        () => ({ available: true, open: debugOpen, toggle: () => setDebugOpen((open) => !open), panelId }),
-        [debugOpen, panelId],
+        () => ({ available: capabilities.logs, open: debugOpen, toggle: () => setDebugOpen((open) => !open), panelId }),
+        [capabilities.logs, debugOpen, panelId],
     )
 
     const patch = useMemo(() => buildIntegrationPatch(def.publicFields, data, draft), [data, def.publicFields, draft])
@@ -78,6 +81,7 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
     }
 
     return (
+        <IntegrationTabRouteProvider value={tabRouteValue}>
         <IntegrationDebugToggleProvider value={debugToggle}>
             {/* Sem `layout` aqui de propósito: a projeção de layout do framer-motion dentro do
                 <motion.main> que anima a troca de rota (e rola) media errado quando o editor montava
@@ -110,6 +114,8 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
                             onSave={save}
                             onUndo={() => setDraft(draftFrom(data))}
                             onExplore={() => setExploring(true)}
+                            readOnly={!capabilities.edit}
+                            capabilities={capabilities}
                         />
                     )}
                 </AnimatePresence>
@@ -131,5 +137,6 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
                 onOpenChange={(open) => !open && setDebugOpen(false)}
             />
         </IntegrationDebugToggleProvider>
+        </IntegrationTabRouteProvider>
     )
 }

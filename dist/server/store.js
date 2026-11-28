@@ -1,4 +1,5 @@
 import { persistence } from "./persistence.js";
+import { hasRuntime, runtime } from "./runtime.js";
 /**
  * Leitura das configurações gravadas, com cache por processo. Quem salva invalida o cache da própria
  * instância na hora; as demais convergem dentro de `INTEGRATION_CACHE_TTL_MS`.
@@ -14,7 +15,8 @@ export async function loadStoredIntegrations() {
     // Durante o `next build` não há banco: o layout raiz e afins usam o ambiente.
     if (process.env.NEXT_PHASE === "phase-production-build")
         return new Map();
-    if (cache && Date.now() - cache.at < INTEGRATION_CACHE_TTL_MS)
+    const ttl = hasRuntime() ? (runtime().configCacheTtlMs ?? INTEGRATION_CACHE_TTL_MS) : INTEGRATION_CACHE_TTL_MS;
+    if (cache && Date.now() - cache.at < ttl)
         return cache.docs;
     if (!inflight) {
         inflight = fetchAll()

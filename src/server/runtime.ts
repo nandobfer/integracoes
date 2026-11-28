@@ -42,7 +42,11 @@ export interface IntegrationsActor {
     id: string
 }
 
-export type IntegrationAction = "view" | "edit" | "explore" | "test" | "logs" | "run"
+/** `reveal`: ver em texto claro o valor salvo de um campo privado (o app costuma exigir a mesma chave de `edit`). */
+export type IntegrationAction = "view" | "edit" | "explore" | "test" | "logs" | "run" | "reveal"
+
+/** Ação liberada a quem fez a requisição, por integração (montado uma vez por requisição). */
+export type IntegrationPermissionCheck = (action: IntegrationAction, definition: IntegrationDefinition) => boolean
 
 export interface IntegrationsServerDeps {
     registry: IntegrationRegistry
@@ -63,6 +67,13 @@ export interface IntegrationsServerDeps {
      * dono; o Zaturno confere as chaves do perfix pela ação e pela definição.
      */
     authorize(request: Request, action: IntegrationAction, definition: IntegrationDefinition | null): Promise<IntegrationsActor | Response>
+    /**
+     * O que quem fez a requisição pode fazer em cada integração: a lista só traz as que têm `view` e o detalhe e a
+     * lista trazem `capabilities` (o editor fica somente leitura sem `edit`; testar, logs, explorar, rodar rotina e
+     * revelar segredo seguem as demais ações). Chamado depois do `authorize`, uma vez por requisição. Sem ele, tudo
+     * que passou no `authorize` vale (Opex: um dono só).
+     */
+    permissions?(request: Request): Promise<IntegrationPermissionCheck>
     /** Subcaminho público do app (Next `basePath`), acrescentado à URL interna. */
     basePath?: string
     /** Porta do processo para a URL interna padrão (`http://127.0.0.1:<porta>`). */
@@ -81,6 +92,8 @@ export interface IntegrationsServerDeps {
     afterResponse?(task: () => Promise<void>): void
     /** Ator das gravações feitas pelo próprio sistema (padrão: `system`; no Opex, o dono `local`). */
     systemActorId?: string
+    /** Validade do cache das configurações gravadas, em ms (padrão: `INTEGRATION_CACHE_TTL_MS`; `0` relê sempre). */
+    configCacheTtlMs?: number
     /** Id da instância (logs e leases). */
     instanceId?: string
     /** Variáveis de ambiente (padrão: `process.env`). */

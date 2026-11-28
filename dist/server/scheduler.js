@@ -1,5 +1,5 @@
 import { persistence } from "./persistence.js";
-import { isSecondsSchedule, nextRunAt, scheduleSignature, validateSchedule } from "../core/schedule.js";
+import { isOutsideWindow, isSecondsSchedule, nextRunAt, scheduleSignature, validateSchedule } from "../core/schedule.js";
 import { CRONS_INTEGRATION_ID, getIntegrationConfig, getInternalBaseUrl } from "./config.js";
 import { integrationDebug } from "./debug.js";
 import { runtime } from "./runtime.js";
@@ -133,6 +133,17 @@ export async function rescheduleJobs(jobs, now = new Date()) {
         dbg.step(`Agendamento de "${job.label}" recalculado: próxima em ${next.toISOString()}`);
     }
 }
+/**
+ * Execução vencida fora da janela de horário (processo fora do ar, agendador religado ou tick atrasado): não
+ * executa, só adia `nextRunAt` para a próxima ocorrência dentro da janela. Mesmo filtro atômico do lease, sem
+ * gravar `lastRunAt` nem status — adiar não é execução nem falha.
+ */
+async function deferOutsideWindow(job, now) {
+    const states = await cronStates();
+    const next = nextRunAt(job.schedule, now);
+    if (await states.defer(job.id, { now, nextRunAt: next }))
+        dbg.step(`"${job.label}" fora da janela: próxima em ${next.toISOString()}`);
+}
 async function claimJob(job, now) {
     const states = await cronStates();
     return states.claim(job.id, { now, lockedUntil: new Date(now.getTime() + leaseMsFor(job)), lockedBy: instance(), due: true, nextRunAt: nextRunAt(job.schedule, now) });
@@ -191,6 +202,10 @@ export async function runJobNow(jobId, now = new Date()) {
 /** Sincroniza o estado, reivindica e executa a rotina vencida; `true` quando esta instância executou. */
 async function runDueJob(job, now, cronSecret) {
     await syncJobState(job, now);
+    if (isOutsideWindow(job.schedule, now)) {
+        await deferOutsideWindow(job, now);
+        return false;
+    }
     if (!(await claimJob(job, now)))
         return false;
     const startedAt = Date.now();

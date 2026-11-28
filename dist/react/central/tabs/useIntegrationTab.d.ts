@@ -24,15 +24,44 @@ export declare function urlWithTab(location: {
     search: string;
     hash: string;
 }, tab: string, fallback: string, param?: string): string;
-/**
- * Aba ativa com a URL como fonte única (`?aba=…`, padrão omitida, `history.replaceState`). Trocar
- * de aba com alterações não salvas pede "Descartar alterações?" (`pendingTab` até confirmar).
- * Copiado do Orquestrador WhatsApp do CRM, genérico.
- */
-export declare function useIntegrationTab<T extends string>(tabs: readonly T[], fallback: T, hasChanges: boolean, discard: () => void, param?: string, aliases?: TabAliases<T>): {
+/** Retorno de `useIntegrationTab` (e do roteador de abas do app). */
+export interface IntegrationTabState<T extends string> {
     tab: T;
     requestTab: (next: T) => void;
     pendingTab: T | null;
     confirmDiscard: () => void;
     cancelDiscard: () => void;
+}
+/** Pedido de aba entregue ao roteador do app (`IntegrationsProvider.tabRoute`). */
+export interface IntegrationTabRouteRequest<T extends string> {
+    /** Caminho da página da integração (já com a base da central), onde a aba é o próximo segmento. */
+    basePath: string;
+    tabs: readonly T[];
+    fallback: T;
+    hasChanges: boolean;
+    discard: () => void;
+    aliases?: TabAliases<T>;
+    /** Parâmetro da aba no formato padrão (`?aba=`). */
+    param?: string;
+}
+/**
+ * Roteador de abas do app: troca o padrão `?aba=` por outro formato (ex.: a aba no caminho,
+ * `/integracoes/<id>/<aba>`, no Zaturno). É um hook: chamado sempre, na mesma ordem.
+ */
+export type IntegrationTabRouteHook = <T extends string>(request: IntegrationTabRouteRequest<T>) => IntegrationTabState<T>;
+/** Uso interno: o provider entrega o roteador do app e a página da integração entrega o caminho dela. */
+export declare const IntegrationTabRouteProvider: import("react").Provider<{
+    hook: IntegrationTabRouteHook | null;
+    basePath: string | null;
+}>;
+export declare function useIntegrationTabRoute(): {
+    hook: IntegrationTabRouteHook | null;
+    basePath: string | null;
 };
+/**
+ * Aba ativa com a URL como fonte única (`?aba=…`, padrão omitida, `history.replaceState`). Trocar
+ * de aba com alterações não salvas pede "Descartar alterações?" (`pendingTab` até confirmar).
+ * Com o roteador de abas do app (`IntegrationsProvider.tabRoute`), as abas do nível padrão (`?aba=`) seguem o
+ * formato dele (ex.: no caminho). Copiado do Orquestrador WhatsApp do CRM, genérico.
+ */
+export declare function useIntegrationTab<T extends string>(tabs: readonly T[], fallback: T, hasChanges: boolean, discard: () => void, param?: string, aliases?: TabAliases<T>): IntegrationTabState<T>;

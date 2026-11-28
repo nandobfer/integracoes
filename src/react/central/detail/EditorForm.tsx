@@ -11,9 +11,17 @@ import { DetailHeader } from "./DetailHeader"
 import { PublicFieldsCard } from "./PublicFieldsCard"
 import { SecretFieldsCard } from "./SecretFieldsCard"
 
+/**
+ * A integração tem API para documentar: sem permissões declaradas (Opex) sempre; com permissões, só quando declara a
+ * chave de explorar (ex.: Tema, sem API, não mostra o card).
+ */
+export function hasApiDocs(def: Pick<IntegrationEditorFormProps["def"], "permissions">): boolean {
+    return !def.permissions || Boolean(def.permissions.explore)
+}
+
 /** Formulário de configuração da integração (coluna da esquerda). */
 export function EditorForm(props: IntegrationEditorFormProps) {
-    const { def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore } = props
+    const { def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, readOnly, capabilities } = props
     const Cards = useClientAdapter(def)?.cards
     const setPublic = (key: string, value: PublicFieldValue | "") =>
         setDraft((prev) => ({ ...prev, publicValues: { ...prev.publicValues, [key]: value } }))
@@ -32,20 +40,22 @@ export function EditorForm(props: IntegrationEditorFormProps) {
             className="flex min-w-0 flex-col gap-6"
             onSubmit={(event) => {
                 event.preventDefault()
-                if (dirty) void onSave()
+                if (dirty && !readOnly) void onSave()
             }}
         >
             <DetailHeader def={def} data={data} hasAnySecret={def.secretFields.length > 0} />
 
-            <ApiDocsCard data={data} draft={draft} setDraft={setDraft} dirty={dirty} onExplore={onExplore ?? (() => undefined)} />
+            {hasApiDocs(def) && (
+                <ApiDocsCard data={data} draft={draft} setDraft={setDraft} dirty={dirty} readOnly={readOnly} canExplore={capabilities.explore} onExplore={onExplore ?? (() => undefined)} />
+            )}
 
             {Cards && <Cards {...props} />}
 
             {regularFields.length > 0 && (
-                <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} />
+                <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} readOnly={readOnly} />
             )}
 
-            {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} />}
+            {secretFields.length > 0 && <SecretFieldsCard fields={secretFields} data={data} draft={draft} setDraft={setDraft} readOnly={readOnly} canReveal={capabilities.reveal} />}
 
             {jobsField && (
                 <CronJobsCard
@@ -53,11 +63,12 @@ export function EditorForm(props: IntegrationEditorFormProps) {
                     data={data}
                     publicValues={draft.publicValues}
                     setPublic={setPublic}
-                    canRun
+                    readOnly={readOnly}
+                    canRun={capabilities.run}
                 />
             )}
 
-            <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />
+            {!readOnly && <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />}
         </motion.form>
     )
 }

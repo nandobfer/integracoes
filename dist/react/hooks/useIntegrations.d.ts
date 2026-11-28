@@ -1,7 +1,7 @@
 import { type QueryClient } from "@tanstack/react-query";
 import type { IntegrationId } from "../../index";
 import type { IntegrationUpdateInput } from "../../core/schemas";
-import type { IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto } from "../../core/dto";
+import type { IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto, RevealedSecretDto } from "../../core/dto";
 export declare const INTEGRATIONS_QUERY_KEY = "integrations";
 export declare const integrationsListKey: readonly ["integrations", "list"];
 export declare const integrationDetailKey: (id: IntegrationId) => readonly ["integrations", "detail", string];
@@ -22,6 +22,11 @@ export declare function useIntegration(id: IntegrationId): import("@tanstack/rea
 /** Detalhe de várias integrações (mesma consulta e cache de `useIntegration`), na ordem dos ids. */
 export declare function useIntegrationDetails(ids: readonly IntegrationId[]): import("@tanstack/react-query").UseQueryResult<IntegrationDetailDto, Error>[];
 export declare function useUpdateIntegration(id: IntegrationId): import("@tanstack/react-query").UseMutationResult<IntegrationDetailDto, Error, IntegrationUpdateInput, unknown>;
+/**
+ * Valor salvo de um campo privado, buscado na hora (botão "Visualizar"). Fica fora do cache do TanStack Query de
+ * propósito: o valor vive só no estado do campo enquanto ele está na tela.
+ */
+export declare function revealIntegrationSecret(id: IntegrationId, key: string): Promise<RevealedSecretDto>;
 export interface CronJobRunResult {
     ok: boolean;
     message: string;

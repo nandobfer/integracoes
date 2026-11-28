@@ -2,7 +2,7 @@ import { z } from "zod";
 import { buildIntegrationUpdateSchema } from "../core/schemas.js";
 import { getDefinition } from "./registry-runtime.js";
 import { runtime } from "./runtime.js";
-import { getIntegrationDetail, IntegrationUpdateError, INTEGRATION_AUDIT_ENTITY, listIntegrationLogs, listIntegrations, updateIntegration } from "./service.js";
+import { getIntegrationDetail, IntegrationUpdateError, INTEGRATION_AUDIT_ENTITY, listIntegrationLogs, listIntegrations, revealIntegrationSecret, updateIntegration } from "./service.js";
 import { runIntegrationTest } from "./test-runner.js";
 import { isDomainError } from "./services.js";
 import { ExplorerError, executeExplorerOperation, getExplorerSpec } from "./openapi/explorer-service.js";
@@ -21,6 +21,10 @@ export function json(body, status = 200) {
 export const ok = (data, extra = {}) => json({ success: true, data, ...extra });
 export const fail = (error, status = 400, extra = {}) => json({ success: false, error, ...extra }, status);
 const notFound = () => fail("Integração não encontrada", 404);
+/** Verificador do app para a requisição (`permissions`); sem ele, tudo liberado. */
+async function permissionCheck(request) {
+    return runtime().permissions?.(request);
+}
 function logRouteError(route, method, error) {
     runtime().logger.error({ err: error, route, method }, "[integrations] Erro na rota");
 }
@@ -47,9 +51,9 @@ const BUILTIN_ROUTES = [
         method: "GET",
         path: "",
         action: "view",
-        async handler() {
+        async handler({ request }) {
             try {
-                return ok(await listIntegrations());
+                return ok(await listIntegrations(await permissionCheck(request)));
             }
             catch (error) {
                 logRouteError("/api/integrations", "GET", error);
@@ -61,9 +65,9 @@ const BUILTIN_ROUTES = [
         method: "GET",
         path: ":id",
         action: "view",
-        async handler({ params }) {
+        async handler({ params, request }) {
             try {
-                return ok(await getIntegrationDetail(params.id));
+                return ok(await getIntegrationDetail(params.id, await permissionCheck(request)));
             }
             catch (error) {
                 logRouteError("/api/integrations/[id]", "GET", error);
@@ -82,7 +86,7 @@ const BUILTIN_ROUTES = [
                 const parsed = buildIntegrationUpdateSchema(def).safeParse(body);
                 if (!parsed.success)
                     return fail(parsed.error.issues[0]?.message ?? "Dados inválidos", 400, { code: "VALIDATION_ERROR", details: parsed.error.issues });
-                const data = await updateIntegration(def.id, parsed.data, actor.id);
+                const data = await updateIntegration(def.id, parsed.data, actor.id, await permissionCheck(request));
                 return json({ success: true, data, message: "Integração salva" });
             }
             catch (error) {
@@ -90,6 +94,24 @@ const BUILTIN_ROUTES = [
                     return fail(error.message, error.status);
                 logRouteError("/api/integrations/[id]", "PATCH", error);
                 return fail("Erro ao salvar a integração", 500);
+            }
+        },
+    },
+    {
+        method: "POST",
+        path: ":id/secrets/:key/reveal",
+        action: "reveal",
+        async handler({ params, actor }) {
+            try {
+                const data = await revealIntegrationSecret(params.id, params.key, actor.id);
+                // O valor revelado nunca fica em cache de navegador ou proxy.
+                return Response.json({ success: true, data }, { headers: { "Cache-Control": "no-store, max-age=0", Pragma: "no-cache" } });
+            }
+            catch (error) {
+                if (error instanceof IntegrationUpdateError)
+                    return fail(error.message, error.status);
+                logRouteError("/api/integrations/[id]/secrets/[key]/reveal", "POST", error);
+                return fail("Erro ao exibir o campo privado", 500);
             }
         },
     },
@@ -226,11 +248,19 @@ const BUILTIN_ROUTES = [
 function splitPath(path) {
     return path.split("/").filter(Boolean);
 }
+/**
+ * `:nome` casa um segmento; `*` no FIM casa um ou mais segmentos restantes (em `params["*"]`, unidos por `/` e SEM
+ * decodificar, para um proxy distinguir `%2F` de `/`) — ex.: `engramind/universo/*`.
+ */
 function matchPath(pattern, segments) {
-    if (pattern.length !== segments.length)
+    const splat = pattern[pattern.length - 1] === "*";
+    const fixed = splat ? pattern.length - 1 : pattern.length;
+    if (splat ? segments.length <= fixed : pattern.length !== segments.length)
         return null;
     const params = {};
-    for (let index = 0; index < pattern.length; index++) {
+    if (splat)
+        params["*"] = segments.slice(fixed).join("/");
+    for (let index = 0; index < fixed; index++) {
         const part = pattern[index];
         const value = segments[index];
         if (part.startsWith(":"))
@@ -242,7 +272,7 @@ function matchPath(pattern, segments) {
 }
 /** Rotas estáticas antes das com parâmetro (`github/links` vence `:id/logs`). */
 function specificity(path) {
-    return splitPath(path).map((part) => (part.startsWith(":") ? 0 : 1));
+    return splitPath(path).map((part) => (part.startsWith(":") || part === "*" ? 0 : 1));
 }
 function compareSpecificity(a, b) {
     for (let index = 0; index < Math.max(a.length, b.length); index++) {

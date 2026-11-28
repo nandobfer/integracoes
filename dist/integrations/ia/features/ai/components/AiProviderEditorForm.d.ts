@@ -24,4 +24,4 @@ export interface AiProviderPageOptions {
  * provedor informa); OpenCode Go e Command Code mostram também a assinatura. Trocar de aba com
  * alterações pede descarte.
  */
-export declare function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, providerTabs }: IntegrationEditorFormProps & AiProviderPageOptions): import("react").JSX.Element;
+export declare function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pending, onSave, onUndo, readOnly, capabilities, providerTabs }: IntegrationEditorFormProps & AiProviderPageOptions): import("react").JSX.Element;

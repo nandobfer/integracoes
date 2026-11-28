@@ -237,7 +237,6 @@ export function ThemeAssetField({ asset, value, options, readOnly }: { asset: Th
                 className={cn("relative flex h-28 w-full items-center justify-center overflow-hidden rounded-lg border", surface, dragging && "border-primary")}
             >
                 <input ref={input} type="file" accept={ACCEPT} className="hidden" aria-label={`Enviar ${asset.label.toLowerCase()}`} onChange={(event) => send(event.target.files?.[0])} />
-                {/* eslint-disable-next-line @next/next/no-img-element -- arquivo da rota pública do app ou de fábrica */}
                 <img src={src} alt={asset.label} className={cn("max-h-full max-w-full object-contain p-4", darkened && "brightness-0")} />
                 <AnimatePresence>
                     {busy && (

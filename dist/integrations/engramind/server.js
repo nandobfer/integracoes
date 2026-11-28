@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { createEngramindClient, createEngramindProxy, createWebhookHandler, engramindCodeOf, matchProxyRoute, proxySegments } from "@engramind/client/server";
+import { EngramindError, clientStatus, createEngramindClient, createEngramindProxy, createWebhookHandler, engramindCodeOf, matchProxyRoute, proxySegments } from "@engramind/client/server";
 import { integrationDebugChannel } from "../../core/definition.js";
 import { defineIntegrationServer } from "../../server/adapter.js";
 import { getIntegration } from "../../server/config.js";
@@ -469,7 +469,17 @@ export const ENGRAMIND_ROUTES = [
         const app = options();
         if (!(await app.canReadAppUniverse(context)))
             return failResponse(403, app.forbiddenMessage, MEMORIES_FORBIDDEN_CODE);
-        return okResponse(await appUniverseLabels());
+        try {
+            return okResponse(await appUniverseLabels());
+        }
+        catch (error) {
+            // Recusa do Engramind (ex.: token do app revogado): o status e a mensagem em pt-BR do cliente, como no proxy
+            // da rede — nunca uma rede vazia nem o erro técnico.
+            if (!(error instanceof EngramindError))
+                throw error;
+            log().warn({ status: error.status, code: error.code }, "[engramind] rótulos da rede do app: o Engramind recusou");
+            return failResponse(clientStatus(error.status), error.message, error.code);
+        }
     }),
 ];
 export function engramindServer(extension) {

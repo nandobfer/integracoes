@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3
+
+- `/engramind`: a rota `engramind/universo-rotulos` com o token do app recusado pelo Engramind (ex.: revogado) responde
+  o status e a mensagem em pt-BR do cliente (`clientStatus`, ex.: 409 `ENGRAMIND_AUTH_INVALID`), como o proxy da rede,
+  em vez de 500 genérico. A falha nunca vira rede vazia.
+
 ## 0.7.2
 
 - **Filtros na lista de integrações:** cartão "Filtros" com o contador de registros, busca local tolerante a erro de

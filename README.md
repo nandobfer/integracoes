@@ -57,6 +57,7 @@ fonte das classes no CSS global:
 | `/react` | `IntegrationsProvider`, `IntegrationsCentral`, lista, página, editor padrão, abas, console de debug, explorador | cliente (`"use client"`) |
 | `/testing` | runtime em memória, cofre fixo, realtime e logger falsos | testes |
 | `/pusher`, `/smtp`, `/storage-s3`, `/gotenberg`, `/github`, `/crons`, `/internal-api`, `/ia` | integrações comuns (+ `/server` e `/react` de cada uma) | — |
+| `/fx-ptax`, `/models-dev`, `/exa`, `/auth`, `/perfix`, `/termos`, `/tema`, `/pagamentos`, `/engramind` | integrações de domínio genérico, com as regras do app injetadas nas opções (+ `/server` e `/react`) | — |
 | `/modules/<caminho>` | cada módulo de `src/` (ex.: `/modules/integrations/ia/ai/stream`), para importar um módulo específico ou simulá-lo nos testes do app | o do módulo |
 
 O `dist/` não tem bundle: é um arquivo por módulo (`tsc` + `scripts/finalize-dist.mjs`, que põe as
@@ -123,6 +124,25 @@ Adoção nos outros apps: `docs/adocao-zaturno.md` e `docs/adocao-dndicas.md`.
   mão, preço opcional por modelo e o mesmo chaveiro. Aparece em todos os seletores de provedor.
 - Servidor: `streamAi`, `prepareModel`, `samplingOptions`, `describeAiError`, `listAiModels`, consumo,
   preços (models.dev, DeepSeek, Command Code), PTAX e custo efetivo por plano.
+
+## Integrações com regras injetadas
+
+Cada módulo traz a definição (ids e chaves de campo estáveis), o teste, as rotas próprias e as telas; o que é regra
+do app entra pelas opções do `xxxServer({ ... })` e do `xxxClient({ ... })`, e a definição aceita `permissions`,
+`order`, `icon` e textos por override.
+
+| Módulo | O app injeta |
+|---|---|
+| `/fx-ptax`, `/models-dev` | nada (o `/ia` reexporta os dois) |
+| `/exa` | identidade (`userAgent`) e onde a busca é usada (`usages`) |
+| `/auth` | métodos de entrada efetivos; Auth.js, sessão e contas ficam no app |
+| `/perfix` | catálogo, escopos, perfis (globais e por grupo), leitura/gravação do perfil padrão, repositório e identidade |
+| `/termos` | armazenamento das versões (`legalStore`) e `slots.renderMarkdown` |
+| `/tema` | armazenamento do tema, ativos e `onThemeChanged` |
+| `/pagamentos` | gateway (adapter AbacatePay incluso), eventos (`onPaymentEvent`) e o retrato de cobrança do app; o webhook roda na própria requisição e responde 500 na falha |
+| `/engramind` | app, identidade, estado e trava, passos da configuração automática, pendências, regra de leitura e rótulos dos canais; `@engramind/client` e `@xyflow/react` são dependências de par opcionais, só deste módulo |
+
+O provider aceita `slots.targetProps(id)` para os destaques de guia do app nos cards dos módulos.
 
 ## Publicar uma versão
 

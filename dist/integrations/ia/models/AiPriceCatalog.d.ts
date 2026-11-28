@@ -1,11 +1,2 @@
-import { type Model } from "mongoose";
-/**
- * Último catálogo de preços bom de cada fonte (OPE-203): `models.dev` e `command-code`. Só os preços usados;
- * é a cópia que vale quando a fonte não responde (inclusive depois de um reinício).
- */
-export interface IAiPriceCatalog {
-    source: string;
-    data: unknown;
-    fetchedAt: Date;
-}
-export declare const AiPriceCatalog: Model<IAiPriceCatalog>;
+/** Movido para a integração própria (`/models-dev/server`). */
+export { AiPriceCatalog, type IAiPriceCatalog } from "../../models-dev/model";

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0
+
+- **Nove integrações de domínio como módulos**, cada um com definição pura, `/server` e `/react`, ids e chaves de campo
+  iguais aos que os apps já gravavam (sem migração de dados) e as regras do app injetadas nas opções:
+  `/fx-ptax` (Cotação do dólar, rotina diária e `fx_rates_daily`), `/models-dev` (Preços de modelos e
+  `ai_price_catalogs`), `/exa` (cliente, teste e card "Onde é usado"), `/auth` (métodos de entrada, teste no endpoint
+  de token do Google), `/perfix` (versão pelo GitHub com cache de 1 h, perfis, escopos e perfil padrão dos novos
+  usuários), `/termos` (versões imutáveis com `legalStore` e `slots.renderMarkdown`), `/tema` (cor e marca com
+  armazenamento e ativos injetados), `/pagamentos` (contrato do gateway, adapter AbacatePay, webhook na própria
+  requisição com 500 na falha, planos e assinaturas injetados) e `/engramind` (configuração automática com trava entre
+  instâncias, webhook assinado, pendências, estado e a rede do app só leitura na aba Memórias).
+- `/ia` passa a importar PTAX e models.dev dos módulos próprios e os reexporta (sem quebra para quem usa `/ia`).
+- **Campo privado sem o lápis:** a edição abre só pelo campo inteiro (clique, Enter ou Espaço); o motivo de bloqueio
+  vai para o próprio campo (dica e `aria-disabled`). **Quebra para testes do app:** não existe mais o botão
+  "Substituir"/"Definir"; o campo é o `role="button"` com o rótulo "Substituir <campo>"/"Definir <campo>".
+- `slots.targetProps(id)` no `IntegrationsProvider` para os destaques de guia do app nos cards dos módulos.
+- Dependências de par opcionais `@engramind/client` e `@xyflow/react`, usadas só por `/engramind`.
+- Teste de fronteira: a definição e a tela de cada módulo novo não importam código de servidor.
+
 ## 0.6.0
 
 - **Permissões por ação na lista e no detalhe:** hook opcional `IntegrationsServerDeps.permissions(request)` (verificador

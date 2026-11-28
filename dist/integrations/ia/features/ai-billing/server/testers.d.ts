@@ -1,4 +1,4 @@
-import { type IntegrationTester } from "../../../../../server/tester";
-/** Testes de conexão das integrações de custo de IA (OPE-203): PTAX do Banco Central e catálogo do models.dev. */
-export declare const testFxPtax: IntegrationTester;
-export declare const testModelsDev: IntegrationTester;
+/** Testes de conexão das fontes de custo de IA: vivem nas integrações próprias (`/fx-ptax` e `/models-dev`). */
+import "./fx";
+export { testFxPtax } from "../../../../fx-ptax/server";
+export { testModelsDev } from "../../../../models-dev/server";

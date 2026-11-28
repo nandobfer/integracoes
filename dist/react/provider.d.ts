@@ -57,3 +57,7 @@ export declare function useIntegrationIcons(): IntegrationIcons;
 export declare function useIntegrationsRegistry(): IntegrationRegistry;
 /** Adaptador de cliente da integração (pelo `id`, depois pelo `kind`). */
 export declare function useClientAdapter(def: Pick<IntegrationDefinition, "id" | "kind"> | undefined): IntegrationClientAdapter | undefined;
+/** Atributos do elemento destacável `id` (`slots.targetProps`; vazio sem o provider ou sem o slot). */
+export declare function useTargetProps(id: string): Record<string, string | undefined>;
+/** Renderizador de Markdown do app (`slots.renderMarkdown`), ou `null` para o texto cru. */
+export declare function useMarkdownRenderer(): ((markdown: string) => ReactNode) | null;

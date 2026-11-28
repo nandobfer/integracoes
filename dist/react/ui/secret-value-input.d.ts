@@ -31,9 +31,10 @@ interface SecretValueInputProps {
     onReveal?: () => Promise<string>;
 }
 /**
- * Campo secreto: o valor salvo fica mascarado. Clicar em qualquer ponto do campo abre a edição (valor novo, sem
- * mostrar o antigo); "Limpar" remove e "Desfazer" volta a manter o atual. Com `onReveal`, o olho mostra e oculta o
+ * Campo secreto: o valor salvo fica mascarado. Clicar em qualquer ponto do campo (ou Enter/Espaço com ele em foco)
+ * abre a edição (valor novo, sem mostrar o antigo) — não há botão de editar à parte. Com a edição bloqueada, o próprio
+ * campo explica o motivo (dica e `aria-disabled`); "Limpar" remove e "Desfazer" volta a manter o atual. Com `onReveal`, o olho mostra e oculta o
  * valor salvo. Usado nos campos privados das integrações e nos headers/variáveis dos MCPs do Agente Opex.
  */
-export declare function SecretValueInput({ id, label, configured, statusLabel, action, onChange, disabled, editBlockedReason, allowClear, initiallyEditing, multiline, onReveal }: SecretValueInputProps): import("react").JSX.Element;
+export declare function SecretValueInput({ id, label, configured, statusLabel, action, onChange, disabled, editBlockedReason, allowClear, initiallyEditing, multiline, onReveal, }: SecretValueInputProps): import("react").JSX.Element;
 export {};

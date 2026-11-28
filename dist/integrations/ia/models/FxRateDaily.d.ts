@@ -1,13 +1,2 @@
-import { type Model } from "mongoose";
-/**
- * Cotação do dólar por dia (OPE-203): PTAX de venda do Banco Central. Um documento por dia corrido
- * (`date`, calendário de Brasília); fim de semana e feriado guardam a cotação do último dia útil anterior
- * (`quotedDate`). Dia sem cotação conhecida não tem documento (o valor em R$ fica "indisponível").
- */
-export interface IFxRateDaily {
-    date: string;
-    usdBrl: number;
-    quotedDate: string;
-    fetchedAt: Date;
-}
-export declare const FxRateDaily: Model<IFxRateDaily>;
+/** Movido para a integração própria (`/fx-ptax/server`). */
+export { FxRateDaily, type IFxRateDaily } from "../../fx-ptax/model";

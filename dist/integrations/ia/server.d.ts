@@ -1,4 +1,5 @@
 import { type IntegrationRoute, type IntegrationServerAdapter } from "../../server/adapter";
+import "./features/ai-billing/server/fx";
 /** Rotas da camada de IA (todas no hub). */
 export declare const AI_ROUTES: readonly IntegrationRoute[];
 export interface AiServerOptions {

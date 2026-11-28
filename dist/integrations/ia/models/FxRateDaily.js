@@ -1,11 +1,2 @@
-import { Schema, model, models } from "mongoose";
-const FxRateDailySchema = new Schema({
-    date: { type: String, required: true, unique: true },
-    usdBrl: { type: Number, required: true },
-    quotedDate: { type: String, required: true },
-    fetchedAt: { type: Date, default: () => new Date() },
-}, { collection: "fx_rates_daily", versionKey: false });
-if (process.env.NODE_ENV === "development") {
-    delete models.FxRateDaily;
-}
-export const FxRateDaily = models.FxRateDaily || model("FxRateDaily", FxRateDailySchema);
+/** Movido para a integração própria (`/fx-ptax/server`). */
+export { FxRateDaily } from "../../fx-ptax/model.js";

@@ -19,7 +19,7 @@ export { AI_CONSUMPTION_UPDATED_EVENT } from "./ai/consumption-events";
 export declare const AI_HUB_ID = "ai";
 export declare const OPENCODE_GO_USAGE_JOB_ID = "opencode-go-usage-refresh";
 export declare const COMMAND_CODE_USAGE_JOB_ID = "command-code-usage-refresh";
-export declare const FX_PTAX_JOB_ID = "fx-ptax-daily";
+export { FX_PTAX_JOB_ID } from "../fx-ptax";
 export declare const AI_SUBSCRIPTION_DAYS_JOB_ID = "ai-subscription-days";
 export interface AiIntegrationsOptions {
     /** Campos e segredos extras do OpenCode de sessão (ex.: SSH e quota no Opex). */
@@ -35,5 +35,5 @@ export interface AiIntegrationsOptions {
 export declare const AI_CRON_JOBS: readonly CronJobDeclaration[];
 /** Hub, provedores fixos e fontes de custo, na ordem da lista. */
 export declare function aiIntegrations(options?: AiIntegrationsOptions): IntegrationDefinition[];
-/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev. */
+/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev (integrações próprias). */
 export declare function aiCostIntegrations(): IntegrationDefinition[];

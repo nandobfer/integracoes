@@ -13,7 +13,9 @@ import { modelFavoriteSchema } from "./features/ai/model-favorites/schemas.js";
 import { opencodeUsageQuerySchema } from "./features/ai/opencode-usage.js";
 import { isUsageProviderId, usageQuerySchema } from "./features/ai/provider-usage.js";
 import { testAiHub, testAnthropic, testCommandCode, testDeepseek, testGemini, testJev, testOpencode, testOpencodeGo, testOpenai } from "./features/ai/server/testers.js";
-import { testFxPtax, testModelsDev } from "./features/ai-billing/server/testers.js";
+import "./features/ai-billing/server/fx.js";
+import { fxPtaxServer } from "../fx-ptax/server.js";
+import { modelsDevServer } from "../models-dev/server.js";
 import { AI_HUB_ID, AI_SUBSCRIPTION_DAYS_JOB_ID, COMMAND_CODE_USAGE_JOB_ID, FX_PTAX_JOB_ID, OPENCODE_GO_USAGE_JOB_ID } from "./index.js";
 /**
  * Integração "Inteligência Artificial" — parte de SERVIDOR: testadores dos provedores, rotinas do
@@ -243,7 +245,7 @@ export function aiServerAdapters(options = {}) {
     ];
 }
 export function aiCostServerAdapters() {
-    return [defineIntegrationServer({ id: "fx_ptax", tester: testFxPtax }), defineIntegrationServer({ id: "models_dev", tester: testModelsDev })];
+    return [fxPtaxServer(), modelsDevServer()];
 }
 export { streamAi, prepareModel, samplingOptions, describeAiError } from "./ai/stream.js";
 export { configureIaServer } from "./server-config.js";

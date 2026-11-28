@@ -1,6 +1,8 @@
 import { defineLibraryIntegration, extendDefinition } from "../../core/definition.js";
 import { DEEPSEEK_DEFAULT_HOLIDAYS_TEXT } from "./ai/pricing/deepseek.js";
-import { FX_PTAX_DEFAULT_URL, MODELS_DEV_DEFAULT_CATALOG_URL, OPENCODE_DEFAULT_URL } from "./constants.js";
+import { OPENCODE_DEFAULT_URL } from "./constants.js";
+import { FX_PTAX_JOB_ID, fxPtaxIntegration } from "../fx-ptax/index.js";
+import { modelsDevIntegration } from "../models-dev/index.js";
 /**
  * Integração "Inteligência Artificial" (subpath `/ia`) — parte PURA: o hub `ai`, os provedores
  * fixos (filhos do hub, com caminho `ia/<provedor>`), as fontes de custo `fx_ptax` e `models_dev` e as
@@ -19,7 +21,7 @@ export { AI_CONSUMPTION_UPDATED_EVENT } from "./ai/consumption-events.js";
 export const AI_HUB_ID = "ai";
 export const OPENCODE_GO_USAGE_JOB_ID = "opencode-go-usage-refresh";
 export const COMMAND_CODE_USAGE_JOB_ID = "command-code-usage-refresh";
-export const FX_PTAX_JOB_ID = "fx-ptax-daily";
+export { FX_PTAX_JOB_ID } from "../fx-ptax/index.js";
 export const AI_SUBSCRIPTION_DAYS_JOB_ID = "ai-subscription-days";
 const keyRing = (description, label = "API key") => ({ key: "apiKey", label, description, required: true, keyRing: true });
 /** Rotinas do custo de IA e da leitura das assinaturas (aparecem em Crons). */
@@ -160,24 +162,7 @@ export function aiIntegrations(options = {}) {
         }),
     ];
 }
-/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev. */
+/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev (integrações próprias). */
 export function aiCostIntegrations() {
-    return [
-        defineLibraryIntegration({
-            id: "fx_ptax",
-            name: "Cotação do dólar (PTAX)",
-            description: "PTAX de venda do Banco Central, gravada por dia, para os custos de IA em R$",
-            streamsDebugOverPusher: true,
-            publicFields: [{ key: "baseUrl", label: "URL do serviço PTAX", description: "Serviço OData do Banco Central (Olinda)", kind: "url", defaultValue: FX_PTAX_DEFAULT_URL, placeholder: FX_PTAX_DEFAULT_URL, required: true }],
-            secretFields: [],
-        }),
-        defineLibraryIntegration({
-            id: "models_dev",
-            name: "Preços de modelos (models.dev)",
-            description: "Catálogo público de preços por modelo (Anthropic, OpenAI, Gemini) para o custo de tabela",
-            streamsDebugOverPusher: true,
-            publicFields: [{ key: "apiUrl", label: "URL do catálogo", description: "JSON com os modelos e os preços por 1M de tokens", kind: "url", defaultValue: MODELS_DEV_DEFAULT_CATALOG_URL, placeholder: MODELS_DEV_DEFAULT_CATALOG_URL, required: true }],
-            secretFields: [],
-        }),
-    ];
+    return [fxPtaxIntegration(), modelsDevIntegration()];
 }

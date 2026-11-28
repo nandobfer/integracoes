@@ -1,35 +1,4 @@
-import { addDays } from "../../../ai/ptax-parse.js";
-import { describeFetchError, fail } from "../../../../../server/tester.js";
-import { brasiliaDateKey } from "../money.js";
-/** Testes de conexão das integrações de custo de IA (OPE-203): PTAX do Banco Central e catálogo do models.dev. */
-export const testFxPtax = async ({ emit, signal }) => {
-    const { fetchPtaxPeriod } = await import("./fx.js");
-    const today = brasiliaDateKey(new Date());
-    const from = addDays(today, -10);
-    emit("step", `Lendo a PTAX de ${from} a ${today} (CotacaoDolarPeriodo)`);
-    let quotes;
-    try {
-        quotes = await fetchPtaxPeriod(from, today, signal);
-    }
-    catch (error) {
-        fail(`Não foi possível ler a PTAX: ${describeFetchError(error)}`);
-    }
-    const last = quotes[quotes.length - 1];
-    if (!last)
-        fail("O serviço PTAX não devolveu cotação nos últimos 10 dias");
-    emit("success", `${quotes.length} cotação(ões); última: R$ ${last.usdBrl.toLocaleString("pt-BR", { minimumFractionDigits: 4 })} em ${last.date}`);
-    return `PTAX disponível (última em ${last.date})`;
-};
-export const testModelsDev = async ({ emit, signal }) => {
-    const { loadModelsDevCatalog } = await import("../../../ai/pricing/server.js");
-    emit("step", "Lendo o catálogo de preços do models.dev");
-    const copy = await loadModelsDevCatalog(signal, { fresh: true }).catch((error) => fail(`Não foi possível ler o models.dev: ${describeFetchError(error)}`));
-    if (!copy)
-        fail("O models.dev não respondeu e não há cópia anterior do catálogo");
-    const counts = Object.entries(copy.data).map(([provider, models]) => `${provider}: ${Object.keys(models ?? {}).length}`);
-    emit("success", `Modelos com preço — ${counts.join(" · ")}`);
-    const ageMs = Date.now() - Date.parse(copy.at);
-    if (ageMs > 60_000)
-        fail(`O models.dev não respondeu agora; vale a cópia de ${copy.at}`);
-    return `Catálogo de preços disponível (${counts.join(", ")})`;
-};
+/** Testes de conexão das fontes de custo de IA: vivem nas integrações próprias (`/fx-ptax` e `/models-dev`). */
+import "./fx.js";
+export { testFxPtax } from "../../../../fx-ptax/server.js";
+export { testModelsDev } from "../../../../models-dev/server.js";

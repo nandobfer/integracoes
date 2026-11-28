@@ -1,18 +1,10 @@
 import type { AiBilling } from "../provider-cost";
 import { type CommandCodePricing } from "./command-code";
-import { type ModelsDevCatalog } from "./models-dev";
+import { type CatalogCopy } from "../../../models-dev/server";
 import type { ListCost, TokenBreakdown } from "./types";
-export declare const PRICE_CATALOG_TIMEOUT_MS = 8000;
-interface CatalogCopy<T> {
-    data: T;
-    at: string;
-}
+export { PRICE_CATALOG_TIMEOUT_MS, loadModelsDevCatalog } from "../../../models-dev/server";
 /** Somente testes: zera as cópias em memória. */
 export declare function resetPricingCacheForTests(): void;
-/** Catálogo do models.dev (Anthropic, OpenAI, Gemini): memória por 6 h; falhou, a última cópia boa. */
-export declare function loadModelsDevCatalog(signal?: AbortSignal, options?: {
-    fresh?: boolean;
-}): Promise<CatalogCopy<ModelsDevCatalog> | null>;
 /** Preços do Command Code pelo catálogo da geração (prazo e cópia em memória dele); sem ele, a cópia do banco. */
 export declare function loadCommandCodePricing(signal?: AbortSignal): Promise<CatalogCopy<Record<string, CommandCodePricing>> | null>;
 export interface StepPricer {
@@ -28,4 +20,3 @@ export declare function createStepPricer(input: {
     model: string;
     signal?: AbortSignal;
 }): Promise<StepPricer>;
-export {};

@@ -55,4 +55,11 @@ export interface IntegrationsSlots {
      * página 404 genérica, sem revelar se a integração existe.
      */
     notFound?: ReactNode;
+    /**
+     * Atributos extras de um elemento destacável dos módulos (ex.: o `guideTarget` dos guias do app), pelo id do
+     * elemento (ex.: `perfix.versao`). Sem ele, os módulos não marcam nada.
+     */
+    targetProps?: (id: string) => Record<string, string | undefined>;
+    /** Renderizador de Markdown do app (ex.: termos de uso). Sem ele, o texto aparece cru, com as quebras de linha. */
+    renderMarkdown?: (markdown: string) => ReactNode;
 }

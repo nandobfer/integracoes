@@ -51,3 +51,11 @@ export function useClientAdapter(def) {
         return undefined;
     return clients.find((adapter) => adapter.id === def.id) ?? (def.kind ? clients.find((adapter) => adapter.kind === def.kind && !adapter.id) : undefined);
 }
+/** Atributos do elemento destacável `id` (`slots.targetProps`; vazio sem o provider ou sem o slot). */
+export function useTargetProps(id) {
+    return useContext(IntegrationsContext)?.slots.targetProps?.(id) ?? {};
+}
+/** Renderizador de Markdown do app (`slots.renderMarkdown`), ou `null` para o texto cru. */
+export function useMarkdownRenderer() {
+    return useContext(IntegrationsContext)?.slots.renderMarkdown ?? null;
+}

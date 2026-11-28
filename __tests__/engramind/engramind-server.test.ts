@@ -186,6 +186,21 @@ describe('rede do app', () => {
     expect(await appUniverseLabels()).toEqual({ 'meu-app/a': { title: 'Nome de meu-app/a', hint: 'Canal' }, 'meu-app/b': { title: 'Nome de meu-app/b', hint: 'Canal' } })
   })
 
+  it('rota dos rótulos com o token do app recusado: status e mensagem do Engramind em pt-BR, nunca rede vazia', async () => {
+    const { toEngramindError } = await import('@engramind/client/server')
+    const list = (mocks.client as { channels: { list: ReturnType<typeof vi.fn> } }).channels.list
+    list.mockRejectedValueOnce(toEngramindError(401, { code: 'AUTH_INVALID', message: 'invalid token' }))
+    const labels = adapter().routes!.find((item) => item.path === 'engramind/universo-rotulos')!
+    const response = await labels.handler({ request: new Request('http://app/x'), params: {}, actor: { id: 'u1' } })
+    const body = await response.json()
+    expect(response.status).toBe(409)
+    expect(body.success).toBe(false)
+    expect(body.data).toBeUndefined()
+    expect(body.code).toBe('ENGRAMIND_AUTH_INVALID')
+    expect(body.error).toContain('O Engramind recusou o token do app')
+    expect(body.error).not.toContain('invalid token')
+  })
+
   it('rota dos rótulos repete a regra do app', async () => {
     canRead.mockResolvedValueOnce(false)
     const labels = adapter().routes!.find((item) => item.path === 'engramind/universo-rotulos')!

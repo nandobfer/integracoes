@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto"
-import { createEngramindClient, createEngramindProxy, createWebhookHandler, engramindCodeOf, matchProxyRoute, proxySegments, type DedupeStore, type EngramindClient, type WebhookEvent } from "@engramind/client/server"
+import { EngramindError, clientStatus, createEngramindClient, createEngramindProxy, createWebhookHandler, engramindCodeOf, matchProxyRoute, proxySegments, type DedupeStore, type EngramindClient, type WebhookEvent } from "@engramind/client/server"
 import { integrationDebugChannel } from "../../core/definition"
 import { defineIntegrationServer, type IntegrationRoute, type IntegrationRouteContext, type IntegrationServerAdapter } from "../../server/adapter"
 import { getIntegration } from "../../server/config"
@@ -603,7 +603,15 @@ export const ENGRAMIND_ROUTES: readonly IntegrationRoute[] = [
     route("GET", "engramind/universo-rotulos", async (context) => {
         const app = options()
         if (!(await app.canReadAppUniverse(context))) return failResponse(403, app.forbiddenMessage, MEMORIES_FORBIDDEN_CODE)
-        return okResponse(await appUniverseLabels())
+        try {
+            return okResponse(await appUniverseLabels())
+        } catch (error) {
+            // Recusa do Engramind (ex.: token do app revogado): o status e a mensagem em pt-BR do cliente, como no proxy
+            // da rede — nunca uma rede vazia nem o erro técnico.
+            if (!(error instanceof EngramindError)) throw error
+            log().warn({ status: error.status, code: error.code }, "[engramind] rótulos da rede do app: o Engramind recusou")
+            return failResponse(clientStatus(error.status), error.message, error.code)
+        }
     }),
 ]
 

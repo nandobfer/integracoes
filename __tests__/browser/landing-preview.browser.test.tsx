@@ -3,8 +3,8 @@ import "./tailwind.css"
 import { useState } from "react"
 import { afterEach, describe, expect, it } from "vitest"
 import { cleanup, render, waitFor } from "@testing-library/react"
-import { PreviewFrame } from "../../src/integrations/landing/react/editor/PreviewFrame"
-import type { LandingDevice, LandingZoom } from "../../src/integrations/landing/document/tokens"
+import { PreviewFrame, type LandingZoom } from "../../src/integrations/landing/react/editor/PreviewFrame"
+import type { LandingDevice } from "../../src/integrations/landing/document/tokens"
 import { dragSpacing, snapThreshold } from "../../src/integrations/landing/react/editor/snap"
 
 /**

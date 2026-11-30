@@ -150,16 +150,30 @@ export async function updateCustomProvider(slug: string, raw: unknown, actorId: 
 }
 
 /**
- * Exclui o cadastro, a configuração e o chaveiro; o histórico de consumo é mantido. A configuração (com as chaves
- * cifradas) sai **antes** do cadastro: se a remoção dela falhar, o provedor continua na lista e a exclusão pode ser
- * repetida, sem deixar segredo órfão sem tela que o gerencie.
+ * Exclui o cadastro, a configuração e o chaveiro; o histórico de consumo é mantido. Nenhuma falha perde as chaves nem
+ * deixa segredo sem tela:
+ * - o cadastro sai primeiro; se isso falhar, nada mudou;
+ * - depois sai a configuração (chaves cifradas); se isso falhar, o cadastro é reinserido igual (compensação) e o
+ *   provedor volta à lista com as chaves, pronto para excluir de novo;
+ * - se até a compensação falhar, a configuração continua guardada e volta a aparecer ao recriar o provedor com o mesmo
+ *   nome (a criação reaproveita a configuração existente do slug).
  */
 export async function deleteCustomProvider(slug: string, actorId: string): Promise<void> {
     await dbConnect()
     const before = await iaModels().AiCustomProvider.findOne({ slug }).lean<IAiCustomProvider>()
     if (!before) throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND")
-    await (await persistence()).configs.remove(customAiIntegrationId(slug))
     await iaModels().AiCustomProvider.deleteOne({ slug })
+    try {
+        await (await persistence()).configs.remove(customAiIntegrationId(slug))
+    } catch (error) {
+        try {
+            await iaModels().AiCustomProvider.create(before)
+            invalidateCustomProviders()
+        } catch (restoreError) {
+            log.error({ slug, err: restoreError }, "[ai] provedor customizado: falha ao restaurar o cadastro; a configuração foi mantida e volta ao recriar o provedor com o mesmo nome")
+        }
+        throw error
+    }
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.EXCLUIR, antes: auditView(toDto(before)) })
     log.info({ slug }, "[ai] provedor customizado excluído")
     await changed(slug, "deleted")

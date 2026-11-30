@@ -32,12 +32,14 @@ vi.mock("../../src/integrations/ia/custom/model", () => {
 })
 
 import { createCustomProvider, deleteCustomProvider, invalidateCustomProviders } from "../../src/integrations/ia/custom/server"
+import { AiCustomProvider } from "../../src/integrations/ia/custom/model"
 
 const hub = defineIntegration({ id: "ai_providers", name: "Provedores de IA", description: "Hub", path: "provedores-ia", streamsDebugOverPusher: true, publicFields: [], secretFields: [] })
 let rt: TestRuntime
 const configs = () => rt.deps.persistence!.configs
 
 beforeEach(() => {
+    vi.restoreAllMocks()
     store.docs = []
     rt = createTestRuntime({ integrations: [hub] })
     invalidateCustomProviders()
@@ -55,6 +57,28 @@ describe("exclusão do provedor customizado", () => {
         await deleteCustomProvider("groq", "dono")
         expect(store.docs).toEqual([])
         expect(await configs().exists("ai_custom_groq")).toBe(false)
+    })
+
+    it("se apagar o cadastro falhar, nada muda: cadastro e chaves continuam", async () => {
+        await createCustomProvider({ name: "Groq", baseUrl: "https://api.groq.com/openai/v1", manualModels: [] }, "dono")
+        const remove = vi.spyOn(configs(), "remove")
+        vi.spyOn(AiCustomProvider, "deleteOne").mockRejectedValueOnce(new Error("mongo fora do ar"))
+        await expect(deleteCustomProvider("groq", "dono")).rejects.toThrow("mongo fora do ar")
+        expect(remove).not.toHaveBeenCalled()
+        expect(store.docs.map((doc) => doc.slug)).toEqual(["groq"])
+        expect(await configs().exists("ai_custom_groq")).toBe(true)
+    })
+
+    it("se até a restauração falhar, as chaves ficam guardadas e voltam ao recriar o provedor com o mesmo nome", async () => {
+        await createCustomProvider({ name: "Groq", baseUrl: "https://api.groq.com/openai/v1", manualModels: [] }, "dono")
+        vi.spyOn(configs(), "remove").mockRejectedValueOnce(new Error("mongo fora do ar"))
+        vi.spyOn(AiCustomProvider, "create").mockRejectedValueOnce(new Error("mongo fora do ar"))
+        await expect(deleteCustomProvider("groq", "dono")).rejects.toThrow("mongo fora do ar")
+        expect(store.docs).toEqual([])
+        expect(await configs().exists("ai_custom_groq")).toBe(true)
+        const create = vi.spyOn(configs(), "create")
+        expect((await createCustomProvider({ name: "Groq", baseUrl: "https://api.groq.com/openai/v1", manualModels: [] }, "dono")).slug).toBe("groq")
+        expect(create).not.toHaveBeenCalled()
     })
 })
 

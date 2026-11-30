@@ -7,6 +7,10 @@ import { defineLibraryIntegration, type IntegrationDefinition } from "../../core
  * (`temaServer({ store, files, ... })`); a regra (versão otimista da cor, validação, auditoria) é do módulo.
  */
 
+export * from "./color"
+export * from "./derive"
+export * from "./mode"
+
 export const TEMA_INTEGRATION_ID = "tema"
 
 /** Tipos aceitos no envio e o limite de tamanho. */

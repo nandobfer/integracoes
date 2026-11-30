@@ -1,5 +1,7 @@
 import { type ComponentType } from "react";
 import { type IntegrationClientAdapter } from "../../react/adapter";
+import { type ThemeHueShift } from "./derive";
+import { type ThemeMode } from "./mode";
 import { type ThemeAssetDto, type ThemeAssetInfo, type ThemeSettingsDto } from "./index";
 /** Opções do app no editor do Tema: a cor de fábrica, a prévia e o ajuste de contraste dele e os arquivos de marca. */
 export interface TemaClientOptions {
@@ -9,11 +11,13 @@ export interface TemaClientOptions {
     primaryHelper?: string;
     /** Descrição do card da cor. */
     colorDescription?: string;
-    /** Prévia da cor ainda não salva (ex.: as telas do app com a cor). */
+    /** Desvio de matiz dos neutros (o mesmo passado a `deriveTheme` no layout). */
+    hueShift?: ThemeHueShift;
+    /** Prévia da cor ainda não salva. Padrão: `ThemePreview` (os dois modos com o tema derivado). */
     preview?: ComponentType<{
         primaria: string;
     }>;
-    /** A cor é ajustada para leitura (contraste)? Mostra o aviso. */
+    /** A cor é ajustada para leitura (contraste)? Mostra o aviso. Padrão: `deriveTheme(...).adjusted`. */
     isAdjusted?(primaria: string): boolean;
     /** Depois de salvar (ex.: recarregar o layout para já mostrar o tema novo). */
     onSaved?(): void;
@@ -49,3 +53,23 @@ export declare function ThemeSettingsCard({ readOnly, options }: {
 }): import("react").JSX.Element;
 /** Adaptador de cliente: os cards do Tema no editor padrão. */
 export declare function temaClient(options: TemaClientOptions): IntegrationClientAdapter;
+/** Prévia da cor nos dois modos, com as cores derivadas de verdade (as mesmas do layout). */
+export declare function ThemePreview({ primaria, defaultPrimary, hueShift }: {
+    primaria: string;
+    defaultPrimary: string;
+    hueShift?: ThemeHueShift;
+}): import("react").JSX.Element;
+/**
+ * Modo da pessoa (Claro/Escuro): o servidor já aplicou o guardado no `<html>` (cookie); aqui só se lê e troca. A troca
+ * vale na hora (atributos do `<html>`) e fica guardada neste navegador.
+ */
+export declare function useThemeMode(storageKey?: string): {
+    mode: ThemeMode;
+    setMode: (next: ThemeMode) => void;
+    toggle: () => void;
+};
+/** Botão de ícone que alterna Claro/Escuro (sol/lua, com troca animada). */
+export declare function ThemeModeToggle({ className, storageKey }: {
+    className?: string;
+    storageKey?: string;
+}): import("react").JSX.Element;

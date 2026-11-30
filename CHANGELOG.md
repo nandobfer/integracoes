@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.0
+
+- **Tema derivado e modo Claro/Escuro no `/tema`** (extraídos do Zaturno, ZC-3/#186), ver `docs/tema-derivado.md`.
+  `deriveTheme(primaria, { defaultPrimary, hueShift? })` gera a paleta inteira a partir de uma cor (marca com contraste
+  4,5:1 nos dois modos, neutros na matiz da primária, painel e gráficos); `themeCss` escreve as `--tema-*` e
+  `THEME_BRIDGE_CSS` liga os tokens do shadcn (`--background`, `--primary`...) aos dois modos com `light-dark()`.
+  Modo da pessoa por cookie/localStorage (`resolveThemeMode`, `themeModeAttributes`, `themeModeScript`) e, no
+  `/tema/react`, `useThemeMode` e `ThemeModeToggle`. Utilitários de cor (`contrastRatio`, `hexToOklch`, `oklchToHex`,
+  `reachContrast`, `brandFromPair`, `chartPalette`) também saem do `/tema`.
+- O editor da cor passa a ter prévia e aviso de ajuste próprios (`ThemePreview`, `deriveTheme(...).adjusted`) quando o
+  app não injeta `preview`/`isAdjusted`; `TemaClientOptions.hueShift` acompanha o `deriveTheme` do layout.
+- Sem quebra: quem injeta `preview` e `isAdjusted` continua como antes.
+
 ## 0.10.0
 
 - **Autenticação em abas e "Esqueci minha senha" (ZC-78)**, ver `docs/auth-esqueci-minha-senha.md`. O `authClient()`

@@ -5,6 +5,9 @@ import { type IntegrationDefinition } from "../../core/definition";
  * os arquivos de marca aceitos. O documento do tema, o storage dos arquivos e o aviso em tempo real são do app
  * (`temaServer({ store, files, ... })`); a regra (versão otimista da cor, validação, auditoria) é do módulo.
  */
+export * from "./color";
+export * from "./derive";
+export * from "./mode";
 export declare const TEMA_INTEGRATION_ID = "tema";
 /** Tipos aceitos no envio e o limite de tamanho. */
 export declare const THEME_ASSET_TYPES: Record<string, string>;

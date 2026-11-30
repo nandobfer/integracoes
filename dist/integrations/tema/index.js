@@ -5,6 +5,9 @@ import { defineLibraryIntegration } from "../../core/definition.js";
  * os arquivos de marca aceitos. O documento do tema, o storage dos arquivos e o aviso em tempo real são do app
  * (`temaServer({ store, files, ... })`); a regra (versão otimista da cor, validação, auditoria) é do módulo.
  */
+export * from "./color.js";
+export * from "./derive.js";
+export * from "./mode.js";
 export const TEMA_INTEGRATION_ID = "tema";
 /** Tipos aceitos no envio e o limite de tamanho. */
 export const THEME_ASSET_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/svg+xml": "svg", "image/webp": "webp" };

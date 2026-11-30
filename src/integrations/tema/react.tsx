@@ -1,11 +1,11 @@
 "use client"
 
-import { useRef, useState, type ComponentType, type DragEvent, type KeyboardEvent, type ReactNode } from "react"
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type DragEvent, type KeyboardEvent, type ReactNode } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { AnimatePresence, motion } from "framer-motion"
-import { ImageUp, Info, Loader2 } from "lucide-react"
+import { ImageUp, Info, Loader2, Moon, Sun } from "lucide-react"
 import { toast } from "sonner"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ApiResponse } from "../../core/api-types"
@@ -21,6 +21,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../..
 import { Input } from "../../react/ui/input"
 import { Label } from "../../react/ui/label"
 import { Skeleton } from "../../react/ui/skeleton"
+import { deriveTheme, themeContrast, type DerivedTheme, type ThemeHueShift } from "./derive"
+import { applyThemeMode, DEFAULT_THEME_MODE, resolveThemeMode, storeThemeMode, THEME_MODE_STORAGE_KEY, type ThemeMode } from "./mode"
 import { TEMA_INTEGRATION_ID, THEME_ASSET_MAX_BYTES, THEME_ASSET_TYPES, themeColorSchema, type ThemeAssetDto, type ThemeAssetInfo, type ThemeColorValues, type ThemeSettingsDto } from "./index"
 
 /** Opções do app no editor do Tema: a cor de fábrica, a prévia e o ajuste de contraste dele e os arquivos de marca. */
@@ -31,9 +33,11 @@ export interface TemaClientOptions {
     primaryHelper?: string
     /** Descrição do card da cor. */
     colorDescription?: string
-    /** Prévia da cor ainda não salva (ex.: as telas do app com a cor). */
+    /** Desvio de matiz dos neutros (o mesmo passado a `deriveTheme` no layout). */
+    hueShift?: ThemeHueShift
+    /** Prévia da cor ainda não salva. Padrão: `ThemePreview` (os dois modos com o tema derivado). */
     preview?: ComponentType<{ primaria: string }>
-    /** A cor é ajustada para leitura (contraste)? Mostra o aviso. */
+    /** A cor é ajustada para leitura (contraste)? Mostra o aviso. Padrão: `deriveTheme(...).adjusted`. */
     isAdjusted?(primaria: string): boolean
     /** Depois de salvar (ex.: recarregar o layout para já mostrar o tema novo). */
     onSaved?(): void
@@ -127,7 +131,7 @@ export function ThemeColorForm({ settings, readOnly, options }: { settings: Them
     const value = useWatch({ control: form.control, name: "primaria" })
     const preview = isHex(value) ? value.toUpperCase() : saved
     const dirty = value.trim().toUpperCase() !== saved
-    const adjusted = options.isAdjusted?.(preview) ?? false
+    const adjusted = options.isAdjusted ? options.isAdjusted(preview) : deriveTheme(preview, { defaultPrimary: fallback, hueShift: options.hueShift }).adjusted
     const changed = { shouldDirty: true, shouldValidate: true } as const
     const error = form.formState.errors.primaria?.message
     const Preview = options.preview
@@ -165,13 +169,13 @@ export function ThemeColorForm({ settings, readOnly, options }: { settings: Them
                         <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
                         <div>
                             <p className="font-medium">Cor ajustada para leitura</p>
-                            <p className="text-muted-foreground">O destaque do tema Escuro ficou mais claro que a cor escolhida para o texto sobre ele ter contraste de 4,5:1.</p>
+                            <p className="text-muted-foreground">O destaque do modo Escuro ficou mais claro que a cor escolhida para o texto sobre ele ter contraste de 4,5:1.</p>
                         </div>
                     </motion.div>
                 )}
             </AnimatePresence>
 
-            {Preview && <Preview primaria={preview} />}
+            {Preview ? <Preview primaria={preview} /> : <ThemePreview primaria={preview} defaultPrimary={fallback} hueShift={options.hueShift} />}
 
             {!readOnly && (
                 <div className="flex flex-wrap justify-end gap-2">
@@ -333,4 +337,92 @@ export function ThemeSettingsCard({ readOnly = false, options }: { readOnly?: bo
 /** Adaptador de cliente: os cards do Tema no editor padrão. */
 export function temaClient(options: TemaClientOptions): IntegrationClientAdapter {
     return defineIntegrationClient({ id: TEMA_INTEGRATION_ID, cards: ({ readOnly }: IntegrationEditorFormProps) => <ThemeSettingsCard readOnly={readOnly} options={options} /> })
+}
+
+const MODE_LABEL: Record<ThemeMode, string> = { light: "Claro", dark: "Escuro" }
+
+function PreviewPane({ theme, mode, contrast }: { theme: DerivedTheme; mode: ThemeMode; contrast: number }) {
+    const n = (token: keyof DerivedTheme["neutrals"]) => theme.neutrals[token][mode]
+    const brand = theme.brand[mode]
+    return (
+        <div className="overflow-hidden rounded-lg border" style={{ background: n("elevation-surface"), borderColor: n("border"), color: n("text") }}>
+            <div className="flex items-center justify-between border-b px-3 py-2 text-xs font-medium" style={{ borderColor: n("border"), background: n("elevation-surface-sunken") }}>
+                <span>{MODE_LABEL[mode]}</span>
+                <span style={{ color: n("text-subtlest") }}>Contraste {contrast.toFixed(1).replace(".", ",")}:1</span>
+            </div>
+            <div className="space-y-3 p-3">
+                <div className="rounded-md border p-3" style={{ background: n("elevation-surface-raised"), borderColor: n("border") }}>
+                    <p className="text-sm font-semibold">Título do card</p>
+                    <p className="text-xs" style={{ color: n("text-subtlest") }}>
+                        Texto secundário e <span style={{ color: brand.text }}>um link</span>.
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md px-3 py-1.5 text-xs font-medium" style={{ background: brand.bold, color: n("text-inverse") }}>
+                        Botão principal
+                    </span>
+                    <span className="rounded-md border px-3 py-1.5 text-xs font-medium" style={{ borderColor: n("border-bold"), color: n("text") }}>
+                        Secundário
+                    </span>
+                    <span className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: brand.subtlest, color: brand.text }}>
+                        Selo
+                    </span>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+/** Prévia da cor nos dois modos, com as cores derivadas de verdade (as mesmas do layout). */
+export function ThemePreview({ primaria, defaultPrimary, hueShift }: { primaria: string; defaultPrimary: string; hueShift?: ThemeHueShift }) {
+    const theme = useMemo(() => deriveTheme(primaria, { defaultPrimary, hueShift }), [primaria, defaultPrimary, hueShift])
+    const contrast = themeContrast(theme)
+    return (
+        <div role="group" aria-label="Prévia do tema" className="grid gap-3 sm:grid-cols-2">
+            <PreviewPane theme={theme} mode="light" contrast={contrast.light} />
+            <PreviewPane theme={theme} mode="dark" contrast={contrast.dark} />
+        </div>
+    )
+}
+
+const modeListeners = new Set<() => void>()
+const subscribeMode = (listener: () => void) => {
+    modeListeners.add(listener)
+    return () => {
+        modeListeners.delete(listener)
+    }
+}
+const readMode = (): ThemeMode => resolveThemeMode(document.documentElement.dataset.themeMode)
+
+/**
+ * Modo da pessoa (Claro/Escuro): o servidor já aplicou o guardado no `<html>` (cookie); aqui só se lê e troca. A troca
+ * vale na hora (atributos do `<html>`) e fica guardada neste navegador.
+ */
+export function useThemeMode(storageKey = THEME_MODE_STORAGE_KEY) {
+    const mode = useSyncExternalStore(subscribeMode, readMode, () => DEFAULT_THEME_MODE)
+    const setMode = useCallback(
+        (next: ThemeMode) => {
+            applyThemeMode(next)
+            storeThemeMode(next, storageKey)
+            modeListeners.forEach((listener) => listener())
+        },
+        [storageKey],
+    )
+    const toggle = useCallback(() => setMode(readMode() === "dark" ? "light" : "dark"), [setMode])
+    return { mode, setMode, toggle }
+}
+
+/** Botão de ícone que alterna Claro/Escuro (sol/lua, com troca animada). */
+export function ThemeModeToggle({ className, storageKey }: { className?: string; storageKey?: string }) {
+    const { mode, toggle } = useThemeMode(storageKey)
+    const label = mode === "dark" ? "Usar o modo claro" : "Usar o modo escuro"
+    return (
+        <Button type="button" variant="ghost" size="icon" onClick={toggle} aria-label={label} title={label} className={cn("relative overflow-hidden", className)}>
+            <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={mode} initial={{ opacity: 0, rotate: -60, scale: 0.6 }} animate={{ opacity: 1, rotate: 0, scale: 1 }} exit={{ opacity: 0, rotate: 60, scale: 0.6 }} transition={{ duration: 0.18 }} className="flex">
+                    {mode === "dark" ? <Moon className="h-4 w-4" aria-hidden /> : <Sun className="h-4 w-4" aria-hidden />}
+                </motion.span>
+            </AnimatePresence>
+        </Button>
+    )
 }

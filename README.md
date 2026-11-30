@@ -147,7 +147,7 @@ do app entra pelas opções do `xxxServer({ ... })` e do `xxxClient({ ... })`, e
 | `/auth` | a conta (`passwordReset.accounts`: achar por e-mail e gravar a senha com o hash do app) e o endereço da página de nova senha (`resetUrl`); Auth.js e sessão ficam no app. Ver `docs/auth-esqueci-minha-senha.md` |
 | `/perfix` | catálogo, escopos, perfis (globais e por grupo), leitura/gravação do perfil padrão, repositório e identidade |
 | `/termos` | armazenamento das versões (`legalStore`) e `slots.renderMarkdown` |
-| `/tema` | armazenamento do tema, ativos e `onThemeChanged` |
+| `/tema` | armazenamento do tema, ativos e `onThemeChanged`; o app aplica a paleta derivada (`deriveTheme` + `themeCss` + `THEME_BRIDGE_CSS`) e o modo Claro/Escuro (ver `docs/tema-derivado.md`) |
 | `/planos` | armazenamento da lista (`PlansStore`, com a conversão e a conciliação do app), schema de um plano e dos extras (`plansUpdateSchemaFor`), `onChanged`, formulário do plano, resumo da linha, extras e rodapé do card |
 | `/landing` | armazenamento das versões (`LandingStore`), schema e conteúdo de fábrica, resumo da auditoria, campos do rascunho (`Fields`) e prévia (`Preview`) |
 | `/guias` | armazenamento dos guias, versões e "já viu" (`GuidesStore`), catálogo de telas e elementos (`guideSchemasFor` + `catalog`), guias de fábrica, `onOpened`, campos de cada passo, prévia do conteúdo e a abertura na tela real |

@@ -69,16 +69,21 @@ describe("exclusão do provedor customizado", () => {
         expect(await configs().exists("ai_custom_groq")).toBe(true)
     })
 
-    it("se até a restauração falhar, as chaves ficam guardadas e voltam ao recriar o provedor com o mesmo nome", async () => {
+    it("se até a restauração falhar, as chaves ficam guardadas e um provedor novo com o mesmo nome (outra URL) não as adota", async () => {
         await createCustomProvider({ name: "Groq", baseUrl: "https://api.groq.com/openai/v1", manualModels: [] }, "dono")
+        await configs().set("ai_custom_groq", { secretValues: { apiKey: "chave-antiga" } } as never, "dono")
         vi.spyOn(configs(), "remove").mockRejectedValueOnce(new Error("mongo fora do ar"))
         vi.spyOn(AiCustomProvider, "create").mockRejectedValueOnce(new Error("mongo fora do ar"))
         await expect(deleteCustomProvider("groq", "dono")).rejects.toThrow("mongo fora do ar")
         expect(store.docs).toEqual([])
         expect(await configs().exists("ai_custom_groq")).toBe(true)
-        const create = vi.spyOn(configs(), "create")
-        expect((await createCustomProvider({ name: "Groq", baseUrl: "https://api.groq.com/openai/v1", manualModels: [] }, "dono")).slug).toBe("groq")
-        expect(create).not.toHaveBeenCalled()
+        const created = await createCustomProvider({ name: "Groq", baseUrl: "https://outro-servico.example/v1", manualModels: [] }, "dono")
+        expect(created.slug).toBe("groq-2")
+        expect(created.integrationId).toBe("ai_custom_groq-2")
+        expect(rt.persistence.state.configs.get("ai_custom_groq-2")?.secretValues).toEqual({})
+        // As chaves antigas continuam só na configuração original, sem cadastro que as use.
+        expect(rt.persistence.state.configs.get("ai_custom_groq")?.secretValues).toEqual({ apiKey: "chave-antiga" })
+        expect(store.docs.map((doc) => doc.slug)).toEqual(["groq-2"])
     })
 })
 

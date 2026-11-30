@@ -11,7 +11,15 @@ export declare function getCustomProvider(slug: string): Promise<AiCustomProvide
 export declare function customProviderDefinitions(): Promise<import("../../..").IntegrationDefinition[]>;
 export declare function createCustomProvider(raw: unknown, actorId: string): Promise<AiCustomProviderDto>;
 export declare function updateCustomProvider(slug: string, raw: unknown, actorId: string): Promise<AiCustomProviderDto>;
-/** Exclui o cadastro, a configuração e o chaveiro; o histórico de consumo é mantido. */
+/**
+ * Exclui o cadastro, a configuração e o chaveiro; o histórico de consumo é mantido. Nenhuma falha perde as chaves nem
+ * deixa segredo sem tela:
+ * - o cadastro sai primeiro; se isso falhar, nada mudou;
+ * - depois sai a configuração (chaves cifradas); se isso falhar, o cadastro é reinserido igual (compensação) e o
+ *   provedor volta à lista com as chaves, pronto para excluir de novo;
+ * - se até a compensação falhar, a configuração continua guardada e volta a aparecer ao recriar o provedor com o mesmo
+ *   nome (a criação reaproveita a configuração existente do slug).
+ */
 export declare function deleteCustomProvider(slug: string, actorId: string): Promise<void>;
 /** Modelos do provedor: os do endpoint mais os manuais (o manual vence pelo rótulo). */
 export declare function listCustomModels(providerId: AiCustomProviderId, signal?: AbortSignal, key?: AiProviderKey): Promise<AiModelDto[]>;

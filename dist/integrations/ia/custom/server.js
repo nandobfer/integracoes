@@ -72,14 +72,35 @@ async function changed(slug, action) {
     invalidateStoredIntegrations();
     await publishAppEvent(AI_CUSTOM_PROVIDERS_UPDATED_EVENT, { slug, action });
 }
+/** Tentativas de reservar um slug livre quando outra criação simultânea leva o mesmo (índice único em `slug`). */
+const SLUG_ATTEMPTS = 5;
+const isDuplicateKey = (error) => Boolean(error && typeof error === "object" && error.code === 11000);
+/**
+ * Insere o cadastro com o próximo slug livre. Duas criações simultâneas com o mesmo nome calculam o mesmo slug: o
+ * índice único recusa a segunda (E11000), que relê os slugs e tenta o próximo sufixo, até `SLUG_ATTEMPTS` vezes.
+ */
+async function insertWithFreeSlug(data, actorId) {
+    for (let attempt = 1;; attempt++) {
+        const taken = new Set((await iaModels().AiCustomProvider.find({}, { slug: 1 }).lean()).map((doc) => doc.slug));
+        const slug = uniqueCustomSlug(slugifyCustomProviderName(data.name), taken);
+        try {
+            return await iaModels().AiCustomProvider.create({ slug, name: data.name, baseUrl: data.baseUrl, manualModels: data.manualModels, createdBy: actorId, updatedBy: actorId });
+        }
+        catch (error) {
+            if (!isDuplicateKey(error))
+                throw error;
+            if (attempt >= SLUG_ATTEMPTS)
+                throw new DomainError(409, "Não foi possível reservar um identificador para o provedor. Tente de novo.", "AI_CUSTOM_PROVIDER_SLUG_CONFLICT");
+        }
+    }
+}
 export async function createCustomProvider(raw, actorId) {
     const parsed = createAiCustomProviderSchema.safeParse(raw);
     if (!parsed.success)
         throw new DomainError(400, parsed.error.issues[0]?.message ?? "Dados inválidos", "VALIDATION_ERROR", parsed.error.issues);
     await dbConnect();
-    const taken = new Set((await iaModels().AiCustomProvider.find({}, { slug: 1 }).lean()).map((doc) => doc.slug));
-    const slug = uniqueCustomSlug(slugifyCustomProviderName(parsed.data.name), taken);
-    const doc = await iaModels().AiCustomProvider.create({ slug, name: parsed.data.name, baseUrl: parsed.data.baseUrl, manualModels: parsed.data.manualModels, createdBy: actorId, updatedBy: actorId });
+    const doc = await insertWithFreeSlug(parsed.data, actorId);
+    const slug = doc.slug;
     const integrationId = customAiIntegrationId(slug);
     const store = await persistence();
     if (!(await store.configs.exists(integrationId))) {
@@ -106,14 +127,34 @@ export async function updateCustomProvider(slug, raw, actorId) {
     await changed(slug, "updated");
     return dto;
 }
-/** Exclui o cadastro, a configuração e o chaveiro; o histórico de consumo é mantido. */
+/**
+ * Exclui o cadastro, a configuração e o chaveiro; o histórico de consumo é mantido. Nenhuma falha perde as chaves nem
+ * deixa segredo sem tela:
+ * - o cadastro sai primeiro; se isso falhar, nada mudou;
+ * - depois sai a configuração (chaves cifradas); se isso falhar, o cadastro é reinserido igual (compensação) e o
+ *   provedor volta à lista com as chaves, pronto para excluir de novo;
+ * - se até a compensação falhar, a configuração continua guardada e volta a aparecer ao recriar o provedor com o mesmo
+ *   nome (a criação reaproveita a configuração existente do slug).
+ */
 export async function deleteCustomProvider(slug, actorId) {
     await dbConnect();
     const before = await iaModels().AiCustomProvider.findOne({ slug }).lean();
     if (!before)
         throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND");
     await iaModels().AiCustomProvider.deleteOne({ slug });
-    await (await persistence()).configs.remove(customAiIntegrationId(slug));
+    try {
+        await (await persistence()).configs.remove(customAiIntegrationId(slug));
+    }
+    catch (error) {
+        try {
+            await iaModels().AiCustomProvider.create(before);
+            invalidateCustomProviders();
+        }
+        catch (restoreError) {
+            log.error({ slug, err: restoreError }, "[ai] provedor customizado: falha ao restaurar o cadastro; a configuração foi mantida e volta ao recriar o provedor com o mesmo nome");
+        }
+        throw error;
+    }
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.EXCLUIR, antes: auditView(toDto(before)) });
     log.info({ slug }, "[ai] provedor customizado excluído");
     await changed(slug, "deleted");

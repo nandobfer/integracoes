@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1
+
+- Provedor customizado: nenhuma falha na exclusão perde as chaves nem deixa segredo sem tela. O cadastro sai primeiro
+  (se falhar, nada muda); se a remoção da configuração falhar, o cadastro é reinserido igual e o provedor volta à lista
+  com as chaves; se até isso falhar, a configuração fica guardada e volta ao recriar o provedor com o mesmo nome.
+- Provedor customizado: criações simultâneas com o mesmo nome ganham slugs diferentes (conflito no índice único relê
+  os slugs e tenta o próximo sufixo, até 5 vezes; depois, 409 `AI_CUSTOM_PROVIDER_SLUG_CONFLICT`).
+- Confirmação da exclusão do customizado: enquanto os usos carregam ou quando a consulta falha, **Excluir** fica
+  desabilitado, com **Tentar novamente** (D4: os usos são mostrados antes de excluir). Sem quebra.
+
 ## 0.8.0
 
 - **IA em duas integrações (OPE-230):** "Provedores de IA" (`ai_providers`, `/integracoes/provedores-ia`) com os

@@ -29,7 +29,7 @@ import { acquireChannel, apiErrorMessage, integrationsApi, isRealtimeAvailable, 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../react/ui/alert-dialog.js";
 import { Badge } from "../../react/ui/badge.js";
 import { Button } from "../../react/ui/button.js";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../react/ui/card.js";
+import { Card, CardContent, CardDescription, CardHeaderWithActions, CardTitle } from "../../react/ui/card.js";
 import { Skeleton } from "../../react/ui/skeleton.js";
 import { APP_UNIVERSE_LABELS_PATH, APP_UNIVERSE_PROXY_PATH, ENGRAMIND_INTEGRATION_ID, ENGRAMIND_TABS, ENGRAMIND_UPDATED_EVENT, MEMORIES_FORBIDDEN_CODE } from "./index.js";
 export const engramindKeys = { connection: ["engramind", "connection"], labels: ["integrations", "engramind", "app-universe-labels"] };
@@ -88,7 +88,7 @@ export function useDiscardPendingWrite() {
     });
 }
 function Section({ icon, title, description, actions, target, children }) {
-    return (_jsx(motion.div, { ...cardMotion, ...target, children: _jsxs(Card, { children: [_jsxs(CardHeader, { className: "flex flex-row items-start justify-between gap-4 space-y-0", children: [_jsxs("div", { className: "flex gap-3", children: [_jsx("span", { className: "mt-0.5 text-muted-foreground [&>svg]:h-5 [&>svg]:w-5", children: icon }), _jsxs("div", { className: "space-y-1.5", children: [_jsx(CardTitle, { children: title }), _jsx(CardDescription, { children: description })] })] }), actions] }), _jsx(CardContent, { children: children })] }) }));
+    return (_jsx(motion.div, { ...cardMotion, ...target, children: _jsxs(Card, { children: [_jsx(CardHeaderWithActions, { actions: actions, children: _jsxs("div", { className: "flex gap-3", children: [_jsx("span", { className: "mt-0.5 shrink-0 text-muted-foreground [&>svg]:h-5 [&>svg]:w-5", children: icon }), _jsxs("div", { className: "min-w-0 space-y-1.5", children: [_jsx(CardTitle, { children: title }), _jsx(CardDescription, { children: description })] })] }) }), _jsx(CardContent, { children: children })] }) }));
 }
 const STATUS = {
     ok: { label: "OK", variant: "success" },

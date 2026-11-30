@@ -30,7 +30,7 @@ import { acquireChannel, apiErrorMessage, integrationsApi, isRealtimeAvailable, 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../react/ui/alert-dialog"
 import { Badge } from "../../react/ui/badge"
 import { Button } from "../../react/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../react/ui/card"
+import { Card, CardContent, CardDescription, CardHeaderWithActions, CardTitle } from "../../react/ui/card"
 import { Skeleton } from "../../react/ui/skeleton"
 import { APP_UNIVERSE_LABELS_PATH, APP_UNIVERSE_PROXY_PATH, ENGRAMIND_INTEGRATION_ID, ENGRAMIND_TABS, ENGRAMIND_UPDATED_EVENT, MEMORIES_FORBIDDEN_CODE, type BootstrapDto, type BootstrapStepStatus, type EngramindConnectionDto, type EngramindTab, type PendingWriteDto } from "./index"
 
@@ -113,16 +113,15 @@ function Section({ icon, title, description, actions, target, children }: { icon
     return (
         <motion.div {...cardMotion} {...target}>
             <Card>
-                <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                <CardHeaderWithActions actions={actions}>
                     <div className="flex gap-3">
-                        <span className="mt-0.5 text-muted-foreground [&>svg]:h-5 [&>svg]:w-5">{icon}</span>
-                        <div className="space-y-1.5">
+                        <span className="mt-0.5 shrink-0 text-muted-foreground [&>svg]:h-5 [&>svg]:w-5">{icon}</span>
+                        <div className="min-w-0 space-y-1.5">
                             <CardTitle>{title}</CardTitle>
                             <CardDescription>{description}</CardDescription>
                         </div>
                     </div>
-                    {actions}
-                </CardHeader>
+                </CardHeaderWithActions>
                 <CardContent>{children}</CardContent>
             </Card>
         </motion.div>

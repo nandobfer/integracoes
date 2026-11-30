@@ -12,7 +12,7 @@ import { apiErrorMessage } from "../../react/runtime"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../react/ui/alert-dialog"
 import { Badge } from "../../react/ui/badge"
 import { Button } from "../../react/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../react/ui/card"
+import { Card, CardContent, CardDescription, CardHeaderWithActions, CardTitle } from "../../react/ui/card"
 import { Label } from "../../react/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../react/ui/select"
 import { Skeleton } from "../../react/ui/skeleton"
@@ -55,13 +55,10 @@ const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity
 function CardShell({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {
     return (
         <Card>
-            <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-                <div className="space-y-1.5">
-                    <CardTitle>{title}</CardTitle>
-                    {description && <CardDescription>{description}</CardDescription>}
-                </div>
-                {actions}
-            </CardHeader>
+            <CardHeaderWithActions actions={actions}>
+                <CardTitle>{title}</CardTitle>
+                {description && <CardDescription>{description}</CardDescription>}
+            </CardHeaderWithActions>
             <CardContent>{children}</CardContent>
         </Card>
     )

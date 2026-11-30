@@ -6,7 +6,7 @@ import { motion } from "framer-motion"
 import { ChevronRight, Plus } from "lucide-react"
 import { Button } from "../../../../../react/ui/button"
 import { Badge } from "../../../../../react/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../../../react/ui/card"
+import { Card, CardContent, CardDescription, CardHeaderWithActions, CardTitle } from "../../../../../react/ui/card"
 import { Skeleton } from "../../../../../react/ui/skeleton"
 import { ErrorState } from "../../../../../react/feedback/ErrorState"
 import { TableAction } from "../../../../../react/list/TableAction"
@@ -31,16 +31,17 @@ export function AiProvidersTab() {
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-                <div className="space-y-1.5">
-                    <CardTitle className="text-base">Provedores</CardTitle>
-                    <CardDescription>Configure cada provedor na própria página. Os agentes escolhem entre os provedores conectados.</CardDescription>
-                </div>
-                <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={() => setAdding(true)}>
-                    <Plus className="h-4 w-4" aria-hidden />
-                    Adicionar provedor customizado
-                </Button>
-            </CardHeader>
+            <CardHeaderWithActions
+                actions={
+                    <Button type="button" size="sm" className="gap-1.5" onClick={() => setAdding(true)}>
+                        <Plus className="h-4 w-4" aria-hidden />
+                        Adicionar provedor customizado
+                    </Button>
+                }
+            >
+                <CardTitle className="text-base">Provedores</CardTitle>
+                <CardDescription>Configure cada provedor na própria página. Os agentes escolhem entre os provedores conectados.</CardDescription>
+            </CardHeaderWithActions>
             <CardContent className="p-0">
                 {isLoading ? (
                     <div className="space-y-2 p-4">
@@ -56,10 +57,10 @@ export function AiProvidersTab() {
                                 <IntegrationStatusDot health={provider.health} />
                                 <Link href={registry.path(provider.id)} className="group flex min-w-0 flex-1 items-center gap-3">
                                     <span className="min-w-0 flex-1">
-                                        <span className="flex items-center gap-2 font-medium">
-                                            {provider.name}
+                                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                                            <span className="min-w-0 truncate">{provider.name}</span>
                                             {!provider.configured && (
-                                                <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
+                                                <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px] font-normal text-muted-foreground">
                                                     Não configurado
                                                 </Badge>
                                             )}

@@ -12,7 +12,7 @@ import { apiErrorMessage } from "../../react/runtime.js";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../react/ui/alert-dialog.js";
 import { Badge } from "../../react/ui/badge.js";
 import { Button } from "../../react/ui/button.js";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../react/ui/card.js";
+import { Card, CardContent, CardDescription, CardHeaderWithActions, CardTitle } from "../../react/ui/card.js";
 import { Label } from "../../react/ui/label.js";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../react/ui/select.js";
 import { Skeleton } from "../../react/ui/skeleton.js";
@@ -32,7 +32,7 @@ export const DEFAULT_PERFIX_TEXTS = {
 };
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.18 } };
 function CardShell({ title, description, actions, children }) {
-    return (_jsxs(Card, { children: [_jsxs(CardHeader, { className: "flex flex-row items-start justify-between gap-4 space-y-0", children: [_jsxs("div", { className: "space-y-1.5", children: [_jsx(CardTitle, { children: title }), description && _jsx(CardDescription, { children: description })] }), actions] }), _jsx(CardContent, { children: children })] }));
+    return (_jsxs(Card, { children: [_jsxs(CardHeaderWithActions, { actions: actions, children: [_jsx(CardTitle, { children: title }), description && _jsx(CardDescription, { children: description })] }), _jsx(CardContent, { children: children })] }));
 }
 /** "Versão em uso": commit fixado, versão do pacote e a verificação de versão nova (GitHub, cache de 1 h). */
 export function PerfixVersionCard() {

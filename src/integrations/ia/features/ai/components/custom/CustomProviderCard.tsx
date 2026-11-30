@@ -15,7 +15,7 @@ import {
     AlertDialogTitle,
 } from "../../../../../../react/ui/alert-dialog"
 import { Button } from "../../../../../../react/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../../../../react/ui/card"
+import { Card, CardContent, CardDescription, CardHeaderWithActions, CardTitle } from "../../../../../../react/ui/card"
 import { Skeleton } from "../../../../../../react/ui/skeleton"
 import { useIntegrationsRegistry } from "../../../../../../react/provider"
 import type { AiCustomProviderId } from "../../../../ai/providers"
@@ -43,25 +43,26 @@ export function CustomProviderCard({ providerId }: { providerId: AiCustomProvide
 
     return (
         <Card data-slot="custom-provider-card">
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-                <div className="min-w-0 space-y-1.5">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                        <Plug className="h-4 w-4 text-primary" aria-hidden />
-                        Provedor customizado
-                    </CardTitle>
-                    <CardDescription className="break-all">OpenAI compatible em {provider.baseUrl}</CardDescription>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                    <Button type="button" size="sm" variant="outline" className="gap-1.5 bg-transparent" onClick={() => setEditing(true)}>
-                        <Pencil className="h-4 w-4" aria-hidden />
-                        Editar
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" className="gap-1.5 bg-transparent text-destructive" onClick={() => setConfirming(true)}>
-                        <Trash2 className="h-4 w-4" aria-hidden />
-                        Excluir
-                    </Button>
-                </div>
-            </CardHeader>
+            <CardHeaderWithActions
+                actions={
+                    <>
+                        <Button type="button" size="sm" variant="outline" className="gap-1.5 bg-transparent" onClick={() => setEditing(true)}>
+                            <Pencil className="h-4 w-4" aria-hidden />
+                            Editar
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="gap-1.5 bg-transparent text-destructive" onClick={() => setConfirming(true)}>
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                            Excluir
+                        </Button>
+                    </>
+                }
+            >
+                <CardTitle className="flex items-center gap-2 text-base">
+                    <Plug className="h-4 w-4 text-primary" aria-hidden />
+                    Provedor customizado
+                </CardTitle>
+                <CardDescription className="break-all">OpenAI compatible em {provider.baseUrl}</CardDescription>
+            </CardHeaderWithActions>
             <CardContent className="text-sm text-muted-foreground">
                 {provider.manualModels.length === 0
                     ? "Nenhum modelo cadastrado à mão: a lista vem de /models."

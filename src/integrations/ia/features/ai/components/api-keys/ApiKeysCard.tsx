@@ -6,7 +6,7 @@ import { AnimatePresence } from "framer-motion"
 import { Info, KeyRound, Plus } from "lucide-react"
 import { ACTIVE_ITEM_ROW_SKELETON_CLASS } from "../../../../../../react/list/ActiveItemRow"
 import { Button } from "../../../../../../react/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../../../../react/ui/card"
+import { Card, CardContent, CardDescription, CardHeaderWithActions, CardTitle } from "../../../../../../react/ui/card"
 import { Skeleton } from "../../../../../../react/ui/skeleton"
 import { EmptyState } from "../../../../../../react/feedback/EmptyState"
 import { ErrorState } from "../../../../../../react/feedback/ErrorState"
@@ -31,27 +31,28 @@ export function ApiKeysCard({ provider, providerName }: { provider: AiApiKeyProv
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-                <div className="space-y-1.5">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                        <KeyRound className="h-4 w-4 text-primary" aria-hidden />
-                        Chaves de API
-                    </CardTitle>
-                    <CardDescription>
-                        Cadastre várias chaves com nome e clique para pôr ou tirar cada uma de uso. Com mais de uma em uso, o {aiAppName()} reveza as chaves a cada geração e, se uma falhar (recusada, sem saldo ou no limite), tenta a próxima. O segredo nunca é exibido.
-                    </CardDescription>
-                    {aiKeyRingNote(provider) ? (
-                        <p className="flex items-start gap-1.5 text-xs text-muted-foreground" data-slot="key-ring-note">
-                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                            {aiKeyRingNote(provider)}
-                        </p>
-                    ) : null}
-                </div>
-                <Button type="button" size="sm" className="gap-1.5" onClick={() => setDialog({ open: true, target: null })}>
-                    <Plus className="h-4 w-4" aria-hidden />
-                    Adicionar chave
-                </Button>
-            </CardHeader>
+            <CardHeaderWithActions
+                actions={
+                    <Button type="button" size="sm" className="gap-1.5" onClick={() => setDialog({ open: true, target: null })}>
+                        <Plus className="h-4 w-4" aria-hidden />
+                        Adicionar chave
+                    </Button>
+                }
+            >
+                <CardTitle className="flex items-center gap-2 text-base">
+                    <KeyRound className="h-4 w-4 text-primary" aria-hidden />
+                    Chaves de API
+                </CardTitle>
+                <CardDescription>
+                    Cadastre várias chaves com nome e clique para pôr ou tirar cada uma de uso. Com mais de uma em uso, o {aiAppName()} reveza as chaves a cada geração e, se uma falhar (recusada, sem saldo ou no limite), tenta a próxima. O segredo nunca é exibido.
+                </CardDescription>
+                {aiKeyRingNote(provider) ? (
+                    <p className="flex items-start gap-1.5 text-xs text-muted-foreground" data-slot="key-ring-note">
+                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                        {aiKeyRingNote(provider)}
+                    </p>
+                ) : null}
+            </CardHeaderWithActions>
             <CardContent>
                 {keys.isLoading ? (
                     <div className="space-y-2" role="status" aria-label="Carregando chaves de API">

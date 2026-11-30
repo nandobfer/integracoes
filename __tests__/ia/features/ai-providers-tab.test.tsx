@@ -1,0 +1,89 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { createIntegrationRegistry } from "../../../src/core/registry"
+import type { IntegrationListItemDto } from "../../../src/core/dto"
+import { IntegrationsProvider } from "../../../src/react/provider"
+import type { IntegrationsHttpClient } from "../../../src/react/runtime"
+import { AI_PROVIDERS_HUB_ID } from "../../../src/integrations/ia/constants"
+import { AiProvidersTab } from "../../../src/integrations/ia/features/ai/components/AiProvidersTab"
+
+vi.mock("framer-motion", async () => (await import("../../helpers/framer-motion")).framerMotionMock())
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+afterEach(cleanup)
+
+const provider = (id: string, name: string, configured: boolean): IntegrationListItemDto => ({
+    id,
+    name,
+    description: `Modelos ${name} pela API oficial, com uma descrição longa que não cabe na linha do celular.`,
+    source: "library",
+    parent: AI_PROVIDERS_HUB_ID,
+    path: `/integracoes/ia/${id}`,
+    configured,
+    health: { status: configured ? "ok" : "unknown" } as IntegrationListItemDto["health"],
+})
+
+function setup(get: (url: string) => Promise<unknown>) {
+    const api = { get: vi.fn(get), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as IntegrationsHttpClient
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+        <QueryClientProvider client={client}>
+            <IntegrationsProvider registry={createIntegrationRegistry({ integrations: [] })} api={api}>
+                <AiProvidersTab />
+            </IntegrationsProvider>
+        </QueryClientProvider>,
+    )
+}
+
+const listing = (items: IntegrationListItemDto[]) => async (url: string) => ({ data: { success: true, data: url === "/integrations" ? items : [] } })
+
+describe("AiProvidersTab no celular (ZC-77)", () => {
+    it("cabeçalho empilhado pela largura do card: título e descrição no bloco de texto e o botão no bloco de ações", async () => {
+        const { container } = setup(listing([provider("gemini", "Gemini", true)]))
+        await screen.findByText("Gemini")
+        const header = container.querySelector('[data-slot="card-header-with-actions"]')
+        expect(header).not.toBeNull()
+        expect(header!.getAttribute("class")).toContain("@container")
+        const layout = header!.querySelector('[data-slot="card-header-layout"]')!.getAttribute("class")!.split(/\s+/)
+        expect(layout).toContain("flex-col")
+        expect(layout).not.toContain("flex-row")
+        const text = header!.querySelector('[data-slot="card-header-text"]')!
+        expect(text.textContent).toContain("Provedores")
+        expect(text.textContent).toContain("Os agentes escolhem entre os provedores conectados.")
+        const actions = header!.querySelector('[data-slot="card-header-actions"]')!
+        const button = within(actions as HTMLElement).getByRole("button", { name: "Adicionar provedor customizado" })
+        expect(button.getAttribute("class")!.split(/\s+/)).not.toContain("shrink-0")
+    })
+
+    it("o botão com o rótulo inteiro abre o diálogo de provedor customizado", async () => {
+        setup(listing([provider("gemini", "Gemini", true)]))
+        fireEvent.click(screen.getByRole("button", { name: "Adicionar provedor customizado" }))
+        const dialog = await screen.findByRole("dialog")
+        expect(within(dialog).getByText("Adicionar provedor customizado")).toBeTruthy()
+        expect(within(dialog).getByLabelText("Nome *")).toBeTruthy()
+    })
+
+    it("linha de provedor não configurado: nome trunca, selo não quebra, link e teste continuam acessíveis", async () => {
+        setup(listing([provider("opencode", "OpenCode", false), provider("gemini", "Gemini", true)]))
+        const name = await screen.findByText("OpenCode")
+        expect(name.getAttribute("class")!.split(/\s+/)).toEqual(expect.arrayContaining(["truncate", "min-w-0"]))
+        const badge = screen.getByText("Não configurado")
+        expect(badge.getAttribute("class")!.split(/\s+/)).toEqual(expect.arrayContaining(["whitespace-nowrap", "shrink-0"]))
+        expect(screen.getAllByText("Não configurado")).toHaveLength(1)
+        const row = name.closest("li")!
+        expect(within(row).getByRole("link").textContent).toContain("OpenCode")
+        expect(within(row).getAllByRole("button").length).toBeGreaterThan(0)
+    })
+
+    it("erro ao carregar mostra o estado de erro com o cabeçalho intacto", async () => {
+        setup(async () => {
+            throw new Error("falhou")
+        })
+        expect(await screen.findByText("Não foi possível carregar os provedores")).toBeTruthy()
+        expect(screen.getByRole("button", { name: "Adicionar provedor customizado" })).toBeTruthy()
+    })
+})

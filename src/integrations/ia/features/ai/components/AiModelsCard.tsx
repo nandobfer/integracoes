@@ -5,7 +5,7 @@ import Fuse from "fuse.js"
 import { motion } from "framer-motion"
 import { Cpu, RefreshCw, Search } from "lucide-react"
 import { Button } from "../../../../../react/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../../../react/ui/card"
+import { Card, CardContent, CardDescription, CardHeaderWithActions, CardTitle } from "../../../../../react/ui/card"
 import { Input } from "../../../../../react/ui/input"
 import { Skeleton } from "../../../../../react/ui/skeleton"
 import { EmptyState } from "../../../../../react/feedback/EmptyState"
@@ -28,18 +28,19 @@ export function AiModelsCard({ provider, dirty }: { provider: AiProviderId; dirt
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-                <div className="space-y-1.5">
-                    <CardTitle className="text-base">Modelos disponíveis{models.data ? <span className="ml-2 font-mono text-xs text-muted-foreground">{models.data.length}</span> : null}</CardTitle>
-                    <CardDescription>Os modelos são escolhidos em cada agente (aba da página Agentes).</CardDescription>
-                </div>
-                <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => void refresh()} disabled={dirty || models.isFetching}>
-                    <motion.span animate={{ rotate: models.isFetching ? 360 : 0 }} transition={models.isFetching ? { repeat: Infinity, duration: 0.9, ease: "linear" } : { duration: 0.2 }} className="inline-flex">
-                        <RefreshCw className="h-4 w-4" aria-hidden />
-                    </motion.span>
-                    Atualizar
-                </Button>
-            </CardHeader>
+            <CardHeaderWithActions
+                actions={
+                    <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => void refresh()} disabled={dirty || models.isFetching}>
+                        <motion.span animate={{ rotate: models.isFetching ? 360 : 0 }} transition={models.isFetching ? { repeat: Infinity, duration: 0.9, ease: "linear" } : { duration: 0.2 }} className="inline-flex">
+                            <RefreshCw className="h-4 w-4" aria-hidden />
+                        </motion.span>
+                        Atualizar
+                    </Button>
+                }
+            >
+                <CardTitle className="text-base">Modelos disponíveis{models.data ? <span className="ml-2 font-mono text-xs text-muted-foreground">{models.data.length}</span> : null}</CardTitle>
+                <CardDescription>Os modelos são escolhidos em cada agente (aba da página Agentes).</CardDescription>
+            </CardHeaderWithActions>
             <CardContent className="space-y-3">
                 {dirty ? (
                     <p className="text-sm text-muted-foreground">Salve as alterações para listar os modelos com a nova configuração.</p>

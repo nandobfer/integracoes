@@ -10,6 +10,7 @@ import { DetailActions } from "./DetailActions"
 import { DetailHeader } from "./DetailHeader"
 import { PublicFieldsCard } from "./PublicFieldsCard"
 import { SecretFieldsCard } from "./SecretFieldsCard"
+import { SectionDraftContext, useSectionDraftHost } from "./section-draft"
 
 /**
  * A integração tem API para documentar: sem permissões declaradas (Opex) sempre; com permissões, só quando declara a
@@ -21,7 +22,9 @@ export function hasApiDocs(def: Pick<IntegrationEditorFormProps["def"], "permiss
 
 /** Formulário de configuração da integração (coluna da esquerda). */
 export function EditorForm(props: IntegrationEditorFormProps) {
-    const { def, data, draft, setDraft, dirty, pending, onSave, onUndo, onExplore, readOnly, capabilities } = props
+    const { def, data, draft, setDraft, onExplore, readOnly, capabilities } = props
+    // Um card com rascunho próprio (ex.: Planos) entra no mesmo rodapé "Desfazer"/"Salvar".
+    const page = useSectionDraftHost(props)
     const Cards = useClientAdapter(def)?.cards
     const setPublic = (key: string, value: PublicFieldValue | "") =>
         setDraft((prev) => ({ ...prev, publicValues: { ...prev.publicValues, [key]: value } }))
@@ -31,6 +34,7 @@ export function EditorForm(props: IntegrationEditorFormProps) {
     const jobsField = def.publicFields.find((field) => field.kind === "cron-jobs")
 
     return (
+        <SectionDraftContext.Provider value={page.context}>
         <motion.form
             key="form"
             initial={{ opacity: 0, x: -24 }}
@@ -40,16 +44,16 @@ export function EditorForm(props: IntegrationEditorFormProps) {
             className="flex min-w-0 flex-col gap-6"
             onSubmit={(event) => {
                 event.preventDefault()
-                if (dirty && !readOnly) void onSave()
+                if (page.dirty && !readOnly) void page.saveAll()
             }}
         >
             <DetailHeader def={def} data={data} hasAnySecret={def.secretFields.length > 0} />
 
             {hasApiDocs(def) && (
-                <ApiDocsCard data={data} draft={draft} setDraft={setDraft} dirty={dirty} readOnly={readOnly} canExplore={capabilities.explore} onExplore={onExplore ?? (() => undefined)} />
+                <ApiDocsCard data={data} draft={draft} setDraft={setDraft} dirty={props.dirty} readOnly={readOnly} canExplore={capabilities.explore} onExplore={onExplore ?? (() => undefined)} />
             )}
 
-            {Cards && <Cards {...props} />}
+            {Cards && <Cards {...props} dirty={page.dirty} pending={page.pending} onUndo={page.undoAll} />}
 
             {regularFields.length > 0 && (
                 <PublicFieldsCard fields={regularFields} data={data} publicValues={draft.publicValues} setPublic={setPublic} readOnly={readOnly} />
@@ -68,7 +72,8 @@ export function EditorForm(props: IntegrationEditorFormProps) {
                 />
             )}
 
-            {!readOnly && <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />}
+            {!readOnly && <DetailActions dirty={page.dirty} pending={page.pending} onUndo={page.undoAll} />}
         </motion.form>
+        </SectionDraftContext.Provider>
     )
 }

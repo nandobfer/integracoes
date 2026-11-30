@@ -8,7 +8,11 @@ O Zaturno tem uma cópia do mesmo núcleo: as mesmas coleções, a mesma cifra e
 4. **Segredos `managed` e `requiredWhen`**: já existem no contrato e mantêm o significado.
 5. **Abas por caminho**: o Zaturno usa `/[id]/[aba]/[secao]`. Declare as abas no `editor` do adaptador de cliente e mantenha o catch-all `[[...slug]]`. O resto do caminho chega como `rest` em `pages` (`path: ":aba/:secao"`).
 6. **Rotas**: substitua as pastas de `src/app/api/integrations/**` pelo catch-all `nextHandlers("integrations")`. As rotas específicas viram `routes` dos adaptadores.
-7. **Testes**: use `createTestRuntime` de `/testing` no lugar dos mocks da store.
+7. **Planos, Landing Page e Guias (0.9.0)**: vêm de `/planos`, `/landing` e `/guias`, com os stores sobre
+   `platform_plans`, `landing_versions` e `guides`/`guide_versions`/`guide_views`, o catálogo de telas e elementos, os
+   guias de fábrica e a sessão do assistente (`onOpened`) injetados. As rotas `planos/products*` e `guides/empresas`
+   continuam do app, acrescentadas ao adaptador.
+8. **Testes**: use `createTestRuntime` de `/testing` no lugar dos mocks da store.
 
 ## Ambiente e modo debug
 

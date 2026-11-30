@@ -21,11 +21,11 @@ O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é ver
 **tag imutável** `vX.Y.Z`:
 
 ```bash
-pnpm add github:nandobfer/integracoes#v0.8.3
+pnpm add github:nandobfer/integracoes#v0.9.0
 ```
 
 ```json
-{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.8.3" } }
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.9.0" } }
 ```
 
 A versão estável atual é a última entrada do `CHANGELOG.md` (e a tag mais recente do repositório); a cada release, os
@@ -58,7 +58,7 @@ fonte das classes no CSS global:
 | `/react` | `IntegrationsProvider`, `IntegrationsCentral`, lista, página, editor padrão, abas, console de debug, explorador | cliente (`"use client"`) |
 | `/testing` | runtime em memória, cofre fixo, realtime e logger falsos | testes |
 | `/pusher`, `/smtp`, `/storage-s3`, `/gotenberg`, `/github`, `/crons`, `/internal-api`, `/ia` | integrações comuns (+ `/server` e `/react` de cada uma) | — |
-| `/fx-ptax`, `/models-dev`, `/exa`, `/auth`, `/perfix`, `/termos`, `/tema`, `/pagamentos`, `/engramind` | integrações de domínio genérico, com as regras do app injetadas nas opções (+ `/server` e `/react`) | — |
+| `/fx-ptax`, `/models-dev`, `/exa`, `/auth`, `/perfix`, `/termos`, `/tema`, `/pagamentos`, `/engramind`, `/planos`, `/landing`, `/guias` | integrações de domínio genérico, com as regras do app injetadas nas opções (+ `/server` e `/react`) | — |
 | `/ia/agents`, `/ia/agents/server` | core de agentes: `defineAiAgent`, `runModelChain`, configuração salva (`ai_feature_settings`), disponibilidade e teste do hub "Agentes" | puro / servidor |
 | `/modules/<caminho>` | cada módulo de `src/` (ex.: `/modules/integrations/ia/ai/stream`), para importar um módulo específico ou simulá-lo nos testes do app | o do módulo |
 
@@ -148,10 +148,17 @@ do app entra pelas opções do `xxxServer({ ... })` e do `xxxClient({ ... })`, e
 | `/perfix` | catálogo, escopos, perfis (globais e por grupo), leitura/gravação do perfil padrão, repositório e identidade |
 | `/termos` | armazenamento das versões (`legalStore`) e `slots.renderMarkdown` |
 | `/tema` | armazenamento do tema, ativos e `onThemeChanged` |
+| `/planos` | armazenamento da lista (`PlansStore`, com a conversão e a conciliação do app), schema de um plano e dos extras (`plansUpdateSchemaFor`), `onChanged`, formulário do plano, resumo da linha, extras e rodapé do card |
+| `/landing` | armazenamento das versões (`LandingStore`), schema e conteúdo de fábrica, resumo da auditoria, campos do rascunho (`Fields`) e prévia (`Preview`) |
+| `/guias` | armazenamento dos guias, versões e "já viu" (`GuidesStore`), catálogo de telas e elementos (`guideSchemasFor` + `catalog`), guias de fábrica, `onOpened`, campos de cada passo, prévia do conteúdo e a abertura na tela real |
 | `/pagamentos` | gateway (adapter AbacatePay incluso), eventos (`onPaymentEvent`) e o retrato de cobrança do app; o webhook roda na própria requisição e responde 500 na falha |
 | `/engramind` | app, identidade, estado e trava, passos da configuração automática, pendências, regra de leitura e rótulos dos canais; `@engramind/client` e `@xyflow/react` são dependências de par opcionais, só deste módulo |
 
 O provider aceita `slots.targetProps(id)` para os destaques de guia do app nos cards dos módulos.
+
+`configurePlanosServer`, `configureLandingServer` e `configureGuiasServer` registram as opções sem criar a central:
+as leituras públicas (`getPublicPlans`, `getCurrentLandingContent`, `getCurrentGuide`) rodam fora dela, com o
+`logger` injetado. Detalhes em `docs/planos-landing-guias.md`.
 
 ## Publicar uma versão
 

@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest"
 
 /**
  * Fronteira dos módulos da ZC-71 (`/fx-ptax`, `/models-dev`, `/exa`, `/auth`, `/perfix`, `/termos`, `/tema`,
- * `/pagamentos`, `/engramind`): a definição pura (`index.ts`) e a parte de tela (`react.tsx` e o que ela importa
+ * `/pagamentos`, `/engramind`; `/planos`, `/landing` e `/guias` desde a 0.9.0): a definição pura (`index.ts`) e a parte de tela (`react.tsx` e o que ela importa
  * dentro do módulo) nunca alcançam código de servidor — Node, Mongoose, o runtime/servidor da lib, o `server.ts` do
  * módulo ou o lado servidor do Engramind. Um import desses levaria segredo/infra para o pacote do navegador (e, no
  * Next, quebra o build quando um arquivo de servidor importa um `"use client"`).
  */
 
 const ROOT = resolve(__dirname, "../../src/integrations")
-const MODULES = ["fx-ptax", "models-dev", "exa", "auth", "perfix", "termos", "tema", "pagamentos", "engramind"] as const
+const MODULES = ["fx-ptax", "models-dev", "exa", "auth", "perfix", "termos", "tema", "pagamentos", "engramind", "planos", "landing", "guias"] as const
 const FORBIDDEN = [/^node:/, /^mongoose$/, /^@engramind\/client\/server$/, /(^|\/)server(\/|$)/, /\/server\.ts$/, /\/models?\//, /(^|\/)model$/]
 
 function importsOf(file: string): string[] {

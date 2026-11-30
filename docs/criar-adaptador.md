@@ -96,6 +96,10 @@ O adaptador de cliente aceita estes campos:
 | `cards` | Acrescenta cards abaixo dos campos. |
 | `pages` | Declara páginas próprias por subcaminho, como `clientes/:clientId`. |
 
+Um card com rascunho próprio (ex.: uma lista editada inteira) chama `useSectionDraft({ dirty, pending, save, undo })`:
+o rodapé "Desfazer"/"Salvar" do `EditorForm` padrão passa a gravar e desfazer também o card. Um `editor` próprio
+hospeda com `useSectionDraftHost` + `SectionDraftContext`.
+
 ## Estender um adaptador da biblioteca
 
 Para mudar um adaptador da biblioteca sem copiá-lo, use as funções `extend*`:

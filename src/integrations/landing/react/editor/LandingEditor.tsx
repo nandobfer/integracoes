@@ -1,6 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { DndContext, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core"
+import type { LandingBlock } from "../../document/model"
+import { findBlock } from "../../document/rules"
+import { BlockLibrary, type LibraryTarget } from "./BlockLibrary"
+import { parseDropId, StructureLayer } from "./StructureLayer"
 import { ErrorState } from "../../../../react/feedback/ErrorState"
 import { apiErrorMessage } from "../../../../react/runtime"
 import { Skeleton } from "../../../../react/ui/skeleton"
@@ -15,6 +20,7 @@ import { PreviewFrame } from "./PreviewFrame"
 import { DiscardDialog, PublishDialog } from "./PublishDialog"
 import { SidePanel } from "./SidePanel"
 import { SpacingHandles } from "./SpacingHandles"
+import { PresenceAvatars, RemoteLayer } from "./Presence"
 import { Toolbar } from "./Toolbar"
 
 /**
@@ -93,6 +99,7 @@ function EditorLayout() {
         let frame = 0
         const onPointerMove = (event: PointerEvent) => {
             pending = hoverOf(event.target)
+            if (editorRef.current.canEdit) editorRef.current.collab.sendCursor(event.pageX, event.pageY, editorRef.current.device)
             if (frame || !frameWindow) return
             frame = frameWindow.requestAnimationFrame(() => {
                 frame = 0
@@ -175,12 +182,26 @@ function EditorLayout() {
         return () => window.removeEventListener("keydown", listener)
     }, [])
 
+    const [library, setLibrary] = useState<LibraryTarget>(null)
+    const [dragging, setDragging] = useState<LandingBlock | null>(null)
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+    const onDragStart = (event: DragStartEvent) => setDragging(findBlock(editor.doc, String(event.active.id))?.block ?? null)
+    const onDragEnd = (event: DragEndEvent) => {
+        setDragging(null)
+        const target = event.over ? parseDropId(String(event.over.id)) : null
+        const from = findBlock(editor.doc, String(event.active.id))
+        if (!target || !from) return
+        // Na mesma seção, descer passa por cima da posição antiga (o redutor tira antes de pôr).
+        const index = from.section.id === target.sectionId && target.index > from.blockIndex ? target.index - 1 : target.index
+        if (from.section.id === target.sectionId && index === from.blockIndex) return
+        editor.apply([{ op: "move-block", bloco: from.block.id, secao: target.sectionId, indice: index }], { label: "Mover elemento", confirm: true })
+    }
     const openMenu = useCallback((target: { blockId?: string; sectionId?: string }, point: { x: number; y: number }) => setMenu({ ...target, point }), [])
-    const others: string[] = []
+    const others = editor.collab.members.filter((member) => member.id !== editor.collab.me).map((member) => member.nome)
 
     return (
         <div className={cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border")} data-testid="landing-editor">
-            <Toolbar scale={scale} fullscreen={fullscreen} onFullscreen={() => setFullscreen((value) => !value)} onPublish={() => setPublishing(true)} onDiscard={() => setDiscarding(true)} />
+            <Toolbar scale={scale} fullscreen={fullscreen} onFullscreen={() => setFullscreen((value) => !value)} onPublish={() => setPublishing(true)} onDiscard={() => setDiscarding(true)} presence={<PresenceAvatars />} />
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
                 <div className="relative min-h-0 min-w-0 flex-1">
                     <PreviewFrame
@@ -196,8 +217,12 @@ function EditorLayout() {
                         <LandingEditorBridgeContext.Provider value={editor.bridge}>
                             <LandingDocumentView model={editor.model} view={editor.options.view} document={editor.doc} context={editor.previewContext} />
                         </LandingEditorBridgeContext.Provider>
-                        <EditorOverlay rects={rects} hover={hover} scale={scale} onOpenMenu={openMenu} />
-                        <SpacingHandles rects={rects} scale={scale} />
+                        <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+                            <EditorOverlay rects={rects} hover={hover} scale={scale} onOpenMenu={openMenu} />
+                            {!dragging && <SpacingHandles rects={rects} scale={scale} />}
+                            <StructureLayer rects={rects} scale={scale} dragging={dragging} onAdd={setLibrary} />
+                        </DndContext>
+                        <RemoteLayer rects={rects} scale={scale} />
                     </PreviewFrame>
                     {!frameDoc && (
                         <div className="absolute inset-0 bg-background">
@@ -210,6 +235,7 @@ function EditorLayout() {
                 </div>
             </div>
             <ElementMenu target={menu} onClose={() => setMenu(null)} />
+            <BlockLibrary target={library} onClose={() => setLibrary(null)} />
             {editor.canEdit && <PublishDialog open={publishing} onOpenChange={setPublishing} others={others} />}
             {editor.canEdit && <DiscardDialog open={discarding} onOpenChange={setDiscarding} others={others} />}
         </div>

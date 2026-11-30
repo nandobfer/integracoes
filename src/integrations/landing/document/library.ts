@@ -27,13 +27,13 @@ export const landingHref = z
     .max(500, "Use no máximo 500 caracteres")
     .refine((value) => /^(https?:\/\/[^\s]+|\/[^\s]*|#[A-Za-z0-9_-]*|mailto:[^\s]+|tel:[+\d\s()-]+)$/i.test(value), "Use um endereço https://, um caminho do site (/…), uma âncora (#…), mailto: ou tel:")
 
-/** Imagem: endereço `https://` ou arquivo enviado (`/api/integrations/landing/imagens/<id>`). */
+/** Imagem: endereço `https://` ou arquivo enviado (`/api/landing/imagens/<id>`). */
 export const landingImageSrc = z
     .string({ error: "Escolha a imagem" })
     .trim()
     .min(1, "Escolha a imagem")
     .max(500, "Endereço da imagem muito longo")
-    .refine((value) => /^(https:\/\/[^\s]+|\/api\/integrations\/landing\/imagens\/[A-Za-z0-9_-]+)$/.test(value), "Use uma imagem enviada ou um endereço https://")
+    .refine((value) => /^(https:\/\/[^\s]+|\/api\/landing\/imagens\/[A-Za-z0-9_-]+)$/.test(value), "Use uma imagem enviada ou um endereço https://")
 
 export const LANDING_SLOT_HTML_MAX = 20000
 export const LANDING_LIST_MAX = 12

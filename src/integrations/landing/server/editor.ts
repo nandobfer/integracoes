@@ -20,6 +20,8 @@ import {
     type LandingHistoryAction,
 } from "../editor-contract"
 import type { LandingCssCompiler } from "./css"
+import type { LandingLockStore } from "./locks"
+import type { LandingFileStore } from "./files"
 import { describeLandingOps } from "./history"
 import { sanitizeSlotHtml, slotRefusalMessage } from "./sanitize"
 
@@ -61,6 +63,10 @@ export interface LandingEditorServerOptions {
     /** O que quem fez a requisição pode fazer (as chaves do app). */
     abilities(request: Request, actor: IntegrationsActor): Promise<LandingAbilities>
     css?: LandingCssCompiler
+    /** Arquivos (imagens dos blocos e anexos da IA). */
+    files?: LandingFileStore
+    /** Travas dos elementos (edição simultânea). Sem elas, não há trava. */
+    locks?: LandingLockStore
     /** Entidade da auditoria do rascunho (padrão `LandingRascunho`). */
     draftAuditEntity?: string
 }

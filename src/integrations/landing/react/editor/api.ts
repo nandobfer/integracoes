@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ApiResponse } from "../../../../core/api-types"
 import { integrationsApi, unwrapApi } from "../../../../react/runtime"
 import type { LandingDocument } from "../../document/model"
-import type { LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract"
+import type { LandingLockDto, LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract"
 import type { LandingVersionDto } from "../../index"
 
 /** Chamadas do editor da Landing Page (cliente HTTP da central, `baseURL` já em `/api`). */
@@ -27,6 +27,16 @@ export const landingEditorApi = {
     restore: async (versao: number) => unwrapApi((await integrationsApi().post<ApiResponse<LandingDraftDto>>(`${BASE}/draft/restore`, { versao })).data),
     discard: async () => unwrapApi((await integrationsApi().post<ApiResponse<LandingDraftDto>>(`${BASE}/draft/discard`)).data),
     publish: async (input: { revisao: number; notas: string }) => unwrapApi((await integrationsApi().post<ApiResponse<{ versao: number }>>(`${BASE}/publish`, input)).data),
+    locks: async () => unwrapApi((await integrationsApi().get<ApiResponse<LandingLockDto[]>>(`${BASE}/locks`)).data),
+    lock: async (input: { blocoId: string; clientId: string }) => unwrapApi((await integrationsApi().post<ApiResponse<LandingLockDto[]>>(`${BASE}/locks`, input)).data),
+    unlock: async (input: { blocoId: string; clientId: string }) => unwrapApi((await integrationsApi().post<ApiResponse<{ ok: boolean }>>(`${BASE}/locks/release`, input)).data),
+    heartbeat: async (input: { clientId: string; interacao: boolean }) => unwrapApi((await integrationsApi().post<ApiResponse<{ ok: boolean }>>(`${BASE}/locks/heartbeat`, input)).data),
+    upload: async (file: File, finalidade: "imagem" | "anexo") => {
+        const form = new FormData()
+        form.append("arquivo", file)
+        form.append("finalidade", finalidade)
+        return unwrapApi((await integrationsApi().post<ApiResponse<{ id: string; nome: string; tipo: string; tamanho: number; url: string | null }>>(`${BASE}/files`, form)).data)
+    },
     version: async (versao: number) => unwrapApi((await integrationsApi().get<ApiResponse<LandingVersionDto<LandingDocument>>>(`${BASE}/versions`, { params: { versao } })).data),
 }
 

@@ -11,6 +11,8 @@ import { Textarea } from "../../../../react/ui/textarea"
 import type { LandingBlock, LandingFieldDef } from "../../document/model"
 import { readLandingPath, type LandingOp } from "../../document/ops"
 import { useLandingEditor } from "./controller"
+import { landingEditorApi } from "./api"
+import { apiErrorMessage } from "../../../../react/runtime"
 
 /**
  * Campos do painel auxiliar a partir dos `fields` do tipo de bloco (as MESMAS regras da publicação: o que o schema
@@ -74,6 +76,35 @@ function TextField({ def, value, disabled, onCommit, check }: { def: Extract<Lan
     )
 }
 
+/** Envio de imagem (PNG, JPEG, WebP ou GIF até 10 MB) para o armazenamento do app. */
+function ImageUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded(url: string): void }) {
+    const id = useId()
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const upload = async (file: File | undefined) => {
+        if (!file) return
+        setBusy(true)
+        setError(null)
+        try {
+            const result = await landingEditorApi.upload(file, "imagem")
+            if (result.url) onUploaded(result.url)
+        } catch (failure) {
+            setError(apiErrorMessage(failure, "Não foi possível enviar a imagem."))
+        } finally {
+            setBusy(false)
+        }
+    }
+    return (
+        <div className="flex flex-col gap-1">
+            <Label htmlFor={id}>Enviar imagem</Label>
+            <Input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={disabled || busy} aria-describedby={`${id}-info`} onChange={(event) => void upload(event.target.files?.[0])} />
+            <p id={`${id}-info`} className={`text-xs ${error ? "text-destructive" : "text-muted-foreground"}`}>
+                {busy ? "Enviando…" : (error ?? "PNG, JPEG, WebP ou GIF, até 10 MB.")}
+            </p>
+        </div>
+    )
+}
+
 export function FieldEditor({ block, def, base, disabled }: { block: LandingBlock; def: LandingFieldDef; base: string; disabled: boolean }) {
     const editor = useLandingEditor()
     const id = useId()
@@ -114,7 +145,12 @@ export function FieldEditor({ block, def, base, disabled }: { block: LandingBloc
                 </div>
             )
         case "imagem":
-            return <TextField def={{ kind: "url", path: def.path, label: `${def.label} (endereço https://)`, max: 500 }} value={typeof value === "string" ? value : ""} disabled={disabled} check={(next) => editor.check([op(next)])} onCommit={(next, final) => set(next, { key: true, confirm: final })} />
+            return (
+                <div className="flex flex-col gap-2">
+                    <ImageUpload disabled={disabled} onUploaded={(url) => set(url)} />
+                    <TextField def={{ kind: "url", path: def.path, label: `${def.label} (endereço https://)`, max: 500 }} value={typeof value === "string" ? value : ""} disabled={disabled} check={(next) => editor.check([op(next)])} onCommit={(next, final) => set(next, { key: true, confirm: final })} />
+                </div>
+            )
         case "codigo":
             return null
         case "lista":

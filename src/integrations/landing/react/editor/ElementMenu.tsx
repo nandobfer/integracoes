@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Code2, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2 } from "lucide-react"
+import { blockAsSlot, renderedBlockHtml, SlotCodeDialog } from "./SlotCodeDialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../../../react/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../react/ui/dropdown-menu"
 import { duplicateLandingBlock } from "../../document/factory"
@@ -31,13 +32,21 @@ interface Confirmation {
 export function ElementMenu({ target, onClose }: { target: ElementMenuTarget | null; onClose(): void }) {
     const editor = useLandingEditor()
     const [confirm, setConfirm] = useState<Confirmation | null>(null)
+    const [code, setCode] = useState<string | null>(null)
     const doc = editor.doc
     const block = target?.blockId ? findBlock(doc, target.blockId) : null
     const section = target?.sectionId ? findSection(doc, target.sectionId) : null
     const run = (ops: LandingOp[], label: string) => editor.apply(ops, { label, confirm: true })
 
     const items: ReactNode[] = []
-    if (block) {
+    const lockedIn = (ids: string[]) => ids.map((id) => editor.lockedBy(id)).find(Boolean) ?? null
+    if (block && editor.lockedBy(block.block.id)) {
+        items.push(
+            <p key="travado" className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">
+                {`${editor.lockedBy(block.block.id)} está editando este elemento. As ações voltam quando a edição terminar.`}
+            </p>,
+        )
+    } else if (block) {
         const type = editor.model.blocos[block.block.tipo]
         const text = firstTextField(editor.model, block.block)
         const sameSection = block.section.blocos
@@ -54,6 +63,26 @@ export function ElementMenu({ target, onClose }: { target: ElementMenuTarget | n
                 Editar
             </DropdownMenuItem>,
         )
+        if (block.block.tipo === "slot")
+            items.push(
+                <DropdownMenuItem key="codigo" onSelect={() => setCode(block.block.id)}>
+                    <Code2 aria-hidden />
+                    Editar código
+                </DropdownMenuItem>,
+            )
+        else if (!type?.somenteLeitura && !type?.sessao && blockAllowedIn(editor.model, block.section.tipo, "slot"))
+            items.push(
+                <DropdownMenuItem
+                    key="slot"
+                    onSelect={() => {
+                        const slot = blockAsSlot(block.block, renderedBlockHtml(block.block.id))
+                        if (run([{ op: "replace-block", bloco: slot as unknown as Record<string, unknown> }], "Transformar em slot editável")) setCode(block.block.id)
+                    }}
+                >
+                    <Code2 aria-hidden />
+                    Transformar em slot editável
+                </DropdownMenuItem>,
+            )
         if (type?.estilo)
             items.push(
                 <DropdownMenuItem
@@ -115,6 +144,7 @@ export function ElementMenu({ target, onClose }: { target: ElementMenuTarget | n
             return Boolean(other) && sectionMovable(editor.model, other)
         }
         const name = sectionLabel(editor.model, section.section)
+        const sectionLock = lockedIn(section.section.blocos.map((item) => item.id))
         items.push(
             <DropdownMenuItem
                 key="editar"
@@ -134,7 +164,13 @@ export function ElementMenu({ target, onClose }: { target: ElementMenuTarget | n
                     {section.section.visivel ? "Esconder seção" : "Mostrar seção"}
                 </DropdownMenuItem>,
             )
-        if (movable)
+        if (sectionLock)
+            items.push(
+                <p key="travada" className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">
+                    {`${sectionLock} está editando um elemento desta seção: mover e remover a seção ficam indisponíveis até a edição terminar.`}
+                </p>,
+            )
+        else if (movable)
             items.push(
                 <DropdownMenuItem key="subir" disabled={!neighbor(-1)} onSelect={() => run([{ op: "move-section", secao: section.section.id, indice: section.index - 1 }], "Mover seção")}>
                     <ArrowUp aria-hidden />
@@ -145,7 +181,9 @@ export function ElementMenu({ target, onClose }: { target: ElementMenuTarget | n
                     Mover para baixo
                 </DropdownMenuItem>,
             )
-        if (sectionRemovable(editor.model, section.section)) {
+        if (sectionLock) {
+            // Sem mover nem remover enquanto houver trava (explicado acima).
+        } else if (sectionRemovable(editor.model, section.section)) {
             const sessions = section.section.blocos.filter((item) => editor.model.blocos[item.tipo]?.sessao).length
             const lastSession = sessions > 0 && countSessionBlocks(editor.model, doc) === sessions
             items.push(
@@ -179,6 +217,7 @@ export function ElementMenu({ target, onClose }: { target: ElementMenuTarget | n
                     {items}
                 </DropdownMenuContent>
             </DropdownMenu>
+            <SlotCodeDialog blockId={code} onClose={() => setCode(null)} />
             <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>

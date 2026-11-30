@@ -14,6 +14,10 @@ const api = vi.hoisted(() => ({
   patch: vi.fn(),
   draft: vi.fn(),
   css: vi.fn(async () => ({ hash: "h", css: "", classesInvalidas: [] })),
+  locks: vi.fn(async () => [] as unknown[]),
+  lock: vi.fn(async () => [] as unknown[]),
+  unlock: vi.fn(async () => ({ ok: true })),
+  heartbeat: vi.fn(async () => ({ ok: true })),
 }))
 vi.mock("../../src/integrations/landing/react/editor/api", async (original) => {
   const actual = await original<typeof import("../../src/integrations/landing/react/editor/api")>()
@@ -206,5 +210,52 @@ describe("edição no próprio lugar", () => {
     await waitFor(() => expect(screen.getByText("Trocado")).toBeTruthy())
     await act(async () => fireEvent.click(screen.getByText("desfazer")))
     await waitFor(() => expect(screen.getByText("Olá").tagName).toBe("H2"))
+  })
+})
+
+describe("travas no navegador", () => {
+  const view = defineLandingView<unknown>({ Page: ({ children }) => <div>{children}</div>, sections: {}, blocks: { titulo: ({ block }) => <LandingText as="h2" field="texto" value={String(block.conteudo.texto)} /> } })
+  const state: LandingEditorStateDto = {
+    capacidades: { ver: true, editar: true, ia: true, publicar: true },
+    vigente: null,
+    historico: [],
+    documentoVigente: factory(),
+    rascunho: { documento: factory(), revisao: 0, baseVersao: 0, atualizadoEm: new Date().toISOString(), historico: [] },
+  }
+
+  function Probe() {
+    const editor = useLandingEditor()
+    return (
+      <>
+        <span data-testid="travado">{editor.lockedBy("inicio-titulo") ?? "livre"}</span>
+        <button type="button" onClick={() => editor.apply([op("Mudei")], { label: "x", confirm: true })}>
+          aplicar
+        </button>
+        <button type="button" onClick={() => editor.startEditing("inicio-titulo", "texto")}>
+          editar
+        </button>
+        <LandingEditorBridgeContext.Provider value={editor.bridge}>
+          <LandingDocumentView model={testModel()} view={view} document={editor.doc} context={null} />
+        </LandingEditorBridgeContext.Provider>
+      </>
+    )
+  }
+
+  it("elemento travado por outra pessoa: edição e alteração recusadas com o nome, nada enviado", async () => {
+    api.locks.mockResolvedValue([{ blocoId: "inicio-titulo", dono: "u2", donoNome: "Fulano", clientId: "outra-sessao", motivo: "pessoa", propostaId: null }])
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LandingEditorProvider options={{ model: testModel(), view, previewContext: null }} state={state}>
+          <Probe />
+        </LandingEditorProvider>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId("travado").textContent).toBe("Fulano"))
+    fireEvent.click(screen.getByText("aplicar"))
+    expect(toast.warning).toHaveBeenCalledWith("Fulano está editando este elemento. Aguarde a liberação.")
+    fireEvent.click(screen.getByText("editar"))
+    expect(screen.queryByRole("textbox")).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(api.patch).not.toHaveBeenCalled()
   })
 })

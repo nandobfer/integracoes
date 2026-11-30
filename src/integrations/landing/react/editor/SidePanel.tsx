@@ -60,6 +60,8 @@ function BlockPanel({ block }: { block: LandingBlock }) {
     const type = editor.model.blocos[block.tipo]
     const location = findBlock(editor.doc, block.id)
     const grid = location?.section.layout.modo === "grade"
+    const lockedBy = editor.lockedBy(block.id)
+    const disabled = !editor.canEdit || Boolean(lockedBy)
     const setSpacing = (campo: "antes" | "depois", valor: LandingResponsive<string>, label: string) => editor.apply([{ op: "set-block-spacing", bloco: block.id, campo, valor }], { label, confirm: true })
     const fallback = factoryBlockSpacing(editor.model, block.id)
     return (
@@ -68,17 +70,18 @@ function BlockPanel({ block }: { block: LandingBlock }) {
                 <p className="text-sm font-semibold">{targetLabel(editor.model, editor.doc, block.id)}</p>
                 {type?.descricao && <p className="text-xs text-muted-foreground">{type.descricao}</p>}
             </div>
+            {lockedBy && <Note tone="warning">{`${lockedBy} está editando este elemento. Os campos voltam a ficar disponíveis quando a edição terminar.`}</Note>}
             {block.origem === "ia" && <Note>Gerado pela IA: alterações automáticas não mexem neste elemento sem você pedir.</Note>}
             {type?.aviso && <Note tone="warning">{type.aviso}</Note>}
             {type?.somenteLeitura ? (
                 <Note>{type.somenteLeitura}</Note>
             ) : (
-                type?.fields.map((def) => <FieldEditor key={def.path} block={block} def={def} base="" disabled={!editor.canEdit} />)
+                type?.fields.map((def) => <FieldEditor key={def.path} block={block} def={def} base="" disabled={disabled} />)
             )}
             <div className="flex flex-col gap-3 border-t pt-4">
                 <p className="text-sm font-semibold">Espaçamento · {deviceLabel(editor.device)}</p>
-                <SpacingControl label="Espaço antes" value={block.espacamento.antes} device={editor.device} steps={editor.model.espacamentos} disabled={!editor.canEdit} onChange={(next) => setSpacing("antes", next, "Espaço antes")} onDefault={() => setSpacing("antes", fallback.antes, "Espaço antes: padrão")} />
-                <SpacingControl label="Espaço depois" value={block.espacamento.depois} device={editor.device} steps={editor.model.espacamentos} disabled={!editor.canEdit} onChange={(next) => setSpacing("depois", next, "Espaço depois")} onDefault={() => setSpacing("depois", fallback.depois, "Espaço depois: padrão")} />
+                <SpacingControl label="Espaço antes" value={block.espacamento.antes} device={editor.device} steps={editor.model.espacamentos} disabled={disabled} onChange={(next) => setSpacing("antes", next, "Espaço antes")} onDefault={() => setSpacing("antes", fallback.antes, "Espaço antes: padrão")} />
+                <SpacingControl label="Espaço depois" value={block.espacamento.depois} device={editor.device} steps={editor.model.espacamentos} disabled={disabled} onChange={(next) => setSpacing("depois", next, "Espaço depois")} onDefault={() => setSpacing("depois", fallback.depois, "Espaço depois: padrão")} />
                 {grid && (
                     <OptionSelect
                         label={`Colunas ocupadas · ${deviceLabel(editor.device)}`}

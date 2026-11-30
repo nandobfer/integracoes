@@ -17,6 +17,7 @@ import { HiddenSectionBar, SlotPlaceholder } from "./PreviewBits"
 import type { LandingZoom } from "./PreviewFrame"
 import { LandingDraftSync, type LandingSaveStatus } from "./sync"
 import { useLandingCss } from "./useLandingCss"
+import { useLandingCollaboration, type LandingCollaboration } from "./collaboration"
 
 /**
  * Estado do editor da Landing Page: rascunho sincronizado (prévia otimista), seleção, edição no próprio lugar,
@@ -92,6 +93,10 @@ export interface LandingEditorController {
     canUndo: boolean
     canRedo: boolean
     bridge: LandingEditorBridge | null
+    /** Travas, presença e cursores (edição simultânea). */
+    collab: LandingCollaboration
+    /** Quem (outra sessão) está editando o bloco, ou `null`. */
+    lockedBy(blockId: string): string | null
     /** Troca o rascunho inteiro (restaurar/descartar). */
     resetDraft(draft: { documento: LandingDocument; revisao: number }): void
     hasUnsaved(): boolean
@@ -142,6 +147,26 @@ export function LandingEditorProvider({ options, state, children }: { options: L
     }, [queryClient])
     const sync = useDraftSync(model, state, onRemoteChange, onSaved)
     const canEdit = state.capacidades.editar && sync !== null
+    const collab = useLandingCollaboration(canEdit, sync?.clientId ?? "")
+    const collabRef = useRef(collab)
+    collabRef.current = collab
+    const lockedBy = useCallback((blockId: string) => {
+        const lock = collabRef.current.otherLock(blockId)
+        return lock ? (lock.donoNome ?? "Outra pessoa") : null
+    }, [])
+    /** Motivo de recusa por trava de outra sessão (ou `null`). */
+    const lockRefusal = useCallback(
+        (doc: LandingDocument, ops: LandingOp[]) => {
+            for (const op of ops) {
+                for (const blockId of landingOpTargets(doc, op).blocks) {
+                    const who = lockedBy(blockId)
+                    if (who) return `${who} está editando este elemento. Aguarde a liberação.`
+                }
+            }
+            return null
+        },
+        [lockedBy],
+    )
     const snapshot = useSyncExternalStore(sync?.subscribe ?? noopSubscribe, () => sync?.getSnapshot() ?? null, () => sync?.getSnapshot() ?? null)
     const doc = snapshot?.doc ?? state.documentoVigente
 
@@ -164,6 +189,12 @@ export function LandingEditorProvider({ options, state, children }: { options: L
         (ops: LandingOp[], { label, key = null, confirm = false, record = true }: LandingApplyOptions): boolean => {
             if (!sync) return false
             const current = sync.getSnapshot()
+            const refusal = lockRefusal(current.doc, ops)
+            if (refusal) {
+                toast.warning(refusal)
+                return false
+            }
+            collabRef.current.touch()
             let inverse: LandingOp[]
             try {
                 inverse = applyWithInverse(current.doc, ops).inverse
@@ -182,7 +213,7 @@ export function LandingEditorProvider({ options, state, children }: { options: L
             }
             return true
         },
-        [sync],
+        [sync, lockRefusal],
     )
 
     const runCommand = useCallback(
@@ -190,7 +221,7 @@ export function LandingEditorProvider({ options, state, children }: { options: L
             if (!sync) return
             const { stack: next, command } = direction === "undo" ? popUndo(stackRef.current) : popRedo(stackRef.current)
             if (!command) return
-            const who = commandConflict(command, remoteChanges.current, () => null)
+            const who = commandConflict(command, remoteChanges.current, lockedBy)
             if (who) {
                 setStack(next)
                 toast.warning(conflictMessage(who))
@@ -206,7 +237,7 @@ export function LandingEditorProvider({ options, state, children }: { options: L
             const revisao = sync.getSnapshot().revisao
             setStack(direction === "undo" ? pushFuture(next, { ...command, revisao }) : pushPast(next, { ...command, revisao }))
         },
-        [sync],
+        [sync, lockedBy],
     )
 
     // ── Edição no próprio lugar ─────────────────────────────────────────────
@@ -215,9 +246,14 @@ export function LandingEditorProvider({ options, state, children }: { options: L
             const found = findBlock(sync?.getSnapshot().doc ?? doc, blockId)
             if (!found || !canEdit || model.blocos[found.block.tipo]?.somenteLeitura) return
             setSelection({ kind: "block", id: blockId })
+            const who = lockedBy(blockId)
+            if (who) {
+                toast.warning(`${who} está editando este elemento. Aguarde a liberação.`)
+                return
+            }
             setEditing({ blockId, field, original: readField(found.block, field) })
         },
-        [sync, doc, canEdit, model],
+        [sync, doc, canEdit, model, lockedBy],
     )
     const stopEditing = useCallback(() => setEditing(null), [])
 
@@ -233,6 +269,7 @@ export function LandingEditorProvider({ options, state, children }: { options: L
             isEditing: (blockId, field) => same(blockId, field),
             onFieldInput: (blockId, field, text) => {
                 if (!same(blockId, field)) return
+                collabRef.current.touch()
                 // Digitação: só entra na fila o texto válido (a prévia mostra o que a pessoa digita de qualquer forma).
                 sync!.apply([{ op: "set-field", bloco: blockId, campo: field, valor: text }], { key: key(blockId, field) })
             },
@@ -308,6 +345,17 @@ export function LandingEditorProvider({ options, state, children }: { options: L
         }
     }, [sync, queryClient])
 
+    // Trava do bloco selecionado (pega ao selecionar, solta ao sair) e a seleção para os outros.
+    const selectedBlock = selection?.kind === "block" ? selection.id : null
+    const selectedSection = selection?.kind === "section" ? selection.id : null
+    useEffect(() => {
+        if (!canEdit) return
+        collabRef.current.sendSelection(selectedBlock, selectedSection)
+        if (!selectedBlock || collabRef.current.otherLock(selectedBlock)) return
+        void collabRef.current.lock(selectedBlock)
+        return () => collabRef.current.unlock(selectedBlock)
+    }, [canEdit, selectedBlock, selectedSection])
+
     // Seleção que sumiu (outra pessoa removeu) é limpa.
     useEffect(() => {
         if (selection?.kind === "block" && !findBlock(doc, selection.id)) setSelection(null)
@@ -355,6 +403,8 @@ export function LandingEditorProvider({ options, state, children }: { options: L
         apply,
         check: (ops) => {
             if (!sync) return "Sem permissão para editar"
+            const refusal = lockRefusal(sync.getSnapshot().doc, ops)
+            if (refusal) return refusal
             const result = sync.preview(ops)
             return result.ok ? null : result.message
         },
@@ -365,6 +415,8 @@ export function LandingEditorProvider({ options, state, children }: { options: L
         bridge,
         resetDraft,
         hasUnsaved: () => sync?.hasUnsaved ?? false,
+        collab,
+        lockedBy,
     }
     return <Context.Provider value={value}>{children}</Context.Provider>
 }

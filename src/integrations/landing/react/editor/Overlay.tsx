@@ -1,7 +1,8 @@
 "use client"
 
 import type { CSSProperties, ReactNode } from "react"
-import { MoreHorizontal } from "lucide-react"
+import { useDraggable } from "@dnd-kit/core"
+import { GripVertical, MoreHorizontal } from "lucide-react"
 import { findSection, sectionLabel } from "../../document/rules"
 import { useLandingEditor } from "./controller"
 import { targetLabel } from "./fields"
@@ -32,6 +33,16 @@ function Label({ rect, scale, children, tone = "primary", action }: { rect: Page
             {children}
             {action}
         </div>
+    )
+}
+
+/** Alça de arrastar o bloco selecionado (o arraste solta nas faixas da `StructureLayer`). */
+function DragHandle({ blockId, scale }: { blockId: string; scale: number }) {
+    const { attributes, listeners, setNodeRef } = useDraggable({ id: blockId })
+    return (
+        <button ref={setNodeRef} type="button" data-landing-ui aria-label="Arrastar para mover" title="Arrastar para mover" className="inline-flex cursor-grab items-center justify-center rounded-sm hover:bg-primary-foreground/20 active:cursor-grabbing" style={{ width: 18 / scale, height: 18 / scale, touchAction: "none" }} {...attributes} {...listeners}>
+            <GripVertical aria-hidden style={{ width: 14 / scale, height: 14 / scale }} />
+        </button>
     )
 }
 
@@ -81,7 +92,16 @@ export function EditorOverlay({ rects, hover, scale, onOpenMenu }: { rects: Fram
             {selectionRect && (
                 <>
                     <div data-landing-ui data-testid="landing-selection" className="rounded-[2px] border-primary" style={{ ...box(selectionRect, 3), borderWidth: border * 2, borderStyle: "solid" }} />
-                    <Label rect={selectionRect} scale={scale} action={menuButton(selectedBlock ? { blockId: selectedBlock } : { sectionId: selectedSection! })}>
+                    <Label
+                        rect={selectionRect}
+                        scale={scale}
+                        action={
+                            <>
+                                {selectedBlock && !editor.lockedBy(selectedBlock) && <DragHandle blockId={selectedBlock} scale={scale} />}
+                                {menuButton(selectedBlock ? { blockId: selectedBlock } : { sectionId: selectedSection! })}
+                            </>
+                        }
+                    >
                         {selectedBlock ? targetLabel(editor.model, editor.doc, selectedBlock) : sectionName(selectedSection!)}
                     </Label>
                 </>

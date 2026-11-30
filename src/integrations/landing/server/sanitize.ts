@@ -21,7 +21,7 @@ const SVG_ATTRIBUTES = ["viewbox", "viewBox", "d", "fill", "stroke", "stroke-wid
 
 const FORBIDDEN_CLASS = /[<>\\"']|url\(|expression|@import|javascript:/i
 const FORBIDDEN_STYLE = /url\s*\(|expression\s*\(|@import|javascript:|behavior\s*:|-moz-binding/i
-const UPLOADED_IMAGE = /^\/api\/integrations\/landing\/imagens\/[A-Za-z0-9_-]+$/
+const UPLOADED_IMAGE = /^\/api\/landing\/imagens\/[A-Za-z0-9_-]+$/
 
 function cleanClass(value: string, refused: Set<string>): string {
     return value

@@ -27,6 +27,12 @@ import {
   sanitizeSlotHtml,
   slotRefusalMessage,
   type LandingDraftStore,
+  type LandingLockStore,
+  type LandingFileStore,
+  getLandingImage,
+  landingFileType,
+  type StoredLandingLock,
+  releaseExpiredLandingEditorLocks,
   type StoredLandingDraft,
   type StoredLandingVersion,
 } from '@nandobfer/integracoes/modules/integrations/landing/server'
@@ -53,6 +59,41 @@ const drafts: LandingDraftStore = {
   },
 }
 
+let locks: StoredLandingLock[] = []
+const expired = (lock: StoredLandingLock, before: { sinal: Date; interacao: Date }) => lock.sinalEm < before.sinal || (lock.motivo !== 'ia' && lock.interacaoEm < before.interacao)
+const lockStore: LandingLockStore = {
+  list: async () => locks.map((lock) => ({ ...lock })),
+  acquire: async (lock, before) => {
+    const current = locks.find((item) => item.blocoId === lock.blocoId)
+    if (current && current.clientId !== lock.clientId && !expired(current, before)) return false
+    locks = [...locks.filter((item) => item.blocoId !== lock.blocoId), lock]
+    return true
+  },
+  heartbeat: async (clientId, now, interacao) => {
+    for (const lock of locks) if (lock.clientId === clientId) Object.assign(lock, interacao ? { sinalEm: now, interacaoEm: now } : { sinalEm: now })
+  },
+  release: async (blocoId, clientId) => {
+    const before = locks.length
+    locks = locks.filter((item) => !(item.blocoId === blocoId && item.clientId === clientId))
+    return locks.length !== before
+  },
+  releaseExpired: async (before) => {
+    const gone = locks.filter((lock) => expired(lock, before)).map((lock) => lock.blocoId)
+    locks = locks.filter((lock) => !expired(lock, before))
+    return gone
+  },
+}
+
+const fileWrites: string[] = []
+const fileRecords = new Map<string, { id: string; finalidade: string; chave: string; tipo: string }>()
+const fileStore: LandingFileStore = {
+  put: async (key) => void fileWrites.push(key),
+  get: async () => ({ body: Buffer.from('img') }),
+  save: async (record) => void fileRecords.set(record.id, record),
+  find: async (id) => (fileRecords.get(id) as never) ?? null,
+  convertToPdf: async () => Buffer.from('%PDF'),
+}
+
 let cssCompile = vi.fn(async (_doc: LandingDocument) => ({ hash: 'h1', css: '.pt-400{}', classesInvalidas: [] as string[] }))
 
 const adapter = () =>
@@ -67,7 +108,7 @@ const adapter = () =>
     },
     ...landingEditorContentOptions(testModel()),
     publisherNames: async (ids) => new Map(ids.map((id) => [id, `Pessoa ${id}`])),
-    editor: { model: testModel(), drafts, abilities: async () => abilities, css: { compile: (doc) => cssCompile(doc) } },
+    editor: { model: testModel(), drafts, abilities: async () => abilities, css: { compile: (doc) => cssCompile(doc) }, locks: lockStore, files: fileStore },
   })
 
 const call = async (method: string, routePath: string, body?: unknown) => {
@@ -85,6 +126,9 @@ beforeEach(() => {
   versions = []
   draft = null
   writes.length = 0
+  locks = []
+  fileWrites.length = 0
+  fileRecords.clear()
   abilities = { ver: true, editar: true, ia: true, publicar: true }
   cssCompile = vi.fn(async (_doc: LandingDocument) => ({ hash: 'h1', css: '.pt-400{}', classesInvalidas: [] as string[] }))
 })
@@ -330,5 +374,96 @@ describe('publicação do rascunho', () => {
     await ready()
     abilities = { ver: true, editar: true, ia: true, publicar: false }
     expect((await call('POST', 'landing/publish', { revisao: draft!.revisao, notas: '' })).status).toBe(403)
+  })
+})
+
+describe('travas', () => {
+  const asOther = async (fn: () => Promise<unknown>) => fn()
+
+  it('elemento travado por outra sessão: a gravação recusa com o nome (409) e nada muda', async () => {
+    await call('GET', 'landing/draft')
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'outra-sessao' })).status).toBe(200)
+    const before = draft!.revisao
+    const refused = await patch([{ op: 'set-field', bloco: 'inicio-titulo', campo: 'texto', valor: 'x' }])
+    expect(refused).toMatchObject({ status: 409, body: { code: 'LOCKED', error: 'Pessoa u1 está editando este elemento. Aguarde a liberação.' } })
+    expect(draft!.revisao).toBe(before)
+    // A própria sessão dona da trava grava normalmente.
+    expect((await patch([{ op: 'set-field', bloco: 'inicio-titulo', campo: 'texto', valor: 'x' }], { clientId: 'outra-sessao' })).status).toBe(200)
+  })
+
+  it('mover ou remover a seção confere as travas de todos os blocos dela', async () => {
+    await call('GET', 'landing/draft')
+    await call('POST', 'landing/locks', { blocoId: 'recursos-cartoes', clientId: 'outra-sessao' })
+    expect((await patch([{ op: 'remove-section', secao: 'recursos' }])).status).toBe(409)
+    expect((await patch([{ op: 'move-section', secao: 'recursos', indice: 1 }])).status).toBe(409)
+  })
+
+  it('segunda sessão não pega a trava; vencida (30 s sem sinal ou 5 min sem interação) é liberada', async () => {
+    await call('GET', 'landing/draft')
+    await call('POST', 'landing/locks', { blocoId: 'inicio-texto', clientId: 'sessao-a1' })
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-texto', clientId: 'sessao-b1' })).status).toBe(409)
+    locks[0].sinalEm = new Date(Date.now() - 31_000)
+    expect((await call('GET', 'landing/locks')).body.data).toEqual([])
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-texto', clientId: 'sessao-b1' })).status).toBe(200)
+    locks[0].interacaoEm = new Date(Date.now() - 5 * 60_000 - 1000)
+    mocks.trigger.mockClear()
+    expect(await releaseExpiredLandingEditorLocks()).toEqual(['inicio-texto'])
+    expect(mocks.trigger).toHaveBeenCalledWith('presence-integration-landing-editor', 'landing-locks-changed', { blocos: ['inicio-texto'] })
+    expect(await releaseExpiredLandingEditorLocks()).toEqual([])
+  })
+
+  it('sinal renova; trava de IA não vence por falta de interação', async () => {
+    await call('GET', 'landing/draft')
+    await call('POST', 'landing/locks', { blocoId: 'inicio-texto', clientId: 'sessao-a1' })
+    locks[0].sinalEm = new Date(Date.now() - 25_000)
+    await call('POST', 'landing/locks/heartbeat', { clientId: 'sessao-a1', interacao: false })
+    expect(Date.now() - locks[0].sinalEm.getTime()).toBeLessThan(1000)
+    locks[0] = { ...locks[0], motivo: 'ia', interacaoEm: new Date(Date.now() - 60 * 60_000) }
+    expect(await releaseExpiredLandingEditorLocks()).toEqual([])
+    await asOther(async () => expect((await call('POST', 'landing/locks/release', { blocoId: 'inicio-texto', clientId: 'sessao-a1' })).status).toBe(200))
+    expect(locks).toEqual([])
+  })
+})
+
+describe('arquivos do editor', () => {
+  const upload = async (name: string, type: string, size: number, finalidade = 'imagem') => {
+    const form = new FormData()
+    form.append('arquivo', new File([new Uint8Array(size)], name, { type }))
+    form.append('finalidade', finalidade)
+    const found = adapter().routes!.find((item) => item.method === 'POST' && item.path === 'landing/files')!
+    const response = await found.handler({ request: new Request('http://app/api/integrations/landing/files', { method: 'POST', body: form }), params: {}, actor: { id: 'u1' } })
+    return { status: response.status, body: await response.json() }
+  }
+
+  it('imagem válida: grava no armazenamento e devolve o endereço público; a rota pública só serve imagens', async () => {
+    const result = await upload('foto.png', 'image/png', 100)
+    expect(result.status).toBe(201)
+    expect(result.body.data.url).toBe(`/api/landing/imagens/${result.body.data.id}`)
+    expect(fileWrites).toEqual([`landing/imagens/${result.body.data.id}`])
+    expect(await getLandingImage(result.body.data.id)).toMatchObject({ contentType: 'image/png' })
+    const anexo = await upload('notas.txt', 'text/plain', 10, 'anexo')
+    expect(await getLandingImage(anexo.body.data.id)).toBeNull()
+    expect(await getLandingImage('../../segredo')).toBeNull()
+  })
+
+  it('tipo ou tamanho fora do permitido: recusado ANTES de gravar', async () => {
+    expect(await upload('script.svg', 'image/svg+xml', 100)).toMatchObject({ status: 400, body: { error: 'Envie uma imagem PNG, JPEG, WebP ou GIF.' } })
+    expect(await upload('grande.png', 'image/png', 10 * 1024 * 1024 + 1)).toMatchObject({ status: 400, body: { error: 'PNG pode ter no máximo 10 MB.' } })
+    expect(await upload('planilha.xlsx', 'application/vnd.ms-excel', 10, 'anexo')).toMatchObject({ status: 400 })
+    expect(await upload('texto.txt', 'text/plain', 1024 * 1024 + 1, 'anexo')).toMatchObject({ status: 400, body: { error: 'TXT pode ter no máximo 1 MB.' } })
+    expect(fileWrites).toEqual([])
+  })
+
+  it('DOCX vira PDF para o modelo ler; tipo deduzido pela extensão quando o navegador não informa', async () => {
+    expect(landingFileType('nota.md', '')).toBe('text/markdown')
+    expect(landingFileType('doc.docx', 'application/octet-stream')).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    const result = await upload('briefing.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 100, 'anexo')
+    expect(result.status).toBe(201)
+    expect(fileWrites).toEqual([`landing/anexos/${result.body.data.id}`, `landing/anexos/${result.body.data.id}.pdf`])
+  })
+
+  it('anexo exige permissão de IA', async () => {
+    abilities = { ver: true, editar: true, ia: false, publicar: false }
+    expect((await upload('notas.txt', 'text/plain', 10, 'anexo')).status).toBe(403)
   })
 })

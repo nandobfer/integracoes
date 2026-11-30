@@ -11,6 +11,29 @@ export declare const DEFAULT_THEME_MODE: ThemeMode;
 /** Onde o modo fica guardado (localStorage e cookie). */
 export declare const THEME_MODE_STORAGE_KEY = "tema-modo";
 export declare const isThemeMode: (value: unknown) => value is ThemeMode;
+/**
+ * Modo padrão do app (integração Tema): Claro, Escuro ou o do sistema operacional de cada pessoa. Vale só para quem
+ * ainda não escolheu neste navegador; a escolha da pessoa (`tema-modo`) sempre prevalece.
+ */
+export type ThemeModePreference = ThemeMode | "system";
+export declare const THEME_MODE_PREFERENCES: readonly ThemeModePreference[];
+export declare const isThemeModePreference: (value: unknown) => value is ThemeModePreference;
+/** Modo usado com "Padrão do sistema" quando a preferência do sistema não é conhecida (no servidor). */
+export declare const SYSTEM_THEME_MODE_FALLBACK: ThemeMode;
+/**
+ * Modo inicial: o guardado neste navegador vence; senão o padrão do app. Com `"system"`, segue `prefersDark`
+ * (`undefined` = desconhecido, como no servidor: Claro, corrigido pelo script do `<head>` antes de pintar).
+ */
+export declare function resolveInitialThemeMode(stored: string | null | undefined, preference: ThemeModePreference, prefersDark?: boolean): ThemeMode;
+/** Navegador: o sistema operacional prefere o escuro? */
+export declare const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
+/** Valor de um cookie numa string `document.cookie` (`null` se ausente). */
+export declare function readCookieValue(cookies: string, name: string): string | null;
+/**
+ * Navegador: modo escolhido pela pessoa, ou `null` se ela não escolheu. Lê o localStorage e, sem ele (apagado ou
+ * bloqueado), o cookie, que o servidor também lê: as duas fontes valem igual.
+ */
+export declare function readStoredThemeMode(storageKey?: string): ThemeMode | null;
 /** Valor do cookie → modo válido; qualquer outra coisa vira o padrão. */
 export declare function resolveThemeMode(value: string | null | undefined, fallback?: ThemeMode): ThemeMode;
 /** Atributos do `<html>` para o modo (o servidor renderiza; `applyThemeMode` faz o mesmo no navegador). */
@@ -30,4 +53,4 @@ export declare function storeThemeMode(mode: ThemeMode, storageKey?: string, pat
  * pode vir de cache, renderizada com outro cookie). Sem valor guardado, fica o que o servidor renderizou. Use com
  * `<script dangerouslySetInnerHTML={{ __html: themeModeScript() }} />`.
  */
-export declare function themeModeScript(storageKey?: string): string;
+export declare function themeModeScript(storageKey?: string, defaultMode?: ThemeModePreference): string;

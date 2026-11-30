@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type DragEvent, type KeyboardEvent, type ReactNode } from "react"
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type DragEvent, type KeyboardEvent, type ReactNode } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
@@ -20,10 +20,32 @@ import { Button } from "../../react/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../react/ui/card"
 import { Input } from "../../react/ui/input"
 import { Label } from "../../react/ui/label"
+import { OptionTabs, type OptionTabsOption } from "../../react/ui/option-tabs"
 import { Skeleton } from "../../react/ui/skeleton"
 import { deriveTheme, themeContrast, type DerivedTheme, type ThemeHueShift } from "./derive"
-import { applyThemeMode, DEFAULT_THEME_MODE, resolveThemeMode, storeThemeMode, THEME_MODE_STORAGE_KEY, type ThemeMode } from "./mode"
-import { TEMA_INTEGRATION_ID, THEME_ASSET_MAX_BYTES, THEME_ASSET_TYPES, themeColorSchema, type ThemeAssetDto, type ThemeAssetInfo, type ThemeColorValues, type ThemeSettingsDto } from "./index"
+import {
+    applyThemeMode,
+    DEFAULT_THEME_MODE,
+    readStoredThemeMode,
+    resolveInitialThemeMode,
+    resolveThemeMode,
+    storeThemeMode,
+    SYSTEM_DARK_QUERY,
+    THEME_MODE_STORAGE_KEY,
+    type ThemeMode,
+    type ThemeModePreference,
+} from "./mode"
+import {
+    TEMA_INTEGRATION_ID,
+    THEME_ASSET_MAX_BYTES,
+    THEME_ASSET_TYPES,
+    themeColorSchema,
+    type ThemeAssetDto,
+    type ThemeAssetInfo,
+    type ThemeColorValues,
+    type ThemeDefaultModeValues,
+    type ThemeSettingsDto,
+} from "./index"
 
 /** Opções do app no editor do Tema: a cor de fábrica, a prévia e o ajuste de contraste dele e os arquivos de marca. */
 export interface TemaClientOptions {
@@ -73,6 +95,16 @@ function useSaveThemeColor(onSaved?: () => void) {
         mutationFn: async (input: ThemeColorValues) => unwrapApi((await integrationsApi().patch<ApiResponse<{ primaria: string | null; version: number }>>(`${BASE}/settings`, input)).data),
         onSuccess: () => after.success("Cor da plataforma atualizada"),
         onError: (error) => after.failure(error, "Não foi possível salvar a cor"),
+    })
+}
+
+function useSaveThemeDefaultMode(onSaved?: () => void) {
+    const after = useAfterSave(onSaved)
+    return useMutation({
+        mutationFn: async (input: ThemeDefaultModeValues) =>
+            unwrapApi((await integrationsApi().patch<ApiResponse<{ modoPadrao: ThemeModePreference; modoVersion: number }>>(`${BASE}/mode`, input)).data),
+        onSuccess: () => after.success("Modo padrão atualizado"),
+        onError: (error) => after.failure(error, "Não foi possível salvar o modo padrão"),
     })
 }
 
@@ -203,6 +235,50 @@ export function ThemeColorForm({ settings, readOnly, options }: { settings: Them
     )
 }
 
+export const THEME_DEFAULT_MODE_OPTIONS: readonly OptionTabsOption<ThemeModePreference>[] = [
+    { value: "light", label: "Claro" },
+    { value: "dark", label: "Escuro" },
+    { value: "system", label: "Padrão do sistema" },
+]
+
+/** Modo padrão do app: Claro, Escuro ou o do sistema, com "Desfazer" e "Salvar" (confirmado; vale na hora). */
+export function ThemeDefaultModeForm({ settings, readOnly, options }: { settings: ThemeSettingsDto & { modoPadrao: ThemeModePreference }; readOnly: boolean; options: TemaClientOptions }) {
+    const saved = settings.modoPadrao
+    const [value, setValue] = useState<ThemeModePreference>(saved)
+    const [confirming, setConfirming] = useState(false)
+    const save = useSaveThemeDefaultMode(options.onSaved)
+    const dirty = value !== saved
+    const persist = () => void save.mutateAsync({ modoPadrao: value, version: settings.modoVersion ?? 0 }).catch(() => undefined)
+
+    return (
+        <div role="group" aria-label="Modo padrão" className="flex flex-col gap-3">
+            <OptionTabs options={THEME_DEFAULT_MODE_OPTIONS} value={value} onChange={setValue} aria-label="Modo padrão do app" disabled={readOnly || save.isPending} size="md" />
+            <p className="text-xs text-muted-foreground">
+                {value === "system" ? "Acompanha o claro ou escuro do sistema operacional de cada pessoa. " : ""}
+                Quem já escolheu Claro ou Escuro no próprio navegador continua no modo escolhido.
+            </p>
+            {!readOnly && (
+                <div className="flex flex-wrap justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => setValue(saved)} disabled={!dirty || save.isPending}>
+                        Desfazer
+                    </Button>
+                    <Button type="button" disabled={!dirty || save.isPending} onClick={() => setConfirming(true)}>
+                        {save.isPending ? "Salvando…" : "Salvar"}
+                    </Button>
+                </div>
+            )}
+            <Confirm
+                open={confirming}
+                onOpenChange={setConfirming}
+                title="Aplicar o novo modo padrão?"
+                description="Vale na hora para quem ainda não escolheu Claro ou Escuro no próprio navegador; as telas abertas se atualizam sozinhas. Quem já escolheu continua no modo escolhido."
+                confirmLabel="Aplicar modo"
+                onConfirm={persist}
+            />
+        </div>
+    )
+}
+
 const ACCEPT = Object.keys(THEME_ASSET_TYPES).join(",")
 
 /** Um arquivo de marca: a imagem atual (enviada ou de fábrica), arrastar/escolher para trocar e "Restaurar padrão". */
@@ -298,6 +374,8 @@ export function ThemeSettingsCard({ readOnly = false, options }: { readOnly?: bo
     const query = useThemeSettings()
     const colorTarget = useTargetProps("tema.cor")
     const assetsTarget = useTargetProps("tema.arquivos")
+    const modeTarget = useTargetProps("tema.modo")
+    const modoPadrao = query.data?.modoPadrao
     const body = (content: (data: ThemeSettingsDto) => ReactNode, height: string) => (
         <AnimatePresence mode="wait" initial={false}>
             {query.isLoading ? (
@@ -320,6 +398,11 @@ export function ThemeSettingsCard({ readOnly = false, options }: { readOnly?: bo
             <Section title="Cor da plataforma" description={options.colorDescription ?? "Uma cor só: as demais cores saem dela."} delay={0.05} target={colorTarget}>
                 {body((data) => <ThemeColorForm key={data.version} settings={data} readOnly={readOnly} options={options} />, "h-64")}
             </Section>
+            {modoPadrao && query.data && (
+                <Section title="Modo padrão" description="Como o app abre para quem ainda não escolheu Claro ou Escuro." delay={0.075} target={modeTarget}>
+                    <ThemeDefaultModeForm key={query.data.modoVersion ?? 0} settings={{ ...query.data, modoPadrao }} readOnly={readOnly} options={options} />
+                </Section>
+            )}
             <Section title="Logos e ícones" description="Arquivos da marca da plataforma. Sem envio, valem os de fábrica." delay={0.1} target={assetsTarget}>
                 {body(
                     (data) => (
@@ -410,6 +493,30 @@ export function useThemeMode(storageKey = THEME_MODE_STORAGE_KEY) {
     )
     const toggle = useCallback(() => setMode(readMode() === "dark" ? "light" : "dark"), [setMode])
     return { mode, setMode, toggle }
+}
+
+/**
+ * Aplica o modo padrão do app a quem ainda não escolheu neste navegador (monte uma vez no layout, com o padrão vindo
+ * do servidor). Com `"system"`, acompanha a troca do sistema operacional até a pessoa escolher no `ThemeModeToggle`.
+ * Reaplica quando o padrão muda (aviso em tempo real → layout recarregado), antes de pintar.
+ */
+export function ThemeModeDefaultSync({ defaultMode, storageKey = THEME_MODE_STORAGE_KEY }: { defaultMode: ThemeModePreference; storageKey?: string }) {
+    useLayoutEffect(() => {
+        const media = typeof window.matchMedia === "function" ? window.matchMedia(SYSTEM_DARK_QUERY) : null
+        const apply = () => {
+            const stored = readStoredThemeMode(storageKey)
+            if (stored) return
+            const next = resolveInitialThemeMode(null, defaultMode, media?.matches)
+            if (readMode() === next && document.documentElement.dataset.theme === next) return
+            applyThemeMode(next)
+            modeListeners.forEach((listener) => listener())
+        }
+        apply()
+        if (defaultMode !== "system" || !media) return
+        media.addEventListener("change", apply)
+        return () => media.removeEventListener("change", apply)
+    }, [defaultMode, storageKey])
+    return null
 }
 
 /** Botão de ícone que alterna Claro/Escuro (sol/lua, com troca animada). */

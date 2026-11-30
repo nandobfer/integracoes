@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type IntegrationDefinition } from "../../core/definition";
+import { type ThemeModePreference } from "./mode";
 /**
  * Integração "Tema" (subpath `/tema`) — parte PURA: a definição, o schema da cor (o mesmo na tela e na API), os DTOs e
  * os arquivos de marca aceitos. O documento do tema, o storage dos arquivos e o aviso em tempo real são do app
@@ -34,12 +35,26 @@ export interface ThemeSettingsDto {
     primaria: string | null;
     version: number;
     assets: Record<string, ThemeAssetDto>;
+    /** Modo padrão do app (o salvo ou o de fábrica). Ausente = o app não oferece o modo padrão (`store.writeDefaultMode`). */
+    modoPadrao?: ThemeModePreference;
+    /** Versão otimista do modo padrão, separada da versão da cor. */
+    modoVersion?: number;
 }
 /** Cor primária (`#RRGGBB`); `null` volta à cor de fábrica. */
 export declare const themeColorSchema: z.ZodObject<{
     primaria: z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>;
     version: z.ZodNumber;
 }, z.core.$strict>;
+/** Modo padrão do app (Claro, Escuro ou o do sistema), com a versão própria. */
+export declare const themeDefaultModeSchema: z.ZodObject<{
+    modoPadrao: z.ZodEnum<{
+        system: "system";
+        light: "light";
+        dark: "dark";
+    }>;
+    version: z.ZodNumber;
+}, z.core.$strict>;
+export type ThemeDefaultModeValues = z.output<typeof themeDefaultModeSchema>;
 export type ThemeColorInput = z.input<typeof themeColorSchema>;
 export type ThemeColorValues = z.output<typeof themeColorSchema>;
 /**

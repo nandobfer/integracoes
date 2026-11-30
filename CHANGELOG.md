@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.3
+
+- Cabeçalho dos cards com ações (`CardHeaderWithActions`, em `react/ui/card`): decide o leiaute pela largura do próprio
+  card (container query `@md`). Estreito, título e descrição ocupam a largura toda e as ações descem para a linha de
+  baixo, dividindo a linha; a partir de `@md`, texto à esquerda e ações à direita, como antes. Usado em Provedores,
+  Chaves de API, Modelos disponíveis, Provedor customizado e nas seções do Perfix e do Engramind (ZC-77).
+- Lista de Provedores de IA: o nome trunca e o selo "Não configurado" não quebra em duas linhas. Sem quebra: os
+  consumidores precisam do `@source` do `dist` no Tailwind 4 (já exigido) para gerar as classes `@container`.
+
 ## 0.8.2
 
 - Provedor customizado: a criação nunca adota uma configuração órfã (sem cadastro) só porque o slug coincide. Um slug

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0
+
+- **Módulos `/planos`, `/landing` e `/guias` (ZC-76)**, cada um com a definição pura, `/server` e `/react` (ver
+  `docs/planos-landing-guias.md`). Ids (`planos`, `landing`, `guides`), campos (`janelaLargura`, `janelaAltura`),
+  canais, eventos (`plans-updated`, `landing-published`, `guides-updated`) e códigos de erro estáveis; o armazenamento é
+  do app (`PlansStore`, `LandingStore`, `GuidesStore`), sem coleção nova. `configurePlanosServer`,
+  `configureLandingServer` e `configureGuiasServer` permitem as leituras públicas sem criar a central.
+- **Rascunho de card** no `/react`: `SectionDraftContext`, `useSectionDraftHost` e `useSectionDraft`. O `EditorForm`
+  padrão hospeda o rascunho: um card com rascunho próprio entra no mesmo rodapé "Desfazer"/"Salvar" (salva o Geral e
+  depois o card, parando no primeiro erro). Sem card com rascunho, nada muda.
+- `SortableList` (dnd-kit + TanStack Virtual) no `/react`.
+- Sem quebra.
+
 ## 0.8.3
 
 - Cabeçalho dos cards com ações (`CardHeaderWithActions`, em `react/ui/card`): decide o leiaute pela largura do próprio

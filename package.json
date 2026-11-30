@@ -1,6 +1,6 @@
 {
     "name": "@nandobfer/integracoes",
-    "version": "0.8.3",
+    "version": "0.9.0",
     "description": "Central de integrações para apps Next.js: contrato de adaptador, configuração com segredos cifrados, teste de conexão, debug em tempo real, auditoria, agendador e as integrações comuns (Pusher, SMTP, Storage S3, Gotenberg, GitHub, Crons, API interna e Inteligência Artificial).",
     "license": "MIT",
     "repository": "github:nandobfer/integracoes",
@@ -248,6 +248,51 @@
             "types": "./dist/integrations/termos/react.d.ts",
             "import": "./dist/integrations/termos/react.js",
             "default": "./dist/integrations/termos/react.js"
+        },
+        "./planos": {
+            "types": "./dist/integrations/planos/index.d.ts",
+            "import": "./dist/integrations/planos/index.js",
+            "default": "./dist/integrations/planos/index.js"
+        },
+        "./planos/server": {
+            "types": "./dist/integrations/planos/server.d.ts",
+            "import": "./dist/integrations/planos/server.js",
+            "default": "./dist/integrations/planos/server.js"
+        },
+        "./planos/react": {
+            "types": "./dist/integrations/planos/react.d.ts",
+            "import": "./dist/integrations/planos/react.js",
+            "default": "./dist/integrations/planos/react.js"
+        },
+        "./landing": {
+            "types": "./dist/integrations/landing/index.d.ts",
+            "import": "./dist/integrations/landing/index.js",
+            "default": "./dist/integrations/landing/index.js"
+        },
+        "./landing/server": {
+            "types": "./dist/integrations/landing/server.d.ts",
+            "import": "./dist/integrations/landing/server.js",
+            "default": "./dist/integrations/landing/server.js"
+        },
+        "./landing/react": {
+            "types": "./dist/integrations/landing/react.d.ts",
+            "import": "./dist/integrations/landing/react.js",
+            "default": "./dist/integrations/landing/react.js"
+        },
+        "./guias": {
+            "types": "./dist/integrations/guias/index.d.ts",
+            "import": "./dist/integrations/guias/index.js",
+            "default": "./dist/integrations/guias/index.js"
+        },
+        "./guias/server": {
+            "types": "./dist/integrations/guias/server.d.ts",
+            "import": "./dist/integrations/guias/server.js",
+            "default": "./dist/integrations/guias/server.js"
+        },
+        "./guias/react": {
+            "types": "./dist/integrations/guias/react.d.ts",
+            "import": "./dist/integrations/guias/react.js",
+            "default": "./dist/integrations/guias/react.js"
         },
         "./pagamentos": {
             "types": "./dist/integrations/pagamentos/index.d.ts",

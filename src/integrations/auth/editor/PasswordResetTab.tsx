@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "next/link.js"
 import { AnimatePresence, motion } from "framer-motion"
 import { AlertTriangle } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"

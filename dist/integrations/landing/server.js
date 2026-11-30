@@ -162,9 +162,8 @@ export function landingEditorDeps() {
         },
     };
 }
-async function editorState(request, actor) {
-    const deps = landingEditorDeps();
-    const capacidades = await requireAbility(deps, request, actor, "ver");
+/** Estado do editor para quem já tem a capacidade de ver (tela e MCP): vigente, histórico, documento e rascunho. */
+export async function landingEditorState(deps, actor, capacidades) {
     const overview = await getLandingOverview();
     const current = await deps.current();
     return {
@@ -174,6 +173,27 @@ async function editorState(request, actor) {
         documentoVigente: sanitizeDocumentSlots(current.documento),
         rascunho: capacidades.editar ? await getLandingDraft(deps, actor.id) : null,
     };
+}
+async function editorState(request, actor) {
+    const deps = landingEditorDeps();
+    const capacidades = await requireAbility(deps, request, actor, "ver");
+    return landingEditorState(deps, actor, capacidades);
+}
+/** Restaura uma versão publicada no rascunho (`RESTAURAR`); 404 sem a versão. Quem chama confere a capacidade de editar. */
+export async function restoreLandingDraft(deps, versao, actor) {
+    const version = await getLandingVersion(versao);
+    if (!version)
+        throw new DomainError(404, "Versão não encontrada", "NOT_FOUND");
+    const draft = await resetLandingDraft(deps, { documento: version.conteudo, acao: "restaurar", descricao: `Restaurou a versão ${version.versao} no rascunho` }, actor);
+    await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: "rascunho", acao: "RESTAURAR", depois: { versao: version.versao, revisao: draft.revisao } });
+    return draft;
+}
+/** Volta o rascunho à vigente (ou ao de fábrica) (`DESCARTAR`). Quem chama confere a capacidade de publicar. */
+export async function discardLandingDraft(deps, actor, options = {}) {
+    const current = await deps.current();
+    const draft = await resetLandingDraft(deps, { revisao: options.revisao, documento: current.documento, baseVersao: current.versao, acao: "descartar", descricao: current.versao ? `Descartou o rascunho e voltou à versão ${current.versao}` : "Descartou o rascunho e voltou ao conteúdo de fábrica" }, actor);
+    await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: "rascunho", acao: "DESCARTAR", depois: { versao: current.versao, revisao: draft.revisao } });
+    return draft;
 }
 /**
  * Publica o rascunho GRAVADO (não o que o cliente manda). Guardas antes de qualquer escrita: revisão igual à revisada,
@@ -392,12 +412,7 @@ function editorRoutes() {
             const body = await parseBody(request, landingRestoreSchema);
             if (!body.ok)
                 return body.response;
-            const version = await getLandingVersion(body.data.versao);
-            if (!version)
-                return failResponse(404, "Versão não encontrada", "NOT_FOUND");
-            const draft = await resetLandingDraft(deps, { documento: version.conteudo, acao: "restaurar", descricao: `Restaurou a versão ${version.versao} no rascunho` }, actor);
-            await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: "rascunho", acao: "RESTAURAR", depois: { versao: version.versao, revisao: draft.revisao } });
-            return okResponse(draft);
+            return okResponse(await restoreLandingDraft(deps, body.data.versao, actor));
         }),
         route("POST", "landing/publish", async ({ request, actor }) => {
             const deps = landingEditorDeps();
@@ -410,10 +425,7 @@ function editorRoutes() {
         route("POST", "landing/draft/discard", async ({ request, actor }) => {
             const deps = landingEditorDeps();
             await requireAbility(deps, request, actor, "publicar");
-            const current = await deps.current();
-            const draft = await resetLandingDraft(deps, { documento: current.documento, baseVersao: current.versao, acao: "descartar", descricao: current.versao ? `Descartou o rascunho e voltou à versão ${current.versao}` : "Descartou o rascunho e voltou ao conteúdo de fábrica" }, actor);
-            await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: "rascunho", acao: "DESCARTAR", depois: { versao: current.versao, revisao: draft.revisao } });
-            return okResponse(draft);
+            return okResponse(await discardLandingDraft(deps, actor));
         }),
     ];
 }

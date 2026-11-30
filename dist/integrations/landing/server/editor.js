@@ -6,7 +6,7 @@ import { LANDING_SLOT_TYPE } from "../document/definition.js";
 import { applyLandingOps, isStructuralOp, LandingOpError, readLandingPath } from "../document/ops.js";
 import { findBlock, landingDocumentWarnings } from "../document/rules.js";
 import { firstIssueMessage, landingDocumentSchemas } from "../document/schema.js";
-import { LANDING_ABILITY_MESSAGES, LANDING_EDITOR_CHANNEL, LANDING_EDITOR_EVENTS, } from "../editor-contract.js";
+import { LANDING_ABILITY_MESSAGES, LANDING_EDITOR_CHANNEL, LANDING_EDITOR_EVENTS, LANDING_RESET_CHANGED_MESSAGE, } from "../editor-contract.js";
 import { describeLandingOps } from "./history.js";
 import { sanitizeSlotHtml, slotRefusalMessage } from "./sanitize.js";
 export const LANDING_HISTORY_MAX = 200;
@@ -165,10 +165,15 @@ export async function patchLandingDraft(deps, input, actor, options = {}) {
     }
     throw new DomainError(409, "Muitas pessoas editando ao mesmo tempo. Tente de novo.", "DRAFT_BUSY");
 }
-/** Troca o rascunho inteiro (restaurar uma versão, descartar, depois de publicar). */
+/**
+ * Troca o rascunho inteiro (restaurar uma versão, descartar, depois de publicar). Com `revisao`, só troca se o rascunho
+ * gravado ainda estiver nessa revisão (CAS no banco): nada editado depois dela é apagado (409 `DRAFT_CHANGED`).
+ */
 export async function resetLandingDraft(deps, input, actor) {
     for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
         const record = await ensureDraft(deps, actor.id);
+        if (input.revisao !== undefined && record.revisao !== input.revisao)
+            throw new DomainError(409, LANDING_RESET_CHANGED_MESSAGE, "DRAFT_CHANGED");
         const saved = {
             documento: input.documento,
             revisao: record.revisao + 1,

@@ -127,6 +127,7 @@ export const landingEditorPublishSchema = z.strictObject({
 })
 
 export const LANDING_DRAFT_CHANGED_MESSAGE = "O rascunho mudou enquanto você revisava. Confira a prévia e publique de novo."
+export const LANDING_RESET_CHANGED_MESSAGE = "O rascunho mudou depois desta revisão: nada foi descartado nem substituído. Confira as alterações novas e peça de novo com a revisão atual."
 export const LANDING_CSS_FAILED_MESSAGE = "Não foi possível gerar o estilo da página. Revise as classes dos slots e tente de novo."
 
 // ── Travas ───────────────────────────────────────────────────────────────────

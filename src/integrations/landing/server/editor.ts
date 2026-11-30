@@ -18,6 +18,7 @@ import {
     type LandingDraftPatchResult,
     type LandingDraftSummaryDto,
     type LandingHistoryAction,
+    LANDING_RESET_CHANGED_MESSAGE,
 } from "../editor-contract"
 import type { LandingCssCompiler } from "./css"
 import type { LandingLockStore } from "./locks"
@@ -238,10 +239,14 @@ export async function patchLandingDraft(deps: LandingEditorDeps, input: LandingD
     throw new DomainError(409, "Muitas pessoas editando ao mesmo tempo. Tente de novo.", "DRAFT_BUSY")
 }
 
-/** Troca o rascunho inteiro (restaurar uma versão, descartar, depois de publicar). */
-export async function resetLandingDraft(deps: LandingEditorDeps, input: { documento: LandingDocument; baseVersao?: number; acao: LandingHistoryAction; descricao: string }, actor: IntegrationsActor): Promise<LandingDraftDto> {
+/**
+ * Troca o rascunho inteiro (restaurar uma versão, descartar, depois de publicar). Com `revisao`, só troca se o rascunho
+ * gravado ainda estiver nessa revisão (CAS no banco): nada editado depois dela é apagado (409 `DRAFT_CHANGED`).
+ */
+export async function resetLandingDraft(deps: LandingEditorDeps, input: { documento: LandingDocument; baseVersao?: number; acao: LandingHistoryAction; descricao: string; revisao?: number }, actor: IntegrationsActor): Promise<LandingDraftDto> {
     for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
         const record = await ensureDraft(deps, actor.id)
+        if (input.revisao !== undefined && record.revisao !== input.revisao) throw new DomainError(409, LANDING_RESET_CHANGED_MESSAGE, "DRAFT_CHANGED")
         const saved: StoredLandingDraft = {
             documento: input.documento,
             revisao: record.revisao + 1,

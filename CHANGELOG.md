@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.17.0
+
+- **Landing Page, ferramentas MCP (`@nandobfer/integracoes/landing/mcp`, MON-7, nandobfer/monnalisa#12):** catálogo
+  sem transporte (`LANDING_MCP_TOOLS`, `landingMcpToolList`, `runLandingMcpTool`, `landingEditorGuide`) com as
+  mesmas funções da tela e dos agentes: ler o estado, o guia do kit, versões e o rascunho; editar por operações;
+  resumo, estilo, restaurar, enviar imagem e anexo; pedir, acompanhar, aplicar, descartar e desfazer propostas dos
+  agentes; publicar e descartar o rascunho. A capacidade é conferida em toda chamada.
+- **Landing Page, servidor:** `landingEditorState`, `restoreLandingDraft` e `discardLandingDraft` exportados; as rotas
+  da tela passam a usá-los (sem mudança de comportamento).
+  `discardLandingDraft(deps, actor, { revisao })` e `resetLandingDraft({ revisao })` só trocam o rascunho se ele ainda
+  estiver nessa revisão (409 `DRAFT_CHANGED`); `landing_descartar_rascunho` exige `revisao`.
+- **Landing Page, agentes:** `requestBlockDesign`/`requestPageDesign` aceitam `{ keepAliveMs }` (pedido sem navegador):
+  o servidor mantém o sinal das travas da proposta enquanto `touchLandingProposal` for chamado dentro do prazo; para
+  ao aplicar, descartar, desfazer ou num estado final.
+
 ## 0.16.0
 
 - **Landing Page, prévia do editor (MON-5):** as animações da página rodam na prévia como no ar (antes, tudo marcado

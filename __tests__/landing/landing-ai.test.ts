@@ -22,8 +22,11 @@ vi.mock('@nandobfer/integracoes/modules/server/runtime', async (original) => ({
 import type { LandingAiAgentSettings, LandingDocument } from '@nandobfer/integracoes/modules/integrations/landing'
 import {
   landingEditorContentOptions,
+  landingEditorDeps,
   landingServer,
   releaseExpiredLandingEditorLocks,
+  requestBlockDesign,
+  touchLandingProposal,
   waitLandingAiIdle,
   type LandingAiGenerateInput,
   type LandingAiStore,
@@ -234,6 +237,51 @@ describe('Designer de bloco', () => {
     locks[0].sinalEm = new Date(Date.now() - 31_000)
     expect(await releaseExpiredLandingEditorLocks()).toEqual(['inicio-titulo'])
     expect(proposals.get(started.body.data.id)!.status).toBe('descartada')
+  })
+})
+
+describe('pedido sem navegador (keepAliveMs)', () => {
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  const stale = () => {
+    locks[0].sinalEm = new Date(Date.now() - 31_000)
+  }
+  const request = async (keepAliveMs: number) => {
+    answers.push(() => titleBlock('Novo'))
+    adapter()
+    const proposal = await requestBlockDesign(landingEditorDeps(), { blocoId: 'inicio-titulo', pedido: 'Mais curto', anexos: [], clientId: 'mcp-tk-1' }, { id: 'u1' }, { keepAliveMs })
+    await waitLandingAiIdle(proposal.id)
+    return proposal.id
+  }
+
+  it('proposta pronta continua com as travas renovadas enquanto houver toque', async () => {
+    const id = await request(60)
+    for (let i = 0; i < 4; i++) {
+      await pause(30)
+      expect(touchLandingProposal(id)).toBe(true)
+    }
+    stale()
+    await pause(25)
+    expect(await releaseExpiredLandingEditorLocks()).toEqual([])
+    expect(proposals.get(id)!.status).toBe('pronta')
+  })
+
+  it('sem toque dentro do prazo, a renovação para: a trava vence e a proposta é descartada', async () => {
+    const id = await request(20)
+    await pause(60)
+    expect(touchLandingProposal(id)).toBe(false)
+    stale()
+    await pause(20)
+    expect(await releaseExpiredLandingEditorLocks()).toEqual(['inicio-titulo'])
+    expect(proposals.get(id)!.status).toBe('descartada')
+  })
+
+  it('aplicar ou descartar encerra a renovação', async () => {
+    const id = await request(60_000)
+    await call('POST', `landing/ai/proposals/${id}/discard`)
+    expect(touchLandingProposal(id)).toBe(false)
+    const other = await request(60_000)
+    await call('POST', `landing/ai/proposals/${other}/apply`, { itens: null, clientId: 'mcp-tk-1' })
+    expect(touchLandingProposal(other)).toBe(false)
   })
 })
 

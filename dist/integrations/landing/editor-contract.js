@@ -75,7 +75,7 @@ export const landingAiAgentSettingsSchema = z.strictObject({
     agent: z.string().trim().max(120).nullable(),
     variant: z.string().trim().max(60).nullable(),
     temperature: z.number({ error: "Temperatura inválida" }).min(0).max(2).nullable(),
-    maxOutputTokens: z.number({ error: "Limite inválido" }).int().min(256).max(64000).nullable(),
+    maxOutputTokens: z.number({ error: "Limite inválido" }).int("Use um número inteiro de tokens").min(256, "Use entre 256 e 64000 tokens").max(64000, "Use entre 256 e 64000 tokens").nullable(),
     fallbacks: z.array(aiModelChoice).max(5, "Use no máximo 5 modelos de reserva"),
     instrucoes: z.string({ error: "Instruções inválidas" }).max(4000, "Use no máximo 4000 caracteres"),
 }).superRefine((value, context) => {

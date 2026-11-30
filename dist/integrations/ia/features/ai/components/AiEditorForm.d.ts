@@ -7,7 +7,11 @@ export interface AiHubTabProps {
     /** Avisa o hub de que a aba tem alterações não salvas (trocar de aba pede descarte). */
     onDirtyChange: (dirty: boolean) => void;
 }
-/** Aba do hub "Agentes", declarada pelo app (uma aba por agente próprio). */
+/**
+ * Aba do hub "Agentes", declarada pelo app (uma aba por agente próprio). A aba é renderizada DENTRO do `<form>` do hub:
+ * não use `<form>` próprio (formulário aninhado é HTML inválido e o navegador faz o envio nativo, recarregando a
+ * página sem gravar; MON-4). Salvar é um botão `type="button"` que chama o `handleSubmit` do formulário da aba.
+ */
 export interface AiHubTab {
     id: string;
     label: string;

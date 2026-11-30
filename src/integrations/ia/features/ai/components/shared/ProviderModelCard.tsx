@@ -27,6 +27,10 @@ export interface ProviderModelFields {
 interface ProviderModelCardProps<T extends FieldValues> {
     form: UseFormReturn<T>
     providers: AiProviderStatusDto[]
+    /**
+     * Troca de provedor. O card NÃO grava o campo sozinho: sem este handler, o clique no provedor não faz nada. Quem usa
+     * grava o provedor e limpa o que depende dele (modelo, variante, agente e reservas).
+     */
     onProviderChange?: (provider: AiProviderId) => void
     /** Feature exclusiva de um provedor: esconde o seletor e usa este provedor. */
     fixedProvider?: AiProviderId

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useId } from "react"
+import type { FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { LayoutTemplate, Sparkles } from "lucide-react"
@@ -24,7 +25,20 @@ import { LANDING_AI_AGENTS, landingAiAgentSettingsSchema, type LandingAiAgentKin
 /**
  * Abas dos agentes da página de apresentação em Integrações › Agentes: ligar, provedor e modelo (com reservas),
  * amostragem e instruções extras. Lidas e gravadas pelas rotas `landing-agents/:tipo` (auditadas pelo core de IA).
+ * A aba fica dentro do `<form>` do hub: sem `<form>` próprio (aninhado, o navegador enviava o formulário sozinho e
+ * recarregava a página sem gravar; MON-4); Salvar chama o `handleSubmit` direto.
  */
+
+/** Primeira mensagem de erro da validação (campos aninhados, como as reservas, inclusive). */
+function firstErrorMessage(errors: FieldErrors): string | null {
+    for (const value of Object.values(errors)) {
+        if (!value || typeof value !== "object") continue
+        if ("message" in value && typeof value.message === "string" && value.message) return value.message
+        const nested = firstErrorMessage(value as FieldErrors)
+        if (nested) return nested
+    }
+    return null
+}
 
 const KEY = (kind: LandingAiAgentKind) => ["landing-agents", kind] as const
 const PATH = (kind: LandingAiAgentKind) => `/integrations/landing-agents/${kind}`
@@ -48,6 +62,20 @@ function AgentTab({ kind, onDirtyChange }: AiHubTabProps & { kind: LandingAiAgen
         onError: (error) => toast.error(apiErrorMessage(error, "Não foi possível salvar a configuração.")),
     })
 
+    // Trocar o provedor limpa o que depende dele (modelo, variante, agente do OpenCode e reservas).
+    const changeProvider = (next: string) => {
+        if (next === form.getValues("provider")) return
+        form.setValue("provider", next, { shouldDirty: true, shouldValidate: true })
+        form.setValue("model", null, { shouldDirty: true, shouldValidate: true })
+        form.setValue("variant", null, { shouldDirty: true })
+        form.setValue("agent", null, { shouldDirty: true })
+        form.setValue("fallbacks", [], { shouldDirty: true })
+    }
+    const submit = form.handleSubmit(
+        (values) => save.mutate(values),
+        (errors) => toast.error(firstErrorMessage(errors) ?? "Revise os campos destacados."),
+    )
+
     if (query.isLoading) return <Skeleton className="h-96 w-full" />
     if (query.isError || !query.data)
         return (
@@ -60,7 +88,7 @@ function AgentTab({ kind, onDirtyChange }: AiHubTabProps & { kind: LandingAiAgen
         )
 
     return (
-        <form className="flex flex-col gap-4" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+        <div className="flex flex-col gap-4">
             <Card>
                 <CardHeader>
                     <CardTitle>{agent.label}</CardTitle>
@@ -74,7 +102,7 @@ function AgentTab({ kind, onDirtyChange }: AiHubTabProps & { kind: LandingAiAgen
                     <p className={`text-xs ${query.data.disponivel ? "text-muted-foreground" : "text-warning"}`}>{query.data.disponivel ? "Disponível no editor da página de apresentação." : query.data.motivo}</p>
                 </CardContent>
             </Card>
-            <ProviderModelCard form={form} providers={providers} idPrefix={`landing-${kind}`} fallbacksName="fallbacks" />
+            <ProviderModelCard form={form} providers={providers} onProviderChange={changeProvider} idPrefix={`landing-${kind}`} fallbacksName="fallbacks" />
             <Card>
                 <CardHeader>
                     <CardTitle>Geração</CardTitle>
@@ -87,7 +115,8 @@ function AgentTab({ kind, onDirtyChange }: AiHubTabProps & { kind: LandingAiAgen
                     </div>
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor={`${ids}-max`}>Máximo de tokens na resposta</Label>
-                        <Controller control={form.control} name="maxOutputTokens" render={({ field }) => <Input id={`${ids}-max`} type="number" min={256} max={64000} placeholder="Padrão do modelo" value={field.value ?? ""} onChange={(event) => field.onChange(event.target.value ? Number(event.target.value) : null)} />} />
+                        <Controller control={form.control} name="maxOutputTokens" render={({ field }) => <Input id={`${ids}-max`} type="number" min={256} max={64000} placeholder="Padrão do modelo" value={field.value ?? ""} aria-invalid={Boolean(form.formState.errors.maxOutputTokens)} onChange={(event) => field.onChange(event.target.value ? Number(event.target.value) : null)} />} />
+                        {form.formState.errors.maxOutputTokens && <p className="text-xs text-destructive">{form.formState.errors.maxOutputTokens.message}</p>}
                     </div>
                     <div className="flex flex-col gap-1.5 sm:col-span-2">
                         <Label htmlFor={`${ids}-inst`}>Instruções extras</Label>
@@ -100,11 +129,11 @@ function AgentTab({ kind, onDirtyChange }: AiHubTabProps & { kind: LandingAiAgen
                 <Button type="button" variant="outline" disabled={!dirty || save.isPending} onClick={() => form.reset(query.data.settings)}>
                     Desfazer
                 </Button>
-                <Button type="submit" disabled={!dirty || save.isPending}>
+                <Button type="button" disabled={!dirty || save.isPending} onClick={() => void submit()}>
                     Salvar
                 </Button>
             </div>
-        </form>
+        </div>
     )
 }
 

@@ -3,7 +3,7 @@ import { type AiProviderId } from "./providers";
 import { type AiStepCost } from "./provider-cost";
 /**
  * Geração em streaming pela Vercel AI SDK — SOMENTE servidor. Ponto único das features: nenhuma
- * feature fala com OpenCode, Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go ou Command Code diretamente.
+ * feature fala com OpenCode, Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go, Command Code ou Vercel AI Gateway diretamente.
  */
 export interface AiStreamRequest {
     provider: AiProviderId;

@@ -2,8 +2,9 @@ import { z } from "zod";
 import { type IntegrationDefinition } from "../../../core/definition";
 /**
  * Provedores de IA customizados (OpenAI compatible), criados pela tela "Adicionar provedor
- * customizado" (módulo PURO). Cada um vira uma integração-filha de "Inteligência Artificial" com
- * id `ai_custom_<slug>`, página `/<base>/ia/custom-<slug>` e provedor `custom-<slug>`. O cadastro
+ * customizado" (módulo PURO). Cada um vira uma integração-filha de "Provedores de IA" com
+ * id `ai_custom_<slug>`, página `/<base>/provedores-ia/custom-<slug>` (o antigo `ia/custom-<slug>` redireciona) e
+ * provedor `custom-<slug>`. O cadastro
  * (nome, URL base e modelos manuais com preço opcional) fica em `ai_custom_providers`; a
  * configuração e o chaveiro ficam na mesma coleção das demais integrações.
  */
@@ -19,6 +20,11 @@ export interface AiCustomModel {
     inputUsdPerM?: number;
     /** US$ por 1M de tokens de saída (opcional). */
     outputUsdPerM?: number;
+}
+/** Um lugar do app que usa o provedor customizado (feature, agente ou reserva), com o link da configuração. */
+export interface AiCustomProviderUsage {
+    label: string;
+    href: string | null;
 }
 export interface AiCustomProviderDto {
     slug: string;

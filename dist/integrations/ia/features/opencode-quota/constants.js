@@ -38,8 +38,8 @@ export const QUOTA_RPC_MESSAGES = {
 export const OPENCODE_QUOTA_STALE_MS = 30 * 60_000;
 /** Faixas de cor pelo percentual usado (as mesmas de todas as barras de consumo). */
 export { USAGE_CRITICAL_PERCENT as QUOTA_CRITICAL_PERCENT, USAGE_WARNING_PERCENT as QUOTA_WARNING_PERCENT } from "../../../../core/usage-level.js";
-/** Atalho de configuração do painel: página do OpenCode no host (Integrações › Inteligência Artificial). */
-export const OPENCODE_SETTINGS_HREF = "/integracoes/ia/opencode";
+/** Atalho de configuração do painel: página do OpenCode no host (Integrações › Provedores de IA). */
+export const OPENCODE_SETTINGS_HREF = "/integracoes/provedores-ia/opencode";
 /** Preferência do painel (recolhido/expandido) no navegador. */
 export const OPENCODE_QUOTA_PANEL_KEY = "opex:opencode-quota-panel:v1";
 /** Nomes legíveis dos provedores mais comuns; os demais usam o `label` do plugin. */

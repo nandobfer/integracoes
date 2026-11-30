@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.8.0
+
+- **IA em duas integrações (OPE-230):** "Provedores de IA" (`ai_providers`, `/integracoes/provedores-ia`) com os
+  provedores, o chaveiro, os modelos, o consumo, o teste e as rotinas de custo; e "Agentes" (`ai`, `/integracoes/ia`), só
+  com as abas dos agentes do app (a primeira é a padrão) e o atalho para os provedores. Os ids dos provedores (`ai_*`,
+  `ai_custom_*`), os documentos, os canais e os ids das rotinas não mudam: só a mãe e a página. `ia/<provedor>`,
+  `ia/custom-<slug>` e `?aba=provedores` redirecionam.
+- **Quebra:** `aiIntegrations()` devolve `{ providersHub, agentsHub, providers }` (antes, uma lista com o hub `ai`
+  primeiro); `aiIntegrationList()` devolve a lista pronta. A opção `hubDescription` virou `agentsHub: { name,
+  description, permissions }`; `providersPermissions` (novo, opcional) vale para o hub e os provedores. O hub `ai` não
+  tem mais a aba Provedores nem o teste dos provedores (esse foi para `ai_providers`); o teste dele vem de
+  `aiServerAdapters({ agentsTester })`. Hoje só o Opex usa o `/ia`.
+- **Vercel AI Gateway** (`vercel-gateway`, `ai_vercel_gateway`, formato do Zaturno): chaveiro, catálogo, conferência da
+  chave pelos créditos, geração pelo `@ai-sdk/gateway` (peer opcional novo), custo cobrado por passo (também o de
+  tabela, fonte `vercel-gateway-response`), aba Consumo com custo e o card de créditos (`GET
+  /api/ai/providers/vercel-gateway/credits`).
+- **Core de agentes** (`/ia/agents`, `/ia/agents/server`): `defineAiAgent`, `createAiAgentRegistry`, `providersForAgent`,
+  `modelChainOf`, `runModelChain`, `loadAgentSettings`, `persistAgentSettings`, `agentAvailability`, `assertAgentCatalog`,
+  `normalizeProviderFields` e `aiAgentsTester`. Modelo `AiFeatureSetting` (`ai_feature_settings`, mesmo formato) em
+  `iaModels()`.
+- Provedor customizado em uso: gancho `configureIaServer({ customProviderUsages })`, rota `GET
+  /api/ai/custom-providers/:slug/usages`, lista de usos na confirmação da exclusão e "Provedor removido" nos seletores.
+- Mensagens acionáveis apontam "Integrações › Provedores de IA › X" e "Integrações › Agentes". Guia novo:
+  `docs/ia-provedores-e-agentes.md` (inclui o que muda no Zaturno, dndicas e ciliar).
+- `legacyPaths` aceita `*` no fim (prefixo do último segmento, ex.: `ia/custom-*`).
+
 ## 0.7.4
 
 - `/perfix`: o teste de conexão não lê mais os grupos (`groups`), que dependem da sessão de quem pede. Ele passa a

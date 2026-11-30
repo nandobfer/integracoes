@@ -13,7 +13,7 @@ export async function getOpencodeConnection() {
     const config = await getIntegrationConfig("ai_opencode");
     const baseUrl = config.baseUrl?.trim().replace(/\/+$/, "");
     if (!baseUrl)
-        throw new AiProviderError("OpenCode sem URL do servidor: configure em Integrações › Inteligência Artificial › OpenCode");
+        throw new AiProviderError("OpenCode sem URL do servidor: configure em Integrações › Provedores de IA › OpenCode");
     const headers = { Accept: "application/json" };
     if (config.password)
         headers.Authorization = `Basic ${Buffer.from(`${OPENCODE_USER}:${config.password}`).toString("base64")}`;

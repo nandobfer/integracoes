@@ -5,6 +5,7 @@ import { getAiProvider, isAiReasoningLevel, isCustomAiProviderId } from "./provi
 import { AiProviderError } from "./errors.js";
 import { opencodeGoStatusMessage } from "./opencode-go-errors.js";
 import { commandCodeStatusMessage } from "./command-code-errors.js";
+import { vercelGatewayStatusMessage } from "./vercel-gateway-models.js";
 import { isAiSdkReasoningLevel } from "./reasoning-levels.js";
 import { recordAiConsumption } from "./consumption.js";
 import { tokenDetailsOf, tokensFromUsage } from "./pricing/usage.js";
@@ -81,6 +82,21 @@ export async function prepareModel(request) {
             dispose: noDispose,
         };
     }
+    if (request.provider === "vercel-gateway") {
+        const { createVercelGatewayModel } = await import("./vercel-gateway.js");
+        const { vercelGatewayStepCost, isVercelGatewayReasoningLevel } = await import("./vercel-gateway-models.js");
+        const { model, currentKeyId } = await createVercelGatewayModel(request.model);
+        return {
+            model,
+            get apiKeyId() {
+                return currentKeyId();
+            },
+            // Esforços da lista do próprio modelo (catálogo do Gateway); o custo cobrado vem em cada passo.
+            reasoning: request.variant && isVercelGatewayReasoningLevel(request.variant) ? request.variant : undefined,
+            takeStepCost: vercelGatewayStepCost,
+            dispose: noDispose,
+        };
+    }
     if (request.provider === "jev")
         throw new AiProviderError("O JEV decide de forma estruturada e não gera texto");
     if (isCustomAiProviderId(request.provider)) {
@@ -141,6 +157,12 @@ export function describeAiError(error, provider, model) {
         const status = statusCodeOf(error);
         const body = error?.responseBody;
         const known = status === null ? null : commandCodeStatusMessage(status, { upgradeRequired: typeof body === "string" && /upgrade_required/i.test(body) });
+        if (known)
+            return known;
+    }
+    if (provider === "vercel-gateway") {
+        const status = statusCodeOf(error);
+        const known = status === null ? null : vercelGatewayStatusMessage(status);
         if (known)
             return known;
     }

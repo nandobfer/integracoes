@@ -58,6 +58,9 @@ export async function createStepPricer(input) {
     const { provider, model, signal } = input;
     if (provider === "opencode-go")
         return { price: (_tokens, _at, billing) => reportedListCost(billing?.listCostUsd, "opencode-go-response") };
+    // O Gateway informa o custo cobrado de cada passo (OPE-230); ele é o custo de tabela.
+    if (provider === "vercel-gateway")
+        return { price: (_tokens, _at, billing) => reportedListCost(billing?.listCostUsd, "vercel-gateway-response") };
     if (provider === "deepseek") {
         const holidays = await deepseekHolidays();
         return {

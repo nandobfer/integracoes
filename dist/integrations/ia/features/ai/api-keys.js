@@ -6,12 +6,12 @@ import { isCustomAiProviderId } from "../../ai/providers.js";
  * volta ao navegador (o DTO não o carrega).
  */
 /** Provedores com chaveiro: todos os de API key (OpenCode Go desde a OPE-156); o OpenCode no host usa a senha do `opencode serve` e fica fora. */
-export const AI_API_KEY_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev"];
+export const AI_API_KEY_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev", "vercel-gateway"];
 export function isAiApiKeyProviderId(value) {
     return AI_API_KEY_PROVIDER_IDS.includes(value) || isCustomAiProviderId(value);
 }
 /** Provedores com plano de cobrança na chave (OPE-203): os que geram texto (o JEV fica fora). */
-export const AI_BILLING_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"];
+export const AI_BILLING_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "vercel-gateway"];
 export function hasKeyBilling(provider) {
     return AI_BILLING_PROVIDER_IDS.includes(provider) || isCustomAiProviderId(provider);
 }

@@ -25,6 +25,15 @@ export function useAiCustomProviders() {
         staleTime: 30_000,
     });
 }
+/** Onde o provedor customizado é usado (confirmação da exclusão, OPE-230 D4); só busca com `enabled`, sempre na hora. */
+export function useAiCustomProviderUsages(slug, enabled) {
+    return useQuery({
+        queryKey: [...AI_CUSTOM_PROVIDERS_KEY, slug, "usages"],
+        queryFn: async () => unwrapApi((await integrationsApi().get(`/ai/custom-providers/${slug}/usages`)).data),
+        enabled: enabled && Boolean(slug),
+        staleTime: 0,
+    });
+}
 export function useCreateAiCustomProvider() {
     const queryClient = useQueryClient();
     return useMutation({

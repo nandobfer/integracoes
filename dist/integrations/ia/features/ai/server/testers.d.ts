@@ -14,6 +14,8 @@ export declare const testDeepseek: IntegrationTester;
 export declare const testOpencodeGo: IntegrationTester;
 /** Command Code: o catálogo é público, então o teste também confere a chave (sem gerar nada). */
 export declare const testCommandCode: IntegrationTester;
+/** Vercel AI Gateway: o catálogo é público, então o teste confere a chave pelos créditos da conta (sem gastar). */
+export declare const testVercelGateway: IntegrationTester;
 export declare const testJev: IntegrationTester;
 /** Hub: testa cada provedor configurado (gravando o status de cada um) e resume. */
 export declare const testAiHub: IntegrationTester;

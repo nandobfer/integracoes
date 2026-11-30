@@ -3,6 +3,7 @@ import { runtime } from "../../../server/runtime.js";
 import { activeApiKeyOf, selectedApiKeysOf } from "../../../server/config.js";
 import { loadStoredIntegration } from "../../../server/store.js";
 import { loggerFor } from "../../../server/services.js";
+import { aiProviderSettingsLabel } from "../constants.js";
 import { AiProviderError } from "./errors.js";
 import { isKeyFailureStatus, keyFailuresMessage, rotateFrom } from "./key-rotation.js";
 /** Logger sob demanda: módulos que mockam o logger sem `loggerFor` também importam este arquivo. */
@@ -27,6 +28,11 @@ export async function getPrimaryAiProviderKey(integrationId) {
 export async function getAiProviderKeyById(integrationId, keyId) {
     const stored = await loadStoredIntegration(integrationId);
     return decrypt(stored?.apiKeys?.find((key) => key.id === keyId));
+}
+/** Todas as chaves cadastradas (em uso ou não), decifradas; a que não decifra fica de fora (ex.: saldo somado do Vercel AI Gateway). */
+export async function allAiProviderKeys(integrationId) {
+    const stored = await loadStoredIntegration(integrationId);
+    return (stored?.apiKeys ?? []).map(decrypt).filter((key) => key !== null);
 }
 /** Chaves em uso (rodízio), decifradas; a que não decifra fica de fora (com log, sem o segredo). */
 export async function getAiProviderKeyPool(integrationId) {
@@ -56,7 +62,7 @@ export function resetAiKeyRotation() {
 export async function requireAiProviderKeyOrder(integrationId, providerName) {
     const pool = await getAiProviderKeyPool(integrationId);
     if (pool.length === 0)
-        throw new AiProviderError(`${providerName} sem chave de API ativa: cadastre e ative uma chave em Integrações › Inteligência Artificial › ${providerName}`);
+        throw new AiProviderError(`${providerName} sem chave de API ativa: cadastre e ative uma chave em ${aiProviderSettingsLabel(providerName)}`);
     return nextKeyOrder(integrationId, pool);
 }
 /** Todas as chaves tentadas falharam; `lastKeyId` é a última tentada (atribuição do registro de uso). */

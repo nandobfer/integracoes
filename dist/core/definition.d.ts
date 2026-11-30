@@ -51,12 +51,16 @@ export interface IntegrationDefinition {
     readonly status?: IntegrationStatusKind;
     /**
      * Integração-filha: some da lista principal e aparece dentro da página da mãe (ex.: provedores
-     * de IA dentro de "Inteligência Artificial"). O voltar da página leva à mãe.
+     * de IA dentro de "Provedores de IA"). O voltar da página leva à mãe.
      */
     readonly parent?: string;
     /** Caminho próprio, relativo à base da central (ex.: `ia/gemini`, `clientes`). Padrão: o `id`. */
     readonly path?: string;
-    /** Caminhos antigos, relativos à base, que redirecionam para `path` (ex.: `orcamentos`). */
+    /**
+     * Caminhos antigos, relativos à base, que redirecionam para `path` (ex.: `orcamentos`). Terminado em `*`, vale como
+     * prefixo do último segmento e o que casou é mantido depois do `path` (ex.: `ia/custom-*` leva `ia/custom-x/modelos`
+     * a `provedores-ia/custom-x/modelos`).
+     */
     readonly legacyPaths?: readonly string[];
     readonly explorer?: ExplorerAdapterDef;
     /** Documentação servida pela própria aplicação: caminho relativo à URL interna (travada na tela). */

@@ -9,6 +9,7 @@ import { listGeminiEmbeddingModels, listGeminiModels } from "./gemini.js";
 import { listJevModels } from "./jev.js";
 import { listOpenaiEmbeddingModels, listOpenaiModels } from "./openai.js";
 import { listOpencodeGoModels } from "./opencode-go.js";
+import { listVercelGatewayModels } from "./vercel-gateway.js";
 import { listOpencodeAgents, listOpencodeModels, listOpencodeSkills } from "./opencode.js";
 import { getAiProvider, isCustomAiProviderId, listAiProviders } from "./providers.js";
 /**
@@ -24,6 +25,7 @@ const MODEL_LISTERS = {
     "opencode-go": listOpencodeGoModels,
     "command-code": listCommandCodeModels,
     jev: listJevModels,
+    "vercel-gateway": listVercelGatewayModels,
 };
 export const AI_MODEL_KINDS = ["chat", "embedding"];
 const EMBEDDING_MODEL_LISTERS = {

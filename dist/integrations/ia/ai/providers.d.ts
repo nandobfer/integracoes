@@ -1,16 +1,16 @@
 /**
  * Provedores de IA (módulo PURO, usado pela tela e pelo servidor). Cada provedor é uma
- * integração-filha de "Inteligência Artificial" (`ai`) no catálogo de integrações.
+ * integração-filha de "Provedores de IA" (`ai_providers`) no catálogo de integrações.
  */
 import type { IntegrationId } from "../../../core/definition";
-export declare const AI_PROVIDER_IDS: readonly ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev"];
+export declare const AI_PROVIDER_IDS: readonly ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev", "vercel-gateway"];
 /** Provedores fixos da biblioteca. */
 export type AiBuiltinProviderId = (typeof AI_PROVIDER_IDS)[number];
 /** Provedor customizado (OpenAI compatible) criado pela tela: `custom-<slug>`. */
 export type AiCustomProviderId = `custom-${string}`;
 export type AiProviderId = AiBuiltinProviderId | AiCustomProviderId;
 /** Provedores fixos que geram texto (ex.: "Resumos de tarefas" e "Tags de tarefas"); os customizados também geram. */
-export declare const AI_TEXT_PROVIDER_IDS: readonly ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"];
+export declare const AI_TEXT_PROVIDER_IDS: readonly ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "vercel-gateway"];
 export type AiTextProviderId = (typeof AI_TEXT_PROVIDER_IDS)[number] | AiCustomProviderId;
 export declare const AI_CUSTOM_PROVIDER_PREFIX = "custom-";
 export declare const AI_CUSTOM_INTEGRATION_PREFIX = "ai_custom_";

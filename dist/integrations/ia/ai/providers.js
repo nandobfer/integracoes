@@ -1,10 +1,10 @@
 /**
  * Provedores de IA (módulo PURO, usado pela tela e pelo servidor). Cada provedor é uma
- * integração-filha de "Inteligência Artificial" (`ai`) no catálogo de integrações.
+ * integração-filha de "Provedores de IA" (`ai_providers`) no catálogo de integrações.
  */
-export const AI_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev"];
+export const AI_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev", "vercel-gateway"];
 /** Provedores fixos que geram texto (ex.: "Resumos de tarefas" e "Tags de tarefas"); os customizados também geram. */
-export const AI_TEXT_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"];
+export const AI_TEXT_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "vercel-gateway"];
 export const AI_CUSTOM_PROVIDER_PREFIX = "custom-";
 export const AI_CUSTOM_INTEGRATION_PREFIX = "ai_custom_";
 export const AI_CUSTOM_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
@@ -31,6 +31,8 @@ export const AI_PROVIDERS = [
     // Provider API do Command Code (OPE-190): só inferência por API, sem sessão no host nem agente.
     { id: "command-code", integrationId: "ai_command_code", name: "Command Code", supportsTextGeneration: true, supportsSampling: true, supportsAgent: false, variantLabel: "Esforço de raciocínio" },
     { id: "jev", integrationId: "ai_jev", name: "JEV", supportsTextGeneration: false, supportsSampling: false, supportsAgent: false, variantLabel: "Variante" },
+    // Vercel AI Gateway (OPE-230, formato do Zaturno): modelos `provedor/modelo` de vários provedores, com o custo informado na resposta.
+    { id: "vercel-gateway", integrationId: "ai_vercel_gateway", name: "Vercel AI Gateway", supportsTextGeneration: true, supportsSampling: true, supportsAgent: false, variantLabel: "Esforço de raciocínio" },
 ];
 /**
  * Provedores customizados conhecidos neste processo/navegador (nome exibido). O servidor preenche ao

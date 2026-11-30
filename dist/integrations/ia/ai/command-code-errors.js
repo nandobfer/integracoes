@@ -1,7 +1,7 @@
 /** Mensagens acionáveis (pt-BR, sem a chave) para os status HTTP do Provider API do Command Code (módulo PURO, OPE-190). */
 export function commandCodeStatusMessage(status, options = {}) {
     if (status === 401)
-        return "O Command Code recusou a chave (HTTP 401): confira a chave em Integrações › Inteligência Artificial › Command Code";
+        return "O Command Code recusou a chave (HTTP 401): confira a chave em Integrações › Provedores de IA › Command Code";
     if (status === 402)
         return "Sem créditos no Command Code (HTTP 402): adicione créditos ou confira o plano no Studio";
     if (status === 403 && options.upgradeRequired)

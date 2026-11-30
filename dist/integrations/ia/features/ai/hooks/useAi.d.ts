@@ -1,6 +1,7 @@
 import { type AiProviderId, type AiProviderStatusDto } from "../../../ai/providers";
 import type { IntegrationListItemDto } from "../../../../../core/dto";
 import type { AiAgentDto, AiModelDto, AiSkillDto } from "../../../ai/providers";
+import type { VercelGatewayCreditsDto } from "../../../ai/vercel-gateway-models";
 /** Consultas dos provedores de IA (situação, modelos, agentes e skills do OpenCode). */
 export declare const AI_QUERY_KEY = "ai";
 /** Situação dos provedores de texto, derivada da lista de integrações (status ao vivo). Com
@@ -171,6 +172,8 @@ export declare function useAiProviderStatuses(includeAll?: boolean): {
 };
 /** Modelos do provedor. `kind: "embedding"` lista os de embedding (Gemini e OpenAI; usado pelo Engramind). */
 export declare const useAiModels: (provider: AiProviderId | null, enabled?: boolean, kind?: "chat" | "embedding") => import("@tanstack/react-query").UseQueryResult<AiModelDto[], Error>;
+/** Saldo do Vercel AI Gateway somado entre as chaves cadastradas (aba Consumo, OPE-230). */
+export declare const useVercelGatewayCredits: (enabled?: boolean) => import("@tanstack/react-query").UseQueryResult<VercelGatewayCreditsDto, Error>;
 /** Recarrega a lista ignorando o cache do servidor. */
 export declare function useRefreshAiModels(provider: AiProviderId): () => Promise<string | number | AiModelDto[]>;
 export declare const useAiAgents: (enabled: boolean) => import("@tanstack/react-query").UseQueryResult<AiAgentDto[], Error>;

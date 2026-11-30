@@ -164,7 +164,7 @@ export function ccKeyLabel(scope, keyName) {
 /** Mensagem pt-BR para uma resposta de erro da API da CLI (`unavailable` = endpoint que sumiu). */
 export function ccAlphaStatusMessage(status) {
     if (status === 401)
-        return { message: "O Command Code recusou a chave na API da CLI (HTTP 401). Confira a chave em Integrações › Inteligência Artificial › Command Code.", unavailable: false };
+        return { message: "O Command Code recusou a chave na API da CLI (HTTP 401). Confira a chave em Integrações › Provedores de IA › Command Code.", unavailable: false };
     if (status === 403)
         return { message: "A chave não tem acesso aos dados de uso do Command Code (HTTP 403).", unavailable: false };
     if (status === 404)

@@ -1,11 +1,13 @@
 import type { CronJobDeclaration } from "../../core/crons";
-import { type IntegrationDefinition } from "../../core/definition";
+import { type IntegrationDefinition, type IntegrationPermissions } from "../../core/definition";
 import type { PublicFieldDef, SecretFieldDef } from "../../core/fields";
 /**
- * Integração "Inteligência Artificial" (subpath `/ia`) — parte PURA: o hub `ai`, os provedores
- * fixos (filhos do hub, com caminho `ia/<provedor>`), as fontes de custo `fx_ptax` e `models_dev` e as
- * rotinas do custo e das assinaturas. Os provedores customizados entram em tempo de execução
- * (`custom/pure.ts`).
+ * IA (subpath `/ia`) — parte PURA (OPE-230): duas integrações-mãe.
+ * - "Provedores de IA" (`ai_providers`, caminho `provedores-ia`): os provedores fixos (filhos, com caminho
+ *   `provedores-ia/<provedor>`), os customizados (criados em tempo de execução, `custom/pure.ts`) e as rotinas do custo
+ *   e das assinaturas. Os caminhos antigos `ia/<provedor>` redirecionam.
+ * - "Agentes" (`ai`, caminho `ia`): as features/agentes do app que usam IA (as abas vêm do app).
+ * Mais as fontes de custo `fx_ptax` e `models_dev`.
  */
 export * from "./constants";
 export * from "./config";
@@ -16,7 +18,6 @@ export * from "./custom/pure";
 export { AI_API_KEY_PROVIDER_IDS, AI_BILLING_PROVIDER_IDS, hasKeyBilling, isAiApiKeyProviderId, type AiApiKeyProviderId, type AiApiKeyDto } from "./features/ai/api-keys";
 export { AI_PROVIDER_KEYS_UPDATED_EVENT } from "./features/ai/api-keys";
 export { AI_CONSUMPTION_UPDATED_EVENT } from "./ai/consumption-events";
-export declare const AI_HUB_ID = "ai";
 export declare const OPENCODE_GO_USAGE_JOB_ID = "opencode-go-usage-refresh";
 export declare const COMMAND_CODE_USAGE_JOB_ID = "command-code-usage-refresh";
 export { FX_PTAX_JOB_ID } from "../fx-ptax";
@@ -28,12 +29,29 @@ export interface AiIntegrationsOptions {
         secretFields?: readonly SecretFieldDef[];
         sessionsDirectoryPlaceholder?: string;
     };
-    /** Descrição do hub na lista de integrações. */
-    hubDescription?: string;
+    /**
+     * Permissões (chaves opacas do app) da integração "Provedores de IA" e dos provedores filhos. Opcional (decisão do
+     * dono na OPE-230, D1): o Opex não tem perfis e não injeta nada; o Zaturno liga as chaves do Perfix.
+     */
+    providersPermissions?: IntegrationPermissions;
+    /** Hub "Agentes": nome, descrição e permissões próprias (independentes das dos provedores). */
+    agentsHub?: {
+        name?: string;
+        description?: string;
+        permissions?: IntegrationPermissions;
+    };
+}
+/** Definições da IA: os dois hubs e os provedores fixos (filhos de "Provedores de IA"). */
+export interface AiIntegrations {
+    providersHub: IntegrationDefinition;
+    agentsHub: IntegrationDefinition;
+    providers: IntegrationDefinition[];
 }
 /** Rotinas do custo de IA e da leitura das assinaturas (aparecem em Crons). */
 export declare const AI_CRON_JOBS: readonly CronJobDeclaration[];
-/** Hub, provedores fixos e fontes de custo, na ordem da lista. */
-export declare function aiIntegrations(options?: AiIntegrationsOptions): IntegrationDefinition[];
+/** Os dois hubs e os provedores fixos. A ordem da lista de integrações é a do app (`providersHub`, `agentsHub`, `...providers`). */
+export declare function aiIntegrations(options?: AiIntegrationsOptions): AiIntegrations;
+/** Lista na ordem padrão: "Provedores de IA", "Agentes" e os provedores fixos (os filhos não aparecem na lista principal). */
+export declare function aiIntegrationList(options?: AiIntegrationsOptions): IntegrationDefinition[];
 /** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev (integrações próprias). */
 export declare function aiCostIntegrations(): IntegrationDefinition[];

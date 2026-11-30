@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { defineLibraryIntegration } from "../../../core/definition.js";
 import { AI_CUSTOM_SLUG_PATTERN, customAiIntegrationId, customAiProviderId } from "../ai/providers.js";
+import { AI_PROVIDERS_HUB_ID, aiProviderPagePath } from "../constants.js";
 /**
  * Provedores de IA customizados (OpenAI compatible), criados pela tela "Adicionar provedor
- * customizado" (módulo PURO). Cada um vira uma integração-filha de "Inteligência Artificial" com
- * id `ai_custom_<slug>`, página `/<base>/ia/custom-<slug>` e provedor `custom-<slug>`. O cadastro
+ * customizado" (módulo PURO). Cada um vira uma integração-filha de "Provedores de IA" com
+ * id `ai_custom_<slug>`, página `/<base>/provedores-ia/custom-<slug>` (o antigo `ia/custom-<slug>` redireciona) e
+ * provedor `custom-<slug>`. O cadastro
  * (nome, URL base e modelos manuais com preço opcional) fica em `ai_custom_providers`; a
  * configuração e o chaveiro ficam na mesma coleção das demais integrações.
  */
@@ -82,8 +84,8 @@ export function customProviderDefinition(provider) {
         kind: AI_CUSTOM_PROVIDER_KIND,
         name: provider.name,
         description: `Provedor OpenAI compatible em ${provider.baseUrl}`,
-        parent: "ai",
-        path: `ia/${customAiProviderId(provider.slug)}`,
+        parent: AI_PROVIDERS_HUB_ID,
+        path: aiProviderPagePath(customAiProviderId(provider.slug)),
         streamsDebugOverPusher: true,
         publicFields: [],
         secretFields: [{ key: "apiKey", label: "API key", description: "Chave do provedor (Bearer); gerenciada na lista Chaves de API (várias em uso, uma principal). Opcional para servidores sem autenticação", keyRing: true }],

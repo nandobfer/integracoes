@@ -1,6 +1,6 @@
 {
     "name": "@nandobfer/integracoes",
-    "version": "0.7.4",
+    "version": "0.8.0",
     "description": "Central de integrações para apps Next.js: contrato de adaptador, configuração com segredos cifrados, teste de conexão, debug em tempo real, auditoria, agendador e as integrações comuns (Pusher, SMTP, Storage S3, Gotenberg, GitHub, Crons, API interna e Inteligência Artificial).",
     "license": "MIT",
     "repository": "github:nandobfer/integracoes",
@@ -137,6 +137,16 @@
             "types": "./dist/integrations/ia/react.d.ts",
             "import": "./dist/integrations/ia/react.js",
             "default": "./dist/integrations/ia/react.js"
+        },
+        "./ia/agents": {
+            "types": "./dist/integrations/ia/agents/index.d.ts",
+            "import": "./dist/integrations/ia/agents/index.js",
+            "default": "./dist/integrations/ia/agents/index.js"
+        },
+        "./ia/agents/server": {
+            "types": "./dist/integrations/ia/agents/server.d.ts",
+            "import": "./dist/integrations/ia/agents/server.js",
+            "default": "./dist/integrations/ia/agents/server.js"
         },
         "./modules/*": {
             "types": "./dist/*.d.ts",
@@ -288,6 +298,7 @@
     "devDependencies": {
         "@ai-sdk/anthropic": "4.0.82",
         "@ai-sdk/deepseek": "3.0.67",
+        "@ai-sdk/gateway": "4.0.108",
         "@ai-sdk/google": "4.0.92",
         "@ai-sdk/openai": "4.0.96",
         "@ai-sdk/openai-compatible": "3.0.71",
@@ -346,6 +357,7 @@
     "peerDependencies": {
         "@ai-sdk/anthropic": ">=4.0.82",
         "@ai-sdk/deepseek": ">=3.0.67",
+        "@ai-sdk/gateway": ">=4.0.108",
         "@ai-sdk/google": ">=4.0.92",
         "@ai-sdk/openai": ">=4.0.96",
         "@ai-sdk/openai-compatible": ">=3.0.71",
@@ -388,6 +400,9 @@
             "optional": true
         },
         "@ai-sdk/deepseek": {
+            "optional": true
+        },
+        "@ai-sdk/gateway": {
             "optional": true
         },
         "@ai-sdk/google": {

@@ -16,6 +16,8 @@ export interface AiProviderKey {
 export declare function getPrimaryAiProviderKey(integrationId: IntegrationId): Promise<AiProviderKey | null>;
 /** Uma chave do chaveiro pelo id (em uso ou não), decifrada só no servidor; `null` se não existe ou não decifra. */
 export declare function getAiProviderKeyById(integrationId: IntegrationId, keyId: string): Promise<AiProviderKey | null>;
+/** Todas as chaves cadastradas (em uso ou não), decifradas; a que não decifra fica de fora (ex.: saldo somado do Vercel AI Gateway). */
+export declare function allAiProviderKeys(integrationId: IntegrationId): Promise<AiProviderKey[]>;
 /** Chaves em uso (rodízio), decifradas; a que não decifra fica de fora (com log, sem o segredo). */
 export declare function getAiProviderKeyPool(integrationId: IntegrationId): Promise<AiProviderKey[]>;
 /** Ordem desta geração/chamada: começa na próxima chave do rodízio e avança o cursor. */

@@ -36,12 +36,12 @@ export function withUsageKey(query, apiKey) {
     return apiKey && apiKey !== USAGE_KEY_ALL ? { ...query, apiKey } : query;
 }
 /** Provedores diretos com aba Consumo (o OpenCode e o JEV têm rotas fixas). */
-export const USAGE_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"];
+export const USAGE_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "vercel-gateway"];
 export function isUsageProviderId(value) {
     return USAGE_PROVIDER_IDS.includes(value) || isCustomAiProviderId(value);
 }
 /** Provedores desta rota que informam custo (a coluna Custo só aparece neles). */
-export const USAGE_PROVIDERS_WITH_COST = ["opencode-go"];
+export const USAGE_PROVIDERS_WITH_COST = ["opencode-go", "vercel-gateway"];
 export function usageProviderReportsCost(value) {
     return USAGE_PROVIDERS_WITH_COST.includes(value) || isCustomAiProviderId(value);
 }

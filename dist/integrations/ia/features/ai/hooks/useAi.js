@@ -40,6 +40,14 @@ export const useAiModels = (provider, enabled = true, kind = "chat") => useQuery
     staleTime: 2 * 60_000,
     retry: false,
 });
+/** Saldo do Vercel AI Gateway somado entre as chaves cadastradas (aba Consumo, OPE-230). */
+export const useVercelGatewayCredits = (enabled = true) => useQuery({
+    queryKey: key("vercel-gateway", "credits"),
+    queryFn: () => get("/ai/providers/vercel-gateway/credits"),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+});
 /** Recarrega a lista ignorando o cache do servidor. */
 export function useRefreshAiModels(provider) {
     const queryClient = useQueryClient();

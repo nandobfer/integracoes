@@ -5,7 +5,7 @@ export function isOpencodeGoFreeModelId(modelId) {
 /** Mensagens acionáveis (pt-BR, sem a chave) para os status HTTP do gateway do OpenCode Go (módulo PURO). */
 export function opencodeGoStatusMessage(status, modelId) {
     if (status === 401)
-        return "O OpenCode Go recusou a chave (HTTP 401): confira a chave oc_sk_… em Integrações › Inteligência Artificial › OpenCode Go";
+        return "O OpenCode Go recusou a chave (HTTP 401): confira a chave oc_sk_… em Integrações › Provedores de IA › OpenCode Go";
     if (status === 403 && isOpencodeGoFreeModelId(modelId))
         return `O OpenCode Go recusou o modelo gratuito ${modelId.trim()} (HTTP 403): modelos gratuitos (*-free) podem funcionar só dentro do OpenCode; escolha um modelo pago do plano Go`;
     if (status === 403)

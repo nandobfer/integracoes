@@ -3,7 +3,7 @@
  * DeepSeek, catálogo do models.dev, catálogo do Command Code e o custo informado pela resposta do OpenCode Go).
  * Preços sempre em US$ por 1M de tokens; custo desconhecido é `null` (nunca zero).
  */
-export declare const PRICE_SOURCES: readonly ["deepseek-table", "models.dev", "command-code-catalog", "opencode-go-response"];
+export declare const PRICE_SOURCES: readonly ["deepseek-table", "models.dev", "command-code-catalog", "opencode-go-response", "vercel-gateway-response"];
 export type PriceSource = (typeof PRICE_SOURCES)[number];
 export declare const PRICE_SOURCE_LABELS: Record<PriceSource, string>;
 /** Tokens de um passo, separados como a SDK `ai` v7 informa (`inputTokenDetails`/`outputTokenDetails`). */

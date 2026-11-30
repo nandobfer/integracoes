@@ -34,6 +34,12 @@ async function probe(providerId, signal) {
         await verifyCommandCodeKey(signal);
         return;
     }
+    if (providerId === "vercel-gateway") {
+        // O catálogo do Gateway também é público: a chave é conferida pelos créditos da conta (sem gastar).
+        const { verifyVercelGatewayKey } = await import("./vercel-gateway.js");
+        await verifyVercelGatewayKey(signal);
+        return;
+    }
     await listAiModels(providerId, { fresh: true, signal });
 }
 /** Regrava o status com o teste completo (o mesmo do botão), sem bloquear quem pediu. */

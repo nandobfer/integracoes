@@ -21,7 +21,7 @@ import {
 } from "../editor-contract"
 import { assertModelReadsFiles, blockAnswerSchema, blockDesignerInstructions, blockDesignerPrompt, defaultLandingAiGenerate, pageAnswerSchema, pageDesignerInstructions, pageDesignerPrompt, parseJsonAnswer, type LandingAiFile, type LandingAiGenerate } from "./ai-generate"
 import { getLandingDraft, patchLandingDraft, publishEditorEvent, type LandingEditorDeps } from "./editor"
-import { activeLocks, lockedMessage, lockExpiry } from "./locks"
+import { activeLocks, isLockExpired, lockedMessage, lockExpiry } from "./locks"
 import { LANDING_LOCK_HEARTBEAT_MS } from "../editor-contract"
 import { sanitizeSlotHtml, slotRefusalMessage } from "./sanitize"
 
@@ -174,21 +174,24 @@ async function designBlock(deps: LandingEditorDeps, input: { doc: LandingDocumen
 /**
  * Trava todos os elementos para a IA, ou nenhum: só substitui trava VENCIDA (mesmo prazo das pessoas). Se outra sessão
  * pegou algum elemento entre a conferência e a trava, desfaz as que já pegou e devolve `false` (volta a esperar): a
- * trava que a própria sessão já tinha num desses elementos volta como estava, e as demais são soltas.
+ * trava ATIVA que a própria sessão já tinha num desses elementos volta (com o sinal renovado), e as demais são soltas
+ * (uma trava própria já vencida não volta).
  */
 async function lockForAi(deps: LandingEditorDeps, blockIds: string[], proposal: StoredLandingAiProposal): Promise<boolean> {
     const store = deps.editor.locks
     if (!store) return true
     const now = new Date()
     // Travas da própria sessão que a IA vai assumir (ex.: o elemento selecionado por quem pediu): voltam se falhar.
-    const previous = new Map((await store.list()).filter((lock) => blockIds.includes(lock.blocoId) && lock.clientId === proposal.clientId && lock.propostaId !== proposal.id).map((lock) => [lock.blocoId, { blocoId: lock.blocoId, dono: lock.dono, clientId: lock.clientId, motivo: lock.motivo, sinalEm: lock.sinalEm, interacaoEm: lock.interacaoEm, propostaId: lock.propostaId ?? null }]))
+    const previous = new Map((await store.list()).filter((lock) => blockIds.includes(lock.blocoId) && lock.clientId === proposal.clientId && lock.propostaId !== proposal.id && !isLockExpired(lock, now)).map((lock) => [lock.blocoId, { blocoId: lock.blocoId, dono: lock.dono, clientId: lock.clientId, motivo: lock.motivo, sinalEm: lock.sinalEm, interacaoEm: lock.interacaoEm, propostaId: lock.propostaId ?? null }]))
     const taken: string[] = []
     for (const blocoId of blockIds) {
         const ok = await store.acquire({ blocoId, dono: proposal.por, clientId: proposal.clientId, motivo: "ia", sinalEm: now, interacaoEm: now, propostaId: proposal.id }, lockExpiry(now))
         if (!ok) {
             for (const done of taken) {
                 const before = previous.get(done)
-                if (before) await store.acquire(before, lockExpiry(new Date()))
+                // Volta com os mesmos dados e o sinal renovado agora (ativa, não uma proteção já vencida).
+                const at = new Date()
+                if (before) await store.acquire({ ...before, sinalEm: at, interacaoEm: at }, lockExpiry(at))
                 else await store.release(done, proposal.clientId, true)
             }
             if (taken.length) await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.locks, { blocos: taken })

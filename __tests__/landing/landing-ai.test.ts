@@ -383,14 +383,32 @@ describe('revisão: permissões, corrida das travas e sinal durante a geração'
   it('desfazer a aquisição parcial devolve a trava que a própria sessão já tinha (o elemento continua dela)', async () => {
     // Quem pede está com o primeiro elemento selecionado (trava humana da mesma sessão).
     expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-a1' })).status).toBe(200)
+    // Ainda ativa, mas com o último sinal há 20 s: a restauração precisa renovar o sinal, não devolver o antigo.
+    locks.find((lock) => lock.blocoId === 'inicio-titulo')!.sinalEm = new Date(Date.now() - 20_000)
     const own = { ...locks.find((lock) => lock.blocoId === 'inicio-titulo')! }
     stealBefore = new Set(['inicio-texto'])
     answers.push(() => JSON.stringify({ resposta: 'Ok', alterar: [{ blocoId: 'inicio-titulo', instrucao: 'a' }, { blocoId: 'inicio-texto', instrucao: 'b' }], criar: [], remover: [] }))
     const started = await call('POST', 'landing/ai/page', { pedido: 'Mude o início', anexos: [], clientId: 'sessao-a1' })
     await vi.waitFor(() => expect(proposals.get(started.body.data.id)!.aguardando.map((busy) => busy.blocoId)).toEqual(['inicio-texto']))
-    expect(locks.find((lock) => lock.blocoId === 'inicio-titulo')).toEqual(own)
+    const restored = locks.find((lock) => lock.blocoId === 'inicio-titulo')!
+    expect(restored).toMatchObject({ dono: own.dono, clientId: own.clientId, motivo: 'pessoa', propostaId: own.propostaId ?? null })
+    expect(Date.now() - restored.sinalEm.getTime()).toBeLessThan(1000)
     // E continua protegida: outra pessoa não pega o elemento.
     expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-c1' })).status).toBe(409)
+    await call('POST', `landing/ai/proposals/${started.body.data.id}/discard?motivo=cancelada`, {})
+    await waitLandingAiIdle(started.body.data.id)
+  })
+
+  it('trava própria já vencida não volta no desfazer da aquisição parcial (não vira proteção vencida)', async () => {
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-a1' })).status).toBe(200)
+    // A sessão ficou mais de 30 s sem sinal; o agendador ainda não passou.
+    const own = locks.find((lock) => lock.blocoId === 'inicio-titulo')!
+    own.sinalEm = new Date(Date.now() - 31_000)
+    stealBefore = new Set(['inicio-texto'])
+    answers.push(() => JSON.stringify({ resposta: 'Ok', alterar: [{ blocoId: 'inicio-titulo', instrucao: 'a' }, { blocoId: 'inicio-texto', instrucao: 'b' }], criar: [], remover: [] }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Mude o início', anexos: [], clientId: 'sessao-a1' })
+    await vi.waitFor(() => expect(proposals.get(started.body.data.id)!.aguardando.map((busy) => busy.blocoId)).toEqual(['inicio-texto']))
+    expect(locks.find((lock) => lock.blocoId === 'inicio-titulo')).toBeUndefined()
     await call('POST', `landing/ai/proposals/${started.body.data.id}/discard?motivo=cancelada`, {})
     await waitLandingAiIdle(started.body.data.id)
   })

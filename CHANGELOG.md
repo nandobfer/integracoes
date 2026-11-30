@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.2
+
+- **Landing Page, travas da IA:** no desfazer da aquisição parcial só volta a trava própria que ainda estava ativa, e
+  com o sinal renovado no instante do desfazer; uma trava própria já vencida não é restaurada.
+
 ## 0.13.1
 
 - **Landing Page, travas da IA:** ao desfazer uma aquisição parcial (outra sessão pegou um dos elementos), a trava que a

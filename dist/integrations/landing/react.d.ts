@@ -2,7 +2,14 @@ import { type ComponentType, type Ref } from "react";
 import { type FieldValues, type UseFormReturn } from "react-hook-form";
 import type { ZodType } from "zod";
 import { type IntegrationClientAdapter } from "../../react/adapter";
+import type { LandingEditorClientOptions } from "./react/editor/controller";
 import { type LandingOverviewDto, type LandingVersionDto, type LandingVersionSummary } from "./index";
+export { LandingEditorScreen, LandingPreviewSkeleton } from "./react/editor/LandingEditor";
+export { LandingEditorProvider, useLandingEditor, type LandingEditorClientOptions, type LandingEditorController, type LandingSelection } from "./react/editor/controller";
+export { landingEditorApi, landingEditorKeys, useLandingEditorState } from "./react/editor/api";
+export { LandingDraftSync, LANDING_SAVE_DELAY_MS, type LandingSaveStatus } from "./react/editor/sync";
+export { PreviewFrame, previewScale, LANDING_DEVICE_WIDTH, LANDING_ZOOM_LEVELS, type LandingZoom } from "./react/editor/PreviewFrame";
+export * from "./react/editor/commands";
 /**
  * Telas da Landing Page: card da vigente (rascunho da próxima versão ou, sem permissão de publicar, a prévia), histórico
  * com "Ver" e "Restaurar", modal da versão e a confirmação de publicar. O app injeta os campos do conteúdo (`Fields`), a
@@ -87,5 +94,13 @@ export declare function LandingCard({ readOnly, options }: {
     readOnly?: boolean;
     options: LandingClientOptions;
 }): import("react").JSX.Element;
-/** Adaptador de cliente: os cards da Landing Page no editor padrão. */
-export declare function landingClient<V extends FieldValues = FieldValues>(options: LandingClientOptions<V>): IntegrationClientAdapter;
+/** Editor por blocos: a prévia editável no lugar do formulário (kit do app). */
+export interface LandingEditorModeOptions<X = unknown> {
+    editor: LandingEditorClientOptions<X>;
+}
+/**
+ * Adaptador de cliente: os cards da Landing Page no editor padrão. Com `editor`, a tela inteira é a prévia editável
+ * (as capacidades vêm do servidor); sem ele, o rascunho em formulário de sempre.
+ */
+export declare function landingClient<V extends FieldValues = FieldValues, X = unknown>(options: LandingClientOptions<V> | LandingEditorModeOptions<X>): IntegrationClientAdapter;
+export { landingAiAgentTabs } from "./react/agents";

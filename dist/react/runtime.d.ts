@@ -33,6 +33,21 @@ export interface IntegrationsHttpClient {
 export interface RealtimeChannelHandle {
     bind(event: string, handler: (data: never) => void): void;
     unbind(event: string, handler: (data: never) => void): void;
+    /** Client event (`client-*`), só em canais privados e de presença com client events ligados no servidor. */
+    trigger?(event: string, data: unknown): boolean;
+    /** Membros de um canal de presença (`presence-*`), como no `pusher-js`. */
+    members?: RealtimePresenceMembers;
+}
+export interface RealtimePresenceMembers {
+    count: number;
+    me: {
+        id: string;
+        info: unknown;
+    } | null;
+    each(callback: (member: {
+        id: string;
+        info: unknown;
+    }) => void): void;
 }
 export type RealtimeConnectionState = "connected" | "connecting" | "disconnected" | "unavailable";
 /** Realtime do navegador (no Opex, o Pusher com contagem de referências por canal). */

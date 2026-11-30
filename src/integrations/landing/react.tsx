@@ -26,7 +26,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "../../react/ui/input"
 import { Label } from "../../react/ui/label"
 import { Skeleton } from "../../react/ui/skeleton"
+import { LandingEditorScreen } from "./react/editor/LandingEditor"
+import type { LandingEditorClientOptions } from "./react/editor/controller"
 import { LANDING_INTEGRATION_ID, LANDING_NOTES_MAX, LANDING_PUBLISHED_EVENT, LANDING_UNCHANGED_MESSAGE, sameContentBySchema, type LandingOverviewDto, type LandingVersionDto, type LandingVersionSummary } from "./index"
+
+export { LandingEditorScreen, LandingPreviewSkeleton } from "./react/editor/LandingEditor"
+export { LandingEditorProvider, useLandingEditor, type LandingEditorClientOptions, type LandingEditorController, type LandingSelection } from "./react/editor/controller"
+export { landingEditorApi, landingEditorKeys, useLandingEditorState } from "./react/editor/api"
+export { LandingDraftSync, LANDING_SAVE_DELAY_MS, type LandingSaveStatus } from "./react/editor/sync"
+export { PreviewFrame, previewScale, LANDING_DEVICE_WIDTH, LANDING_ZOOM_LEVELS, type LandingZoom } from "./react/editor/PreviewFrame"
+export * from "./react/editor/commands"
 
 /**
  * Telas da Landing Page: card da vigente (rascunho da próxima versão ou, sem permissão de publicar, a prévia), histórico
@@ -396,7 +405,20 @@ export function LandingCard({ readOnly = false, options }: { readOnly?: boolean;
     )
 }
 
-/** Adaptador de cliente: os cards da Landing Page no editor padrão. */
-export function landingClient<V extends FieldValues = FieldValues>(options: LandingClientOptions<V>): IntegrationClientAdapter {
+/** Editor por blocos: a prévia editável no lugar do formulário (kit do app). */
+export interface LandingEditorModeOptions<X = unknown> {
+    editor: LandingEditorClientOptions<X>
+}
+
+/**
+ * Adaptador de cliente: os cards da Landing Page no editor padrão. Com `editor`, a tela inteira é a prévia editável
+ * (as capacidades vêm do servidor); sem ele, o rascunho em formulário de sempre.
+ */
+export function landingClient<V extends FieldValues = FieldValues, X = unknown>(options: LandingClientOptions<V> | LandingEditorModeOptions<X>): IntegrationClientAdapter {
+    if ("editor" in options) {
+        const editor = options.editor as unknown as LandingEditorClientOptions<unknown>
+        return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: () => <LandingEditorScreen options={editor} /> })
+    }
     return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: ({ readOnly }: IntegrationEditorFormProps) => <LandingCard readOnly={readOnly} options={options as unknown as LandingClientOptions} /> })
 }
+export { landingAiAgentTabs } from "./react/agents"

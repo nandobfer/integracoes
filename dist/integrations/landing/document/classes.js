@@ -1,0 +1,68 @@
+import { LANDING_SLOT_TYPE } from "./definition.js";
+import { columnSpanClasses, gridColumnClasses, spacingClasses, textStyleClasses } from "./tokens.js";
+/**
+ * Classes que o documento gera (módulo PURO). O renderizador usa estas funções e o compilador de CSS usa
+ * `landingDocumentClasses`: as duas listas são, por construção, as mesmas.
+ */
+export function sectionPaddingClasses(section) {
+    return [...spacingClasses("pt", section.espacamento.topo), ...spacingClasses("pb", section.espacamento.base)];
+}
+/** Contêiner dos blocos: pilha (cada bloco recebe o espaço de cima) ou grade (colunas com `gap`). */
+export function sectionLayoutClasses(section) {
+    if (section.layout.modo === "grade")
+        return ["grid", ...gridColumnClasses({ base: section.layout.colunas.base ?? 1, lg: section.layout.colunas.lg }), ...spacingClasses("gap", section.espacamento.gap)];
+    return ["flex", "flex-col"];
+}
+/** Classes do invólucro de cada bloco: espaço antes/depois (ou o espaço da seção, na pilha) e colunas na grade. */
+export function blockWrapperClasses(section, block, index, ownLayout = false) {
+    // `empty:hidden`: bloco que não tem o que mostrar (ex.: lista vazia) não deixa espaço sobrando.
+    const out = ["min-w-0", "empty:hidden"];
+    if (ownLayout)
+        out.push(...spacingClasses("mt", block.espacamento.antes));
+    else if (section.layout.modo === "grade")
+        out.push(...columnSpanClasses(block.colunas), ...spacingClasses("mt", block.espacamento.antes));
+    else {
+        const explicit = block.espacamento.antes.base !== null || block.espacamento.antes.lg !== null;
+        out.push("w-full", ...spacingClasses("mt", explicit ? block.espacamento.antes : index > 0 ? section.espacamento.gap : { base: null, lg: null }));
+    }
+    out.push(...spacingClasses("mb", block.espacamento.depois));
+    return out;
+}
+export function blockTextClasses(block) {
+    return textStyleClasses(block.estilo);
+}
+const CLASS_ATTRIBUTE = /\sclass\s*=\s*("([^"]*)"|'([^']*)')/gi;
+/** Classes usadas no HTML de um slot. */
+export function htmlClassNames(html) {
+    const out = [];
+    for (const match of html.matchAll(CLASS_ATTRIBUTE))
+        out.push(...(match[2] ?? match[3] ?? "").split(/\s+/).filter(Boolean));
+    return out;
+}
+/** Classes fixas do renderizador (já estão no CSS do app, que varre a biblioteca): não entram no CSS gerado. */
+export const LANDING_STATIC_CLASSES = new Set(["min-w-0", "empty:hidden", "w-full", "flex", "flex-col", "grid"]);
+export function landingDocumentClasses(doc, model) {
+    const all = new Set();
+    const tokens = new Set();
+    const slots = new Set();
+    const token = (name) => {
+        all.add(name);
+        if (!LANDING_STATIC_CLASSES.has(name))
+            tokens.add(name);
+    };
+    for (const section of doc.secoes) {
+        for (const name of [...sectionPaddingClasses(section), ...sectionLayoutClasses(section)])
+            token(name);
+        section.blocos.forEach((block, index) => {
+            for (const name of [...blockWrapperClasses(section, block, index, Boolean(model?.secoes[section.tipo]?.arranjoProprio)), ...blockTextClasses(block)])
+                token(name);
+            if (block.tipo === LANDING_SLOT_TYPE && typeof block.conteudo.html === "string") {
+                for (const name of htmlClassNames(block.conteudo.html)) {
+                    all.add(name);
+                    slots.add(name);
+                }
+            }
+        });
+    }
+    return { all: [...all].sort(), tokens: [...tokens].sort(), slots: [...slots].sort() };
+}

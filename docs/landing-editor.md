@@ -1,0 +1,83 @@
+# Editor por blocos da Landing Page (`/landing`, `editor: kit`)
+
+Desde a 0.12.0 a integração "Landing Page" tem dois modos:
+
+- **Formulário (antigo)**: `landingClient({ Fields, Preview })` + `POST /landing/versions`. Continua igual (Zaturno).
+- **Editor por blocos**: `landingClient({ editor })` + `landingServer({ editor })`. A tela da integração vira a
+  prévia navegável e editável do **rascunho no servidor**.
+
+## Documento (`schemaVersion: 2`)
+
+```
+Documento { schemaVersion: 2, seo{titulo,descricao}, secoes: Secao[] }
+Secao  { id, tipo, visivel, rotuloMenu, layout{modo: pilha|grade, colunas{base,lg}}, espacamento{topo,base,gap}, blocos }
+Bloco  { id, tipo, origem: fabrica|pessoa|ia|slot, conteudo, estilo, espacamento{antes,depois}, colunas{base,lg} }
+```
+
+Todo estilo e espaçamento é **token** (passo da escala, cor da paleta, fonte do kit) ou `null` (= padrão do
+componente). Valores por modo: o **Celular** grava `base`, o **Desktop** grava `lg`.
+
+O app descreve o kit com `defineLandingModel` (puro: tipos de seção e de bloco com schema, campos e regras, escala,
+cores, fontes, limites, conteúdo de fábrica e `migrar` do formato antigo) e o visual com `defineLandingView`
+(`/landing/render`, servidor e cliente). `landingLibraryBlocks()` traz os blocos da biblioteca (título, texto, imagem,
+lista, cartões, depoimento, separador, destaque, botão, botão de sessão e slot de código).
+
+## Servidor
+
+`landingServer({ ...landingEditorContentOptions(model), editor: { model, drafts, css, locks, files, ai, abilities } })`:
+
+| Peça | O que faz |
+| --- | --- |
+| `drafts` (`mongooseLandingDraftStore`) | rascunho único (`landing_drafts`) com revisão (compare-and-set) e histórico (≤ 200) |
+| `css` (`createLandingCssCompiler`) | Tailwind 4 no servidor com a entrada do app; cache por hash (`landing_css`); classes inválidas dos slots viram aviso |
+| `locks` (`mongooseLandingLockStore`) | travas por elemento: 30 s sem sinal (sinal a cada 10 s) ou 5 min sem interação; `releaseExpiredLandingEditorLocks` no agendador |
+| `files` (`mongooseLandingFileStore`) | imagens (`/api/landing/imagens/<id>`, pública no app, `getLandingImage`) e anexos da IA; DOCX/ODT → PDF |
+| `ai` | Designer de bloco e Designer da página (`landingAiCoreSettings`, `mongooseLandingAiStore`, `landingAiFileReader`) |
+| `abilities` | `{ ver, editar, ia, publicar }` da pessoa (no Monnalisa, o ramo `landing.*`) |
+
+Rotas (em `/api/integrations/landing/...`): `GET/PATCH draft`, `POST draft/css`, `POST publish`, `POST draft/discard`,
+`POST draft/restore`, `GET/POST locks`, `POST locks/heartbeat`, `POST locks/release`, `POST files`, `GET ai`,
+`POST ai/block`, `POST ai/page`, `POST ai/proposals/:id/{apply,discard,undo}`. A configuração dos agentes fica em
+`landingAiSettingsRoutes()` (`landing-agents/:kind`), para o hub "Agentes".
+
+Regras do servidor:
+
+- `PATCH draft` recebe **operações** (`applyLandingOps`, o mesmo redutor do cliente), confere permissão, travas de
+  outras sessões (mover/remover seção confere todos os blocos dela), regras do kit, schema estrito e sanitizador. Nada
+  é gravado nem publicado antes das guardas; o evento sai depois de gravar.
+- `POST publish` publica **o rascunho gravado** (nunca o payload): revisão diferente → 409; igual à vigente → 400;
+  falha no CSS → 422. O CSS fica na versão (`css`, `cssHash`) e `getCurrentLandingPage` o entrega à página pública
+  (versões antigas sem CSS são compiladas na hora).
+- Slots: `sanitize-html` ao salvar, ao publicar e ao ler. Sem `script`, `on*`, `iframe`, `object`, `embed` nem
+  `javascript:`; `href` só `https`, `http`, `mailto`, `tel` ou `#`; `src` só `https` ou as imagens do editor.
+
+## Tempo real
+
+Canal de presença `presence-integration-landing-editor` (o app autoriza com "editar o rascunho" e manda
+`user_info { nome, cor }`). Eventos do servidor: `landing-draft-patched`, `landing-draft-reset`,
+`landing-draft-published`, `landing-locks-changed`, `landing-ai-changed`. Client events (exigem
+`SOKETI_DEFAULT_APP_ENABLE_CLIENT_MESSAGES=true`): `client-cursor { x, y, modo }` e `client-selecao`, no máximo 10/s,
+validados ao receber. O `RealtimeChannelHandle` do app ganhou `trigger` e `members` (opcionais).
+
+## Agentes
+
+- **Designer de bloco** (`landing-block-designer`): recebe o tipo e o JSON Schema, o bloco, a seção, o resumo da
+  página, os tokens e os anexos; devolve `{bloco}` ou `{recusa, alternativa}`. A resposta é validada (mesmo id, tipo
+  igual ou slot, schema, sanitizador). A IA trava o elemento até aplicar ou descartar.
+- **Designer da página** (`landing-page-designer`): planeja (`alterar`/`criar`/`remover`), espera os elementos
+  ocupados ("Aguardando liberação"), trava e delega ao Designer de bloco (até 3 ao mesmo tempo). Blocos com
+  `origem: ia` só entram se o pedido os citar e com aceite individual.
+- **Aplicar** recalcula sobre o rascunho atual e passa pela mesma gravação. **Desfazer proposta** volta cada bloco ao
+  retrato de antes e pula (com aviso) o que alguém alterou depois.
+- Geração pelo core de IA (`streamAi` + `runModelChain`, com reservas e consumo na origem do agente). `streamAi` aceita
+  `files` (imagens e PDF como partes da mensagem). Modelo que não lê imagem/PDF é recusado antes de gerar.
+
+## Cliente
+
+`landingClient({ editor: { model, view, previewContext, usePreviewContext?, previewClassName? } })`. A prévia roda num
+iframe da mesma origem por `createPortal` (media queries reais no Celular), com zoom, Desktop/Celular, tela cheia,
+edição no próprio lugar, painel (Elemento, Estilo, Página, Histórico, IA), puxadores de espaçamento com guias e
+atração corrigida pelo zoom, biblioteca, mover arrastando, slots, travas, presença e cursores, publicação e descarte.
+`landingAiAgentTabs()` dá as abas dos dois agentes para `aiClientAdapters({ tabs })`.
+
+> Nós da prévia pertencem à janela do iframe: `instanceof Element` do documento de fora dá `false`; use `nodeType`.

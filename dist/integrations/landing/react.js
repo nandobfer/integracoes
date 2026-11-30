@@ -24,7 +24,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "../../react/ui/input.js";
 import { Label } from "../../react/ui/label.js";
 import { Skeleton } from "../../react/ui/skeleton.js";
+import { LandingEditorScreen } from "./react/editor/LandingEditor.js";
 import { LANDING_INTEGRATION_ID, LANDING_NOTES_MAX, LANDING_PUBLISHED_EVENT, LANDING_UNCHANGED_MESSAGE, sameContentBySchema } from "./index.js";
+export { LandingEditorScreen, LandingPreviewSkeleton } from "./react/editor/LandingEditor.js";
+export { LandingEditorProvider, useLandingEditor } from "./react/editor/controller.js";
+export { landingEditorApi, landingEditorKeys, useLandingEditorState } from "./react/editor/api.js";
+export { LandingDraftSync, LANDING_SAVE_DELAY_MS } from "./react/editor/sync.js";
+export { PreviewFrame, previewScale, LANDING_DEVICE_WIDTH, LANDING_ZOOM_LEVELS } from "./react/editor/PreviewFrame.js";
+export * from "./react/editor/commands.js";
 export const landingKeys = { all: ["landing"], overview: () => ["landing", "overview"], version: (versao) => ["landing", "version", versao] };
 // Não use `/integrations/landing`: é a rota do detalhe genérico da integração.
 const BASE = "/integrations/landing/versions";
@@ -182,7 +189,15 @@ export function LandingCard({ readOnly = false, options }) {
                     }
                     : undefined })] }));
 }
-/** Adaptador de cliente: os cards da Landing Page no editor padrão. */
+/**
+ * Adaptador de cliente: os cards da Landing Page no editor padrão. Com `editor`, a tela inteira é a prévia editável
+ * (as capacidades vêm do servidor); sem ele, o rascunho em formulário de sempre.
+ */
 export function landingClient(options) {
+    if ("editor" in options) {
+        const editor = options.editor;
+        return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: () => _jsx(LandingEditorScreen, { options: editor }) });
+    }
     return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: ({ readOnly }) => _jsx(LandingCard, { readOnly: readOnly, options: options }) });
 }
+export { landingAiAgentTabs } from "./react/agents.js";

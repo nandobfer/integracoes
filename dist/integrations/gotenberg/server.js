@@ -5,7 +5,7 @@ import { describeFetchError, fail } from "../../server/tester.js";
 import { convertHtml, gotenbergHealth, GOTENBERG_HEALTH_TIMEOUT_MS } from "./client.js";
 import { GOTENBERG_DEFAULT_TIMEOUT_SECONDS, GOTENBERG_INTEGRATION_ID } from "./index.js";
 /** Servidor da integração Gotenberg (PDF): o cliente (`./client`), o teste de conexão e o adaptador. */
-export { convertHtml, screenshotHtml, gotenbergHealth, gotenbergTarget, GOTENBERG_PDF_ROUTE, GOTENBERG_SCREENSHOT_ROUTE, GOTENBERG_HEALTH_TIMEOUT_MS } from "./client.js";
+export { convertHtml, convertOfficeDocument, GOTENBERG_OFFICE_ROUTE, screenshotHtml, gotenbergHealth, gotenbergTarget, GOTENBERG_PDF_ROUTE, GOTENBERG_SCREENSHOT_ROUTE, GOTENBERG_HEALTH_TIMEOUT_MS } from "./client.js";
 /** HTML mínimo da conversão de fumaça do teste de conexão. */
 export const GOTENBERG_SMOKE_HTML = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Teste</title></head><body><p>Teste de conexão</p></body></html>";
 const isTimeout = (error) => error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");

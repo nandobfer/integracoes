@@ -197,7 +197,9 @@ export async function* streamAi(request) {
         const result = streamText({
             model: prepared.model,
             instructions: request.instructions,
-            prompt: request.prompt,
+            ...(request.files?.length
+                ? { messages: [{ role: "user", content: [{ type: "text", text: request.prompt }, ...request.files.map((file) => ({ type: "file", data: file.data, mediaType: file.mediaType, ...(file.filename ? { filename: file.filename } : {}) }))] }] }
+                : { prompt: request.prompt }),
             abortSignal: request.signal,
             providerOptions: prepared.providerOptions,
             ...(prepared.reasoning ? { reasoning: prepared.reasoning } : {}),

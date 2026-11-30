@@ -27,6 +27,13 @@ export interface AiStreamRequest {
         origin: string;
         subject?: string | null;
     };
+    /** Arquivos junto do pedido (imagens e PDF), enviados como partes da mensagem; confira antes se o modelo lê. */
+    files?: readonly AiStreamFile[];
+}
+export interface AiStreamFile {
+    data: Uint8Array;
+    mediaType: string;
+    filename?: string;
 }
 export interface AiUsage {
     inputTokens: number | null;

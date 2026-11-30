@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1
+
+- **Landing Page, travas da IA:** ao desfazer uma aquisição parcial (outra sessão pegou um dos elementos), a trava que a
+  própria sessão de quem pediu já tinha num elemento (ex.: o selecionado) volta como estava, em vez de ser solta.
+
 ## 0.13.0
 
 - **Landing Page, agentes de IA (revisão da MON-2):**

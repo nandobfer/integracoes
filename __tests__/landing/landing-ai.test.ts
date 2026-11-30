@@ -379,4 +379,19 @@ describe('revisão: permissões, corrida das travas e sinal durante a geração'
     expect(proposals.get(started.body.data.id)!.status).toBe('pronta')
     expect(locks).toMatchObject([{ blocoId: 'inicio-titulo', motivo: 'ia' }])
   })
+
+  it('desfazer a aquisição parcial devolve a trava que a própria sessão já tinha (o elemento continua dela)', async () => {
+    // Quem pede está com o primeiro elemento selecionado (trava humana da mesma sessão).
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-a1' })).status).toBe(200)
+    const own = { ...locks.find((lock) => lock.blocoId === 'inicio-titulo')! }
+    stealBefore = new Set(['inicio-texto'])
+    answers.push(() => JSON.stringify({ resposta: 'Ok', alterar: [{ blocoId: 'inicio-titulo', instrucao: 'a' }, { blocoId: 'inicio-texto', instrucao: 'b' }], criar: [], remover: [] }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Mude o início', anexos: [], clientId: 'sessao-a1' })
+    await vi.waitFor(() => expect(proposals.get(started.body.data.id)!.aguardando.map((busy) => busy.blocoId)).toEqual(['inicio-texto']))
+    expect(locks.find((lock) => lock.blocoId === 'inicio-titulo')).toEqual(own)
+    // E continua protegida: outra pessoa não pega o elemento.
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-c1' })).status).toBe(409)
+    await call('POST', `landing/ai/proposals/${started.body.data.id}/discard?motivo=cancelada`, {})
+    await waitLandingAiIdle(started.body.data.id)
+  })
 })

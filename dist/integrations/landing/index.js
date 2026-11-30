@@ -6,6 +6,8 @@ import { defineLibraryIntegration } from "../../core/definition.js";
  * gera uma versão imutável com o conteúdo inteiro; a vigente é a maior publicada e, sem publicação, vale o conteúdo de
  * fábrica do app. O formato do conteúdo e o armazenamento são do app (`landingServer({ store, contentSchema, ... })`).
  */
+export * from "./document/index.js";
+export * from "./editor-contract.js";
 export const LANDING_INTEGRATION_ID = "landing";
 export const LANDING_NOTES_MAX = 500;
 export const LANDING_UNCHANGED_MESSAGE = "O conteúdo é igual ao da versão vigente.";

@@ -40,7 +40,7 @@ interface CssDoc {
     criadoEm: Date
 }
 
-const CssSchema = new Schema<CssDoc>({ hash: { type: String, required: true, unique: true }, css: { type: String, required: true }, criadoEm: { type: Date, default: () => new Date() } }, { collection: "landing_css", versionKey: false })
+const CssSchema = new Schema<CssDoc>({ hash: { type: String, required: true, unique: true }, css: { type: String, default: "" }, criadoEm: { type: Date, default: () => new Date() } }, { collection: "landing_css", versionKey: false })
 
 if (process.env.NODE_ENV === "development") {
     delete mongoose.models.LandingDraft

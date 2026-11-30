@@ -218,10 +218,13 @@ export function LandingDocumentView<X>({ model, view, document, context }: Landi
     const parts = document.secoes
         .map((section, index) => ({ section, node: renderSection(section, index) }))
         .filter((part): part is { section: LandingSection; node: ReactNode } => part.node !== null)
+    // `data-landing-doc`: escopo do CSS gerado para os tokens do documento (`display: contents`, sem caixa própria).
     return (
-        <Page document={document} context={context} parts={parts}>
-            {parts.map((part) => part.node)}
-        </Page>
+        <div data-landing-doc="" style={{ display: "contents" }}>
+            <Page document={document} context={context} parts={parts}>
+                {parts.map((part) => part.node)}
+            </Page>
+        </div>
     )
 
     function renderSection(section: LandingSection, index: number): ReactNode {

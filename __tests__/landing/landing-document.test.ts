@@ -165,6 +165,10 @@ describe('resumo, avisos e classes', () => {
     const classes = landingDocumentClasses(doc)
     expect(classes.all).toEqual(expect.arrayContaining(['pt-400', 'lg:pt-800', 'text-primary', 'text-3xl', 'lg:text-5xl', 'mt-150', 'grid', 'md:grid-cols-2', 'italic']))
     expect(classes.slots).toEqual(['gap-150', 'grid', 'italic', 'md:grid-cols-2'])
+    // Classes fixas do renderizador já estão no CSS do app: não entram nos tokens gerados.
+    expect(classes.tokens).toEqual(expect.arrayContaining(['pt-400', 'lg:pt-800', 'mt-150']))
+    expect(classes.tokens).not.toContain('flex')
+    expect(classes.tokens).not.toContain('w-full')
   })
 
   it('seções que podem ser readicionadas: as únicas ausentes e a livre', () => {

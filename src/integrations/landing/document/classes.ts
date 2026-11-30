@@ -18,7 +18,8 @@ export function sectionLayoutClasses(section: LandingSection): string[] {
 
 /** Classes do invólucro de cada bloco: espaço antes/depois (ou o espaço da seção, na pilha) e colunas na grade. */
 export function blockWrapperClasses(section: LandingSection, block: LandingBlock, index: number, ownLayout = false): string[] {
-    const out: string[] = ["min-w-0"]
+    // `empty:hidden`: bloco que não tem o que mostrar (ex.: lista vazia) não deixa espaço sobrando.
+    const out: string[] = ["min-w-0", "empty:hidden"]
     if (ownLayout) out.push(...spacingClasses("mt", block.espacamento.antes))
     else if (section.layout.modo === "grade") out.push(...columnSpanClasses(block.colunas), ...spacingClasses("mt", block.espacamento.antes))
     else {
@@ -42,20 +43,30 @@ export function htmlClassNames(html: string): string[] {
     return out
 }
 
+/** Classes fixas do renderizador (já estão no CSS do app, que varre a biblioteca): não entram no CSS gerado. */
+export const LANDING_STATIC_CLASSES: ReadonlySet<string> = new Set(["min-w-0", "empty:hidden", "w-full", "flex", "flex-col", "grid"])
+
 export interface LandingDocumentClasses {
     /** Todas as classes (tokens + slots), sem repetição. */
     all: string[]
+    /** Classes dos tokens escolhidos no editor (espaçamento, colunas, estilo de texto). */
+    tokens: string[]
     /** Só as classes escritas nos slots (as que podem não existir). */
     slots: string[]
 }
 
 export function landingDocumentClasses(doc: LandingDocument, model?: Pick<LandingKitModel, "secoes">): LandingDocumentClasses {
     const all = new Set<string>()
+    const tokens = new Set<string>()
     const slots = new Set<string>()
+    const token = (name: string) => {
+        all.add(name)
+        if (!LANDING_STATIC_CLASSES.has(name)) tokens.add(name)
+    }
     for (const section of doc.secoes) {
-        for (const name of [...sectionPaddingClasses(section), ...sectionLayoutClasses(section)]) all.add(name)
+        for (const name of [...sectionPaddingClasses(section), ...sectionLayoutClasses(section)]) token(name)
         section.blocos.forEach((block, index) => {
-            for (const name of [...blockWrapperClasses(section, block, index, Boolean(model?.secoes[section.tipo]?.arranjoProprio)), ...blockTextClasses(block)]) all.add(name)
+            for (const name of [...blockWrapperClasses(section, block, index, Boolean(model?.secoes[section.tipo]?.arranjoProprio)), ...blockTextClasses(block)]) token(name)
             if (block.tipo === LANDING_SLOT_TYPE && typeof block.conteudo.html === "string") {
                 for (const name of htmlClassNames(block.conteudo.html)) {
                     all.add(name)
@@ -64,5 +75,5 @@ export function landingDocumentClasses(doc: LandingDocument, model?: Pick<Landin
             }
         })
     }
-    return { all: [...all].sort(), slots: [...slots].sort() }
+    return { all: [...all].sort(), tokens: [...tokens].sort(), slots: [...slots].sort() }
 }

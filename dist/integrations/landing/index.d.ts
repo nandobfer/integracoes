@@ -6,6 +6,8 @@ import { type IntegrationDefinition } from "../../core/definition";
  * gera uma versão imutável com o conteúdo inteiro; a vigente é a maior publicada e, sem publicação, vale o conteúdo de
  * fábrica do app. O formato do conteúdo e o armazenamento são do app (`landingServer({ store, contentSchema, ... })`).
  */
+export * from "./document";
+export * from "./editor-contract";
 export declare const LANDING_INTEGRATION_ID = "landing";
 export declare const LANDING_NOTES_MAX = 500;
 export declare const LANDING_UNCHANGED_MESSAGE = "O conte\u00FAdo \u00E9 igual ao da vers\u00E3o vigente.";

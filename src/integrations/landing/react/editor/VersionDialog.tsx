@@ -55,7 +55,7 @@ export function VersionDialog({ versao, onClose, onRestore, restoring }: { versa
                     ) : data ? (
                         <PreviewFrame device={device} zoom="ajustar" css={css} bodyClassName={options.previewClassName} editableMode={false} label={`Prévia da versão ${data.versao}`}>
                             <LandingEditorBridgeContext.Provider value={null}>
-                                <LandingDocumentView model={options.model} view={options.view} document={data.conteudo} context={options.previewContext} />
+                                <LandingDocumentView model={options.model} view={options.view} document={data.conteudo} context={editor.previewContext} />
                             </LandingEditorBridgeContext.Provider>
                         </PreviewFrame>
                     ) : (

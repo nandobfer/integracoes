@@ -150,16 +150,28 @@ export async function getCurrentLandingContent<C = unknown>(): Promise<C> {
     return (await getCurrentLandingPage<C>()).conteudo
 }
 
-/** Conteúdo vigente e o CSS compilado da versão (vazio sem publicação ou em versões antigas). NUNCA lança. */
+/**
+ * Conteúdo vigente e o CSS compilado da versão. Sem CSS gravado (conteúdo de fábrica ou versão do formato antigo), o
+ * editor por blocos compila na hora (com cache por hash). NUNCA lança: sem banco ou sem compilador, CSS vazio.
+ */
 export async function getCurrentLandingPage<C = unknown>(): Promise<{ versao: number; conteudo: C; css: string }> {
     const app = options()
+    let page: { versao: number; conteudo: C; css: string }
     try {
         const [record] = await app.store.list(1)
-        return record ? { versao: record.versao, conteudo: normalize(record) as C, css: record.css ?? "" } : { versao: 0, conteudo: app.defaultContent as C, css: "" }
+        page = record ? { versao: record.versao, conteudo: normalize(record) as C, css: record.css ?? "" } : { versao: 0, conteudo: app.defaultContent as C, css: "" }
     } catch (error) {
         log().warn({ err: error }, "[landing] Falha ao ler a versão vigente; usando o conteúdo de fábrica")
-        return { versao: 0, conteudo: app.defaultContent as C, css: "" }
+        page = { versao: 0, conteudo: app.defaultContent as C, css: "" }
     }
+    if (!page.css && app.editor?.css) {
+        try {
+            page.css = (await app.editor.css.compile(page.conteudo as LandingDocument)).css
+        } catch (error) {
+            log().warn({ err: error }, "[landing] Falha ao gerar o estilo da página; seguindo sem os estilos do editor")
+        }
+    }
+    return page
 }
 
 export async function getLandingVersion<C = unknown>(versao: number): Promise<LandingVersionDto<C> | null> {

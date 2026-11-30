@@ -27,6 +27,8 @@ export interface LandingSyncTransport {
 export interface LandingSyncCallbacks {
     /** Recusa do servidor (mensagem para a pessoa). */
     onRejected(message: string): void
+    /** Lote gravado (`confirmar` = entrou no histórico). */
+    onSaved?(confirmed: boolean): void
     /** Bloco alterado por outra pessoa (desfazer pula a ação sobre ele). */
     onRemoteChange?(blocks: string[], by: string | null, revisao: number): void
 }
@@ -161,6 +163,7 @@ export class LandingDraftSync {
             this.inflight = null
             this.status = this.pending.length ? "pendente" : "salvo"
             this.emit()
+            this.callbacks.onSaved?.(confirmar)
             if (this.pending.length) this.schedule(this.confirmPending ? 0 : LANDING_SAVE_DELAY_MS)
         } catch (error) {
             const status = statusOf(error)
@@ -220,10 +223,17 @@ export class LandingDraftSync {
         return this.pending.length > 0 || this.inflight !== null
     }
 
+    /** Liga (de novo) a sincronização: o StrictMode desmonta e remonta o editor com a mesma instância. */
+    activate() {
+        this.disposed = false
+        if (this.pending.length && !this.timer) this.schedule(this.confirmPending ? 0 : LANDING_SAVE_DELAY_MS)
+    }
+
     dispose() {
         this.disposed = true
         if (this.timer) clearTimeout(this.timer)
         if (this.refetchTimer) clearTimeout(this.refetchTimer)
-        this.listeners.clear()
+        this.timer = null
+        this.refetchTimer = null
     }
 }

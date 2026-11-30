@@ -20,6 +20,7 @@ vi.mock('@nandobfer/integracoes/modules/server/runtime', async (original) => ({
 
 import { landingDocumentSchemas, type LandingAbilities, type LandingDocument } from '@nandobfer/integracoes/modules/integrations/landing'
 import {
+  scopeUtilities,
   createLandingCssCompiler,
   landingEditorContentOptions,
   landingServer,
@@ -247,6 +248,10 @@ describe('CSS compilado', () => {
     expect(result.css).toContain('.italic')
     expect(result.css).not.toContain('.underline')
     expect(result.classesInvalidas).toEqual(['classe-que-nao-existe'])
+    // Escopos: tokens só dentro da página; classes de slot só dentro dos slots (não vencem `md:hidden` do app).
+    expect(result.css).toMatch(/:where\(\[data-landing-doc\]\) \{[^]*\.pt-800/)
+    expect(result.css).toMatch(/:where\(\[data-landing-slot\]\) \{[^]*\.italic/)
+    expect(result.css).not.toMatch(/\.w-full\s*\{/)
     expect(result.hash).toMatch(/^[a-f0-9]{32}$/)
   })
 
@@ -257,5 +262,16 @@ describe('CSS compilado', () => {
     const second = await createLandingCssCompiler({ entry, root: process.cwd(), store }).compile(factory())
     expect(second.css).toBe(first.css)
     expect(store.put).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('escopo do CSS', () => {
+  it('envolve só a camada de utilidades, mantendo media queries dentro', () => {
+    const css = '@layer theme {\n  :root { --x: 1; }\n}\n@layer utilities {\n  .flex { display: flex; }\n  @media (width >= 64rem) {\n    .lg\\:pt-8 { padding-top: 2rem; }\n  }\n}\n'
+    const scoped = scopeUtilities(css, ':where([data-landing-slot])')
+    expect(scoped).toContain('@layer theme {\n  :root { --x: 1; }\n}')
+    expect(scoped).toContain('@layer utilities {\n:where([data-landing-slot]) {\n  .flex { display: flex; }')
+    expect(scoped.trim().endsWith('}\n}')).toBe(true)
+    expect(scopeUtilities('.a{}', 'x')).toBe('.a{}')
   })
 })

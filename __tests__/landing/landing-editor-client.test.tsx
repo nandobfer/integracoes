@@ -56,6 +56,14 @@ describe("sincronização do rascunho", () => {
     expect(sync.getSnapshot()).toMatchObject({ status: "salvo", revisao: 1 })
   })
 
+  it("StrictMode: desligar e religar a mesma instância continua gravando a fila", async () => {
+    const { sync, transport } = newSync()
+    sync.dispose()
+    sync.activate()
+    sync.apply([op("Depois do remonte")], { confirm: true })
+    await vi.waitFor(() => expect(transport.patch).toHaveBeenCalledTimes(1))
+  })
+
   it("alteração inválida não entra na fila e volta com a mensagem", () => {
     const { sync } = newSync()
     expect(sync.apply([op("")])).toEqual({ ok: false, message: "Informe o título" })

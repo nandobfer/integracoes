@@ -71,7 +71,7 @@ export function Toolbar({ scale, fullscreen, onFullscreen, onPublish, onDiscard,
                     <ZoomOut aria-hidden />
                 </Button>
                 <Select value={String(editor.zoom)} onValueChange={(value) => editor.setZoom(value === "ajustar" ? "ajustar" : (Number(value) as LandingZoom))}>
-                    <SelectTrigger className="h-8 w-40" aria-label="Nível de zoom">
+                    <SelectTrigger className="h-8 w-56" aria-label="Nível de zoom">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

@@ -28,6 +28,8 @@ export interface LandingEditorClientOptions<X = unknown> {
     view: LandingKitView<X>
     /** Contexto da prévia (visitante sem sessão). */
     previewContext: X
+    /** Hook que devolve o contexto da prévia (ex.: logos do Tema lidos no layout); vence `previewContext`. */
+    usePreviewContext?: () => X
     /** Classes do `<body>` da prévia (variáveis das fontes do app). */
     previewClassName?: string
 }
@@ -52,6 +54,8 @@ export interface LandingApplyOptions {
 
 export interface LandingEditorController {
     options: LandingEditorClientOptions<unknown>
+    /** Contexto do app para os blocos da prévia. */
+    previewContext: unknown
     model: LandingKitModel
     state: LandingEditorStateDto
     abilities: LandingAbilities
@@ -103,17 +107,21 @@ export function useLandingEditor(): LandingEditorController {
 
 const newClientId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().replace(/-/g, "").slice(0, 16) : Math.random().toString(36).slice(2, 18).padEnd(16, "0"))
 
-function useDraftSync(model: LandingKitModel, state: LandingEditorStateDto, onRemoteChange: (blocks: string[], by: string | null, revisao: number) => void): LandingDraftSync | null {
+function useDraftSync(model: LandingKitModel, state: LandingEditorStateDto, onRemoteChange: (blocks: string[], by: string | null, revisao: number) => void, onSaved: (confirmed: boolean) => void): LandingDraftSync | null {
     const draft = state.rascunho
     const [sync] = useState(() =>
         draft
             ? new LandingDraftSync(model, { patch: landingEditorApi.patch, draft: landingEditorApi.draft }, newClientId(), { documento: draft.documento, revisao: draft.revisao }, {
                   onRejected: (message) => toast.error(message),
                   onRemoteChange: (blocks, by, revisao) => onRemoteChange(blocks, by, revisao),
+                  onSaved,
               })
             : null,
     )
-    useEffect(() => () => sync?.dispose(), [sync])
+    useEffect(() => {
+        sync?.activate()
+        return () => sync?.dispose()
+    }, [sync])
     return sync
 }
 
@@ -122,11 +130,17 @@ const noopSubscribe = () => () => undefined
 export function LandingEditorProvider({ options, state, children }: { options: LandingEditorClientOptions<unknown>; state: LandingEditorStateDto; children: ReactNode }) {
     const model = options.model
     const queryClient = useQueryClient()
+    const usePreview = options.usePreviewContext ?? (() => options.previewContext)
+    const previewContext = usePreview()
     const remoteChanges = useRef(new Map<string, LandingRemoteChange>())
     const onRemoteChange = useCallback((blocks: string[], by: string | null, revisao: number) => {
         for (const block of blocks) remoteChanges.current.set(block, { by, revisao })
     }, [])
-    const sync = useDraftSync(model, state, onRemoteChange)
+    // Edição confirmada entra no histórico do rascunho: o painel relê o estado.
+    const onSaved = useCallback((confirmed: boolean) => {
+        if (confirmed) void queryClient.invalidateQueries({ queryKey: landingEditorKeys.state() })
+    }, [queryClient])
+    const sync = useDraftSync(model, state, onRemoteChange, onSaved)
     const canEdit = state.capacidades.editar && sync !== null
     const snapshot = useSyncExternalStore(sync?.subscribe ?? noopSubscribe, () => sync?.getSnapshot() ?? null, () => sync?.getSnapshot() ?? null)
     const doc = snapshot?.doc ?? state.documentoVigente
@@ -312,6 +326,7 @@ export function LandingEditorProvider({ options, state, children }: { options: L
 
     const value: LandingEditorController = {
         options,
+        previewContext,
         model,
         state,
         abilities: state.capacidades,

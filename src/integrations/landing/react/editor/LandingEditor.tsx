@@ -24,10 +24,14 @@ import { Toolbar } from "./Toolbar"
 
 const NO_HOVER: LandingHover = { blockId: null, field: null, sectionId: null }
 
-const closest = (target: EventTarget | null, selector: string): HTMLElement | null => {
-    const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null
-    return (element?.closest(selector) as HTMLElement | null) ?? null
+/** Elemento do evento. Sem `instanceof`: os nós da prévia são de OUTRA janela (o iframe), com outras classes `Element`. */
+export const eventElement = (target: EventTarget | null): Element | null => {
+    const node = target as Node | null
+    if (!node || typeof node.nodeType !== "number") return null
+    return node.nodeType === 1 ? (node as Element) : node.parentElement
 }
+
+const closest = (target: EventTarget | null, selector: string): HTMLElement | null => (eventElement(target)?.closest(selector) as HTMLElement | null) ?? null
 
 function hoverOf(target: EventTarget | null): LandingHover {
     if (closest(target, "[data-landing-ui]")) return NO_HOVER
@@ -38,7 +42,7 @@ function hoverOf(target: EventTarget | null): LandingHover {
 }
 
 const isTyping = (target: EventTarget | null) => {
-    const element = target instanceof HTMLElement ? target : null
+    const element = eventElement(target) as HTMLElement | null
     return Boolean(element && (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)))
 }
 
@@ -189,7 +193,7 @@ function EditorLayout() {
                         label={editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente"}
                     >
                         <LandingEditorBridgeContext.Provider value={editor.bridge}>
-                            <LandingDocumentView model={editor.model} view={editor.options.view} document={editor.doc} context={editor.options.previewContext} />
+                            <LandingDocumentView model={editor.model} view={editor.options.view} document={editor.doc} context={editor.previewContext} />
                         </LandingEditorBridgeContext.Provider>
                         <EditorOverlay rects={rects} hover={hover} scale={scale} onOpenMenu={openMenu} />
                     </PreviewFrame>

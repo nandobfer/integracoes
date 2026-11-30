@@ -71,7 +71,7 @@ export function useFrameRects(doc: Document | null, version: unknown): FrameRect
         resize.observe(doc.body)
         // Mudanças nas camadas do próprio editor não contam (senão medir → redesenhar → medir não para).
         const outsideUi = (node: Node) => {
-            const element = node instanceof Element ? node : node.parentElement
+            const element = node.nodeType === 1 ? (node as Element) : node.parentElement
             return !element?.closest("[data-landing-ui]")
         }
         const mutation = new MutationObserver((records) => {

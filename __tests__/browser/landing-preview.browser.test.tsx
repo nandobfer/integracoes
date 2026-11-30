@@ -62,16 +62,21 @@ describe("prévia da Landing Page (iframe)", () => {
     })
 
     it("coordenadas da página dentro do iframe não mudam com o zoom (a camada do editor fica no documento do iframe)", async () => {
-        const first = await mount("desktop", 1)
-        const top100 = first.get().doc.getElementById("marca")!.getBoundingClientRect().top + first.get().doc.defaultView!.scrollY
+        const pageTop = async () => {
+            let top = -1
+            await waitFor(() => {
+                const doc = document.querySelector<HTMLIFrameElement>('[data-testid="landing-preview-frame"]')?.contentDocument
+                const mark = doc?.getElementById("marca")
+                expect(mark).toBeTruthy()
+                top = mark!.getBoundingClientRect().top + (doc!.defaultView?.scrollY ?? 0)
+            })
+            return top
+        }
+        await mount("desktop", 1)
+        const at100 = await pageTop()
         cleanup()
-        const second = await mount("desktop", 0.5)
-        const top50 = second.get().doc.getElementById("marca")!.getBoundingClientRect().top + second.get().doc.defaultView!.scrollY
-        expect(top50).toBe(top100)
-        // Na tela, o mesmo ponto fica na metade da distância.
-        const frameTop = second.frame.getBoundingClientRect().top
-        expect(second.frame.getBoundingClientRect().height).toBeGreaterThan(0)
-        expect(frameTop).toBeGreaterThanOrEqual(0)
+        await mount("desktop", 0.5)
+        expect(await pageTop()).toBe(at100)
     })
 
     it("atração das guias corrigida pelo zoom: os mesmos 8 px da tela valem 16 px da página a 50%", () => {

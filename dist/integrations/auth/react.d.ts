@@ -1,8 +1,14 @@
-import { type IntegrationClientAdapter, type IntegrationEditorFormProps } from "../../react/adapter";
+import { type IntegrationClientAdapter } from "../../react/adapter";
 /**
- * "Provedores de entrada" na Autenticação: como a tela de entrada fica com os interruptores e as credenciais do
- * rascunho. Ao menos um método fica ligado: sem o Google utilizável, e-mail e senha não desligam.
+ * Cliente da Autenticação: o editor em abas (Geral, Google e Esqueci minha senha) e os formulários públicos do "Esqueci
+ * minha senha", com as peças do app por `slots`.
  */
-export declare function AuthMethodsCard({ data, draft }: Pick<IntegrationEditorFormProps, "data" | "draft">): import("react").JSX.Element;
-/** Adaptador de cliente: o card "Provedores de entrada" no editor padrão. */
+export { AuthEditorForm } from "./editor/AuthEditorForm";
+export { AuthMethodsCard, googleConfiguredInDraft } from "./editor/AuthMethodsCard";
+export { GoogleTab } from "./editor/GoogleTab";
+export { PasswordResetTab, passwordResetSmtpKey } from "./editor/PasswordResetTab";
+export { ForgotPasswordForm, PASSWORD_RESET_REQUEST_ERROR, type ForgotPasswordFormProps } from "./public/ForgotPasswordForm";
+export { ResetPasswordForm, PASSWORD_RESET_CONFIRM_ERROR, PASSWORD_RESET_VERIFY_ERROR, type ResetPasswordFormProps } from "./public/ResetPasswordForm";
+export { DEFAULT_PASSWORD_RESET_SLOTS, type PasswordResetApi, type PasswordResetFieldProps, type PasswordResetSlots } from "./public/slots";
+/** Adaptador de cliente: o editor em abas da Autenticação. */
 export declare function authClient(): IntegrationClientAdapter;

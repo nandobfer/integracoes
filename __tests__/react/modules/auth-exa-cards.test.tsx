@@ -3,7 +3,7 @@
  */
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { framerMotionMock } from "../../helpers/framer-motion"
 import { createIntegrationRegistry } from "../../../src/core/registry"
 import { IntegrationsProvider } from "../../../src/react/provider"
@@ -25,22 +25,45 @@ const withProvider = (node: ReactNode) => (
 const detail = (publicValues: Record<string, unknown>, clientSecret = true) => ({ publicValues, secrets: { clientSecret: { configured: clientSecret, source: "db", unreadable: false } } }) as never
 const draft = (publicValues: Record<string, unknown> = {}) => ({ swaggerUrl: "", publicValues, secrets: {} }) as never
 
+const switchOf = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement
+
 describe("AuthMethodsCard", () => {
-    it("Google configurado e ligado: os dois métodos ativos; marca o destaque do app", () => {
-        const { container } = render(withProvider(<AuthMethodsCard data={detail({ clientId: "x.apps.googleusercontent.com" })} draft={draft()} />))
-        expect(screen.getAllByText("Ativo")).toHaveLength(2)
+    it("Google configurado e ligado: dois interruptores ligados, sem badge; marca o destaque do app", () => {
+        const { container } = render(withProvider(<AuthMethodsCard data={detail({ clientId: "x.apps.googleusercontent.com" })} draft={draft()} setDraft={vi.fn()} />))
+        expect(switchOf("E-mail e senha").checked).toBe(true)
+        expect(switchOf("Google").checked).toBe(true)
+        expect(screen.queryByText("Ativo")).toBeNull()
+        expect(screen.queryByText("Inativo")).toBeNull()
         expect(container.querySelector('[data-guide="auth.provedores"]')).toBeTruthy()
     })
 
-    it("sem credenciais o Google fica 'Não configurado' e e-mail e senha não desligam", () => {
-        render(withProvider(<AuthMethodsCard data={detail({ clientId: "" }, false)} draft={draft({ emailPasswordEnabled: false })} />))
-        expect(screen.getByText("Não configurado")).toBeTruthy()
-        expect(screen.getByText("Ativo")).toBeTruthy()
+    it("sem credenciais: e-mail e senha travado ligado, com o motivo, e a dica de configurar o Google", () => {
+        const onOpenGoogle = vi.fn()
+        render(withProvider(<AuthMethodsCard data={detail({ clientId: "" }, false)} draft={draft({ emailPasswordEnabled: false })} setDraft={vi.fn()} onOpenGoogle={onOpenGoogle} />))
+        const email = switchOf("E-mail e senha")
+        expect(email.checked).toBe(true)
+        expect(email.disabled).toBe(true)
+        expect(email.getAttribute("aria-describedby")).toBe("auth-provider-email-hint")
+        fireEvent.click(screen.getByRole("button", { name: "Configure na aba Google" }))
+        expect(onOpenGoogle).toHaveBeenCalledTimes(1)
     })
 
-    it("Google desligado no rascunho aparece 'Desligado'", () => {
-        render(withProvider(<AuthMethodsCard data={detail({ clientId: "x" })} draft={draft({ googleEnabled: false })} />))
-        expect(screen.getByText("Desligado")).toBeTruthy()
+    it("alternar o interruptor grava no rascunho", () => {
+        let current = draft()
+        const setDraft = vi.fn((update: (prev: never) => never) => {
+            current = update(current)
+        })
+        render(withProvider(<AuthMethodsCard data={detail({ clientId: "x" })} draft={current} setDraft={setDraft as never} />))
+        fireEvent.click(switchOf("Google"))
+        expect((current as { publicValues: Record<string, unknown> }).publicValues.googleEnabled).toBe(false)
+        fireEvent.click(switchOf("E-mail e senha"))
+        expect((current as { publicValues: Record<string, unknown> }).publicValues.emailPasswordEnabled).toBe(false)
+    })
+
+    it("sem permissão de editar, os interruptores ficam desabilitados", () => {
+        render(withProvider(<AuthMethodsCard data={detail({ clientId: "x" })} draft={draft()} setDraft={vi.fn()} readOnly />))
+        expect(switchOf("Google").disabled).toBe(true)
+        expect(switchOf("E-mail e senha").disabled).toBe(true)
     })
 })
 

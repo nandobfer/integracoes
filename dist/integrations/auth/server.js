@@ -1,7 +1,13 @@
 import { defineIntegrationServer } from "../../server/adapter.js";
 import { getIntegrationConfig } from "../../server/config.js";
 import { describeFetchError, fail, IntegrationTestError, stepSignal, warnResult } from "../../server/tester.js";
+import { getSmtpConfig } from "../smtp/mailer.js";
 import { AUTH_GOOGLE_CALLBACK_PATH, AUTH_INTEGRATION_ID, effectiveSignInMethods } from "./index.js";
+import { PASSWORD_RESET_ROUTES, configurePasswordReset } from "./password-reset.js";
+import { describeValidity, passwordResetAvailability, PASSWORD_RESET_UNAVAILABLE_REASONS, resolvePasswordResetValues } from "./password-reset-shared.js";
+export * from "./password-reset.js";
+export { AuthPasswordReset, PASSWORD_RESET_RETENTION_SECONDS } from "./password-reset-model.js";
+export { mongoosePasswordResetStore } from "./password-reset-store.js";
 /**
  * Teste de conexão da Autenticação: os métodos efetivos, as durações da sessão e, com o Google ligado e configurado, o
  * documento OpenID e a troca de um código de teste no token endpoint (`invalid_client`/`unauthorized_client`
@@ -22,6 +28,19 @@ export const testAuth = async ({ emit, signal }) => {
     if (config.sessionUpdateAgeDays > config.sessionMaxAgeDays)
         fail("A renovação da sessão não pode ser maior que a duração da sessão");
     emit("success", "Durações da sessão válidas");
+    const reset = resolvePasswordResetValues(config);
+    if (!reset.passwordResetEnabled)
+        emit("info", "Esqueci minha senha: desligado");
+    else {
+        const smtpConfigured = await getSmtpConfig()
+            .then((smtp) => !smtp.mock)
+            .catch(() => false);
+        const availability = passwordResetAvailability({ enabled: true, emailPasswordEnabled: methods.emailPassword, smtpConfigured });
+        if (availability.reason)
+            emit("warn", `Esqueci minha senha indisponível: ${PASSWORD_RESET_UNAVAILABLE_REASONS[availability.reason]}`);
+        else
+            emit("success", `Esqueci minha senha: link válido por ${describeValidity(reset.passwordResetTtlMinutes)}, enviado pelo SMTP`);
+    }
     if (config.googleEnabled === false)
         return warnResult("Entrar com Google desligado: só e-mail e senha");
     if (!googleConfigured)
@@ -68,5 +87,7 @@ export const testAuth = async ({ emit, signal }) => {
     return "Métodos de entrada e credenciais OAuth do Google válidos";
 };
 export function authServer(extension = {}) {
-    return defineIntegrationServer({ id: AUTH_INTEGRATION_ID, tester: testAuth, ...extension });
+    const { passwordReset, ...rest } = extension;
+    configurePasswordReset(passwordReset ?? null);
+    return defineIntegrationServer({ id: AUTH_INTEGRATION_ID, tester: testAuth, ...rest, routes: [...(passwordReset ? PASSWORD_RESET_ROUTES : []), ...(rest.routes ?? [])] });
 }

@@ -1,9 +1,13 @@
 import { defineLibraryIntegration, type IntegrationDefinition } from "../../core/definition"
+import { PASSWORD_RESET_CARDS, PASSWORD_RESET_FIELDS, type PasswordResetValues } from "./password-reset-shared"
+
+export * from "./password-reset-shared"
 
 /**
- * Integração "Autenticação" (subpath `/auth`) — parte PURA: a definição (métodos de entrada, credenciais OAuth do Google
- * e duração da sessão) e a regra dos métodos efetivos. O login (Auth.js ou outro) fica no app: ele lê esta
- * configuração. O teste fica em `./server`; o card "Provedores de entrada" em `./react`.
+ * Integração "Autenticação" (subpath `/auth`) — parte PURA: a definição (métodos de entrada, credenciais OAuth do Google,
+ * duração da sessão e "Esqueci minha senha"), as abas do editor e a regra dos métodos efetivos. O login (Auth.js ou
+ * outro) fica no app: ele lê esta configuração. O teste e as rotas do "Esqueci minha senha" ficam em `./server`; o
+ * editor em abas e os formulários públicos em `./react`.
  */
 
 export const AUTH_INTEGRATION_ID = "auth"
@@ -13,7 +17,22 @@ export const AUTH_SESSION_UPDATE_AGE_DAYS_DEFAULT = 30
 /** Caminho do retorno do Google no app (o redirecionamento autorizado no console do Google). */
 export const AUTH_GOOGLE_CALLBACK_PATH = "/api/auth/callback/google"
 
-export interface AuthValues {
+/** Abas do editor da Autenticação (cada uma é um segmento do caminho da integração). */
+export const AUTH_TABS = [
+    { id: "geral", label: "Geral" },
+    { id: "google", label: "Google" },
+    { id: "recuperacao", label: "Esqueci minha senha" },
+] as const
+export type AuthTab = (typeof AUTH_TABS)[number]["id"]
+
+/** Campos (públicos e privados) de cada aba. Cada campo da definição fica em exatamente uma aba. */
+export const AUTH_TAB_FIELDS: Readonly<Record<AuthTab, readonly string[]>> = {
+    geral: ["emailPasswordEnabled", "googleEnabled", "sessionMaxAgeDays", "sessionUpdateAgeDays"],
+    google: ["clientId", "clientSecret"],
+    recuperacao: Object.values(PASSWORD_RESET_CARDS).flat(),
+}
+
+export interface AuthValues extends Partial<PasswordResetValues> {
     emailPasswordEnabled: boolean
     googleEnabled: boolean
     clientId?: string
@@ -36,7 +55,7 @@ export function authIntegration(overrides: Partial<Omit<IntegrationDefinition, "
     return defineLibraryIntegration({
         id: AUTH_INTEGRATION_ID,
         name: "Autenticação",
-        description: "Métodos de entrada (e-mail e senha, conta Google), credenciais OAuth do Google e duração da sessão",
+        description: "Métodos de entrada (e-mail e senha, conta Google), credenciais OAuth do Google, duração da sessão e recuperação de senha",
         streamsDebugOverPusher: true,
         publicFields: [
             {
@@ -82,6 +101,7 @@ export function authIntegration(overrides: Partial<Omit<IntegrationDefinition, "
                 max: 365,
                 required: true,
             },
+            ...PASSWORD_RESET_FIELDS,
         ],
         secretFields: [{ key: "clientSecret", label: "Client secret", env: ["GOOGLE_CLIENT_SECRET"] }],
         ...overrides,

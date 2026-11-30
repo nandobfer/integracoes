@@ -14,6 +14,14 @@ interface PublicFieldsCardProps {
     publicValues: PublicDraft
     setPublic: (key: string, value: PublicFieldValue | "") => void
     readOnly?: boolean
+    /** Título do card (padrão "Campos públicos"). */
+    title?: string
+    /** Descrição do card (padrão: o aviso de texto simples). */
+    description?: string
+    /** Atributos extras do card (ex.: o destaque dos guias do app). */
+    target?: Record<string, string | undefined>
+    /** Atraso da entrada (cards empilhados). */
+    delay?: number
 }
 
 /** Entrada/saída dos campos condicionais (ex.: Cluster ↔ URL ao trocar a "Conexão" do Pusher). */
@@ -28,14 +36,14 @@ const conditionalFieldMotion = {
  * Card "Campos públicos": campos em texto simples (tokens com campo próprio). Campos com
  * `visibleWhen` só aparecem quando a condição vale no rascunho; o valor escondido é preservado.
  */
-export function PublicFieldsCard({ fields, data, publicValues, setPublic, readOnly }: PublicFieldsCardProps) {
+export function PublicFieldsCard({ fields, data, publicValues, setPublic, readOnly, title = "Campos públicos", description = "Salvos em texto simples; visíveis para quem acessa esta integração.", target, delay = 0.05 }: PublicFieldsCardProps) {
     const visibleFields = fields.filter((field) => isPublicFieldVisible(field, fields, publicValues))
     return (
-        <motion.div {...cardMotion} transition={{ ...cardMotion.transition, delay: 0.05 }}>
+        <motion.div {...cardMotion} transition={{ ...cardMotion.transition, delay }} {...target}>
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-base">Campos públicos</CardTitle>
-                    <CardDescription>Salvos em texto simples; visíveis para quem acessa esta integração.</CardDescription>
+                    <CardTitle className="text-base">{title}</CardTitle>
+                    <CardDescription>{description}</CardDescription>
                 </CardHeader>
                 <CardContent className={FIELD_GRID}>
                     <AnimatePresence initial={false}>

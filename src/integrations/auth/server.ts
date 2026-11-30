@@ -1,7 +1,14 @@
 import { defineIntegrationServer, type IntegrationServerAdapter } from "../../server/adapter"
 import { getIntegrationConfig } from "../../server/config"
 import { describeFetchError, fail, IntegrationTestError, stepSignal, warnResult, type IntegrationTester } from "../../server/tester"
+import { getSmtpConfig } from "../smtp/mailer"
 import { AUTH_GOOGLE_CALLBACK_PATH, AUTH_INTEGRATION_ID, effectiveSignInMethods, type AuthValues } from "./index"
+import { PASSWORD_RESET_ROUTES, configurePasswordReset, type PasswordResetOptions } from "./password-reset"
+import { describeValidity, passwordResetAvailability, PASSWORD_RESET_UNAVAILABLE_REASONS, resolvePasswordResetValues } from "./password-reset-shared"
+
+export * from "./password-reset"
+export { AuthPasswordReset, PASSWORD_RESET_RETENTION_SECONDS, type IAuthPasswordReset } from "./password-reset-model"
+export { mongoosePasswordResetStore, type PasswordResetStore } from "./password-reset-store"
 
 /**
  * Teste de conexão da Autenticação: os métodos efetivos, as durações da sessão e, com o Google ligado e configurado, o
@@ -23,6 +30,17 @@ export const testAuth: IntegrationTester = async ({ emit, signal }) => {
     if (!(config.sessionMaxAgeDays > 0) || !(config.sessionUpdateAgeDays > 0)) fail("As durações da sessão precisam ser maiores que zero")
     if (config.sessionUpdateAgeDays > config.sessionMaxAgeDays) fail("A renovação da sessão não pode ser maior que a duração da sessão")
     emit("success", "Durações da sessão válidas")
+
+    const reset = resolvePasswordResetValues(config)
+    if (!reset.passwordResetEnabled) emit("info", "Esqueci minha senha: desligado")
+    else {
+        const smtpConfigured = await getSmtpConfig()
+            .then((smtp) => !smtp.mock)
+            .catch(() => false)
+        const availability = passwordResetAvailability({ enabled: true, emailPasswordEnabled: methods.emailPassword, smtpConfigured })
+        if (availability.reason) emit("warn", `Esqueci minha senha indisponível: ${PASSWORD_RESET_UNAVAILABLE_REASONS[availability.reason]}`)
+        else emit("success", `Esqueci minha senha: link válido por ${describeValidity(reset.passwordResetTtlMinutes)}, enviado pelo SMTP`)
+    }
 
     if (config.googleEnabled === false) return warnResult("Entrar com Google desligado: só e-mail e senha")
     if (!googleConfigured) return warnResult("Client ID ou Client secret não configurados: o login com Google fica oculto")
@@ -64,6 +82,13 @@ export const testAuth: IntegrationTester = async ({ emit, signal }) => {
     return "Métodos de entrada e credenciais OAuth do Google válidos"
 }
 
-export function authServer(extension: Omit<IntegrationServerAdapter, "id" | "kind"> = {}): IntegrationServerAdapter {
-    return defineIntegrationServer({ id: AUTH_INTEGRATION_ID, tester: testAuth, ...extension })
+export interface AuthServerOptions extends Omit<IntegrationServerAdapter, "id" | "kind"> {
+    /** Liga o "Esqueci minha senha" com a conta do app (sem isso, a recuperação fica indisponível). */
+    passwordReset?: PasswordResetOptions
+}
+
+export function authServer(extension: AuthServerOptions = {}): IntegrationServerAdapter {
+    const { passwordReset, ...rest } = extension
+    configurePasswordReset(passwordReset ?? null)
+    return defineIntegrationServer({ id: AUTH_INTEGRATION_ID, tester: testAuth, ...rest, routes: [...(passwordReset ? PASSWORD_RESET_ROUTES : []), ...(rest.routes ?? [])] })
 }

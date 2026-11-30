@@ -12,7 +12,11 @@ O Zaturno tem uma cópia do mesmo núcleo: as mesmas coleções, a mesma cifra e
    `platform_plans`, `landing_versions` e `guides`/`guide_versions`/`guide_views`, o catálogo de telas e elementos, os
    guias de fábrica e a sessão do assistente (`onOpened`) injetados. As rotas `planos/products*` e `guides/empresas`
    continuam do app, acrescentadas ao adaptador.
-8. **Testes**: use `createTestRuntime` de `/testing` no lugar dos mocks da store.
+8. **Esqueci minha senha (0.10.0)**: `authServer({ passwordReset })` com a conta sobre `users` (`senhaHash` com o bcrypt
+   do app e `sessionVersion` incrementado para encerrar as sessões), `resetUrl` a partir de `NEXT_PUBLIC_APP_URL` e as
+   telas `/forgot-password` e `/reset-password` com as peças do DS Zaturno. As ações `SOLICITAR_REDEFINICAO_SENHA` e
+   `REDEFINIR_SENHA` entram no enum da auditoria.
+9. **Testes**: use `createTestRuntime` de `/testing` no lugar dos mocks da store.
 
 ## Ambiente e modo debug
 

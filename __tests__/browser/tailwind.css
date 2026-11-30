@@ -1,0 +1,3 @@
+/* CSS dos testes de leiaute (projeto "browser" do Vitest): o Tailwind gerado das fontes, como no consumidor (`@source` do `dist`). */
+@import "tailwindcss";
+@source "../../src";

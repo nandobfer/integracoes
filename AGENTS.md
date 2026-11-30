@@ -9,4 +9,4 @@ Guia para IAs que trabalham nesta biblioteca (`@nandobfer/integracoes`).
 - Termos: "integração", "adaptador" e "extensão". Não use "plugin" em nomes exportados, documentação ou textos de UI.
 - Compatibilidade de dados é contrato: mesmas coleções, campos, ids, cifra, canais e eventos. Mudanças no banco só aditivas.
 - UI: só tokens do tema (Tailwind 4), animações com Framer Motion, ícones lucide-react, toasts sonner.
-- Validação: `pnpm lint && pnpm typecheck && pnpm test`. Testes de UI declaram `@vitest-environment happy-dom`.
+- Validação: `pnpm lint && pnpm typecheck && pnpm test`. Testes de UI declaram `@vitest-environment happy-dom`. Leiaute real (largura, transbordamento) vai em `__tests__/**/*.browser.test.tsx`, projeto `browser` do Vitest (Chromium pelo Playwright, CSS do Tailwind gerado das fontes); antes, `pnpm exec playwright install --with-deps chromium`. Só os testes de unidade: `pnpm vitest run --project unit`.

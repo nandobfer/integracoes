@@ -1,4 +1,6 @@
 import { fileURLToPath } from "node:url"
+import tailwindcss from "@tailwindcss/vite"
+import { playwright } from "@vitest/browser-playwright"
 import { defineConfig } from "vitest/config"
 
 const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url))
@@ -28,10 +30,30 @@ export default defineConfig({
         ],
     },
     test: {
-        include: ["__tests__/**/*.test.{ts,tsx}"],
-        environment: "node",
         globals: true,
         maxWorkers: "100%",
-        setupFiles: ["__tests__/setup.ts"],
+        projects: [
+            {
+                extends: true,
+                test: {
+                    name: "unit",
+                    include: ["__tests__/**/*.test.{ts,tsx}"],
+                    exclude: ["__tests__/**/*.browser.test.{ts,tsx}"],
+                    environment: "node",
+                    setupFiles: ["__tests__/setup.ts"],
+                },
+            },
+            {
+                // Leiaute real (largura, transbordamento): Chromium com o CSS do Tailwind gerado das fontes. O happy-dom
+                // não calcula leiaute. Requer `pnpm exec playwright install chromium`.
+                extends: true,
+                plugins: [tailwindcss()],
+                test: {
+                    name: "browser",
+                    include: ["__tests__/**/*.browser.test.{ts,tsx}"],
+                    browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }] },
+                },
+            },
+        ],
     },
 })

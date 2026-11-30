@@ -22,6 +22,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      # Projeto "browser" do Vitest (leiaute real no Chromium).
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test
       - name: Build
         run: pnpm build

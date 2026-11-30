@@ -3,3 +3,4 @@ coverage/
 *.log
 .DS_Store
 # dist/ é VERSIONADO de propósito: o pacote é instalado direto do GitHub (github:nandobfer/integracoes#vX.Y.Z), sem build no consumidor.
+.vitest/

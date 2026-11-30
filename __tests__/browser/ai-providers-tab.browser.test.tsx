@@ -63,7 +63,7 @@ async function renderAt(width: number) {
 }
 
 const rect = (element: Element) => element.getBoundingClientRect()
-const noHorizontalScroll = () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+const noHorizontalScroll = () => document.documentElement.scrollWidth <= Math.min(document.documentElement.clientWidth, window.innerWidth)
 
 /** Leiaute real no Chromium, com o CSS do Tailwind (ZC-77: card espremido e botão para fora da tela em 360 px). */
 describe("AiProvidersTab: leiaute por largura (ZC-77)", () => {
@@ -74,9 +74,12 @@ describe("AiProvidersTab: leiaute por largura (ZC-77)", () => {
 
             const cardBox = rect(card)
             const buttonBox = rect(button)
-            expect(cardBox.right).toBeLessThanOrEqual(width)
+            expect(window.innerWidth).toBe(width)
+            expect(cardBox.right).toBeLessThanOrEqual(window.innerWidth)
             expect(buttonBox.left).toBeGreaterThanOrEqual(cardBox.left)
             expect(buttonBox.right).toBeLessThanOrEqual(cardBox.right)
+            expect(buttonBox.left).toBeGreaterThanOrEqual(0)
+            expect(buttonBox.right).toBeLessThanOrEqual(window.innerWidth)
             // O rótulo cabe no botão (nada cortado).
             expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth)
 

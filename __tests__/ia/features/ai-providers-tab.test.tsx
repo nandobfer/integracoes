@@ -41,6 +41,11 @@ function setup(get: (url: string) => Promise<unknown>) {
 
 const listing = (items: IntegrationListItemDto[]) => async (url: string) => ({ data: { success: true, data: url === "/integrations" ? items : [] } })
 
+/**
+ * Contrato de classes e comportamento (happy-dom, sem leiaute). O leiaute real em 360/412/1024 px (rolagem horizontal,
+ * botão dentro do card e da tela, largura útil do texto) é medido no Chromium em
+ * `__tests__/browser/ai-providers-tab.browser.test.tsx`.
+ */
 describe("AiProvidersTab no celular (ZC-77)", () => {
     it("cabeçalho empilhado pela largura do card: título e descrição no bloco de texto e o botão no bloco de ações", async () => {
         const { container } = setup(listing([provider("gemini", "Gemini", true)]))

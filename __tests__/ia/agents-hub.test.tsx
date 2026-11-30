@@ -120,4 +120,29 @@ describe("provedor customizado excluído (D4)", () => {
         await waitFor(() => expect(del).toHaveBeenCalledWith("/ai/custom-providers/groq"))
         await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/integracoes/provedores-ia"))
     })
+
+    it("sem conseguir conferir os usos, a confirmação fica bloqueada até Tentar novamente dar certo", async () => {
+        const dto = { slug: "groq", providerId: "custom-groq", integrationId: "ai_custom_groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1", manualModels: [], createdAt: "", updatedAt: "" }
+        let usagesFail = true
+        const get = vi.fn(async (url: string) => {
+            if (url === "/ai/custom-providers") return { data: { success: true, data: [dto] } }
+            if (url === "/ai/custom-providers/groq/usages") {
+                if (usagesFail) throw new Error("falhou")
+                return { data: { success: true, data: [] } }
+            }
+            throw new Error(url)
+        })
+        const del = vi.fn(async () => ({ data: { success: true, data: { slug: "groq" } } }))
+        wrap(<CustomProviderCard providerId="custom-groq" />, { get: get as never, delete: del as never })
+        fireEvent.click(await screen.findByRole("button", { name: /Excluir/ }))
+        expect(await screen.findByText(/Não foi possível conferir onde o provedor é usado/)).toBeTruthy()
+        const confirm = screen.getAllByRole("button", { name: "Excluir" }).at(-1)!
+        expect(confirm.hasAttribute("disabled")).toBe(true)
+        fireEvent.click(confirm)
+        expect(del).not.toHaveBeenCalled()
+        usagesFail = false
+        fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }))
+        expect(await screen.findByText("Nenhuma feature ou agente usa este provedor.")).toBeTruthy()
+        expect(screen.getAllByRole("button", { name: "Excluir" }).at(-1)!.hasAttribute("disabled")).toBe(false)
+    })
 })

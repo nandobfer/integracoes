@@ -80,7 +80,14 @@ export function CustomProviderCard({ providerId }: { providerId: AiCustomProvide
                         {usages.isLoading ? (
                             <Skeleton className="h-10 w-full" />
                         ) : usages.isError ? (
-                            <p className="text-muted-foreground">Não foi possível conferir onde o provedor é usado.</p>
+                            // D4 (OPE-230): sem a lista de usos a exclusão fica bloqueada até a consulta dar certo.
+                            <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-muted-foreground">Não foi possível conferir onde o provedor é usado. Tente de novo para poder excluir.</p>
+                                <Button type="button" variant="outline" size="sm" disabled={usages.isFetching} onClick={() => void usages.refetch()}>
+                                    {usages.isFetching && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden />}
+                                    Tentar novamente
+                                </Button>
+                            </div>
                         ) : usages.data && usages.data.length > 0 ? (
                             <>
                                 <p className="flex items-center gap-1.5 font-medium text-foreground">
@@ -108,7 +115,7 @@ export function CustomProviderCard({ providerId }: { providerId: AiCustomProvide
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={remove.isPending}>Cancelar</AlertDialogCancel>
                         <AlertDialogAction
-                            disabled={remove.isPending}
+                            disabled={remove.isPending || usages.isLoading || usages.isError || !usages.data}
                             onClick={(event) => {
                                 event.preventDefault()
                                 void remove.mutateAsync().then(() => {

@@ -1,11 +1,11 @@
 /**
  * Provedores de IA (módulo PURO, usado pela tela e pelo servidor). Cada provedor é uma
- * integração-filha de "Inteligência Artificial" (`ai`) no catálogo de integrações.
+ * integração-filha de "Provedores de IA" (`ai_providers`) no catálogo de integrações.
  */
 
 import type { IntegrationId } from "../../../core/definition"
 
-export const AI_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev"] as const
+export const AI_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev", "vercel-gateway"] as const
 /** Provedores fixos da biblioteca. */
 export type AiBuiltinProviderId = (typeof AI_PROVIDER_IDS)[number]
 /** Provedor customizado (OpenAI compatible) criado pela tela: `custom-<slug>`. */
@@ -13,7 +13,7 @@ export type AiCustomProviderId = `custom-${string}`
 export type AiProviderId = AiBuiltinProviderId | AiCustomProviderId
 
 /** Provedores fixos que geram texto (ex.: "Resumos de tarefas" e "Tags de tarefas"); os customizados também geram. */
-export const AI_TEXT_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"] as const
+export const AI_TEXT_PROVIDER_IDS = ["opencode", "gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "vercel-gateway"] as const
 export type AiTextProviderId = (typeof AI_TEXT_PROVIDER_IDS)[number] | AiCustomProviderId
 
 export const AI_CUSTOM_PROVIDER_PREFIX = "custom-"
@@ -59,6 +59,8 @@ export const AI_PROVIDERS: readonly AiProviderDef[] = [
     // Provider API do Command Code (OPE-190): só inferência por API, sem sessão no host nem agente.
     { id: "command-code", integrationId: "ai_command_code", name: "Command Code", supportsTextGeneration: true, supportsSampling: true, supportsAgent: false, variantLabel: "Esforço de raciocínio" },
     { id: "jev", integrationId: "ai_jev", name: "JEV", supportsTextGeneration: false, supportsSampling: false, supportsAgent: false, variantLabel: "Variante" },
+    // Vercel AI Gateway (OPE-230, formato do Zaturno): modelos `provedor/modelo` de vários provedores, com o custo informado na resposta.
+    { id: "vercel-gateway", integrationId: "ai_vercel_gateway", name: "Vercel AI Gateway", supportsTextGeneration: true, supportsSampling: true, supportsAgent: false, variantLabel: "Esforço de raciocínio" },
 ]
 
 /**

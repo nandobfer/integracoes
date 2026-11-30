@@ -19,12 +19,12 @@ import { storageS3Integration } from "../../src/integrations/storage-s3/index"
 import { githubIntegration } from "../../src/integrations/github/index"
 import { cronsIntegration } from "../../src/integrations/crons/index"
 import { internalApiIntegration } from "../../src/integrations/internal-api/index"
-import { aiCostIntegrations, aiIntegrations } from "../../src/integrations/ia/index"
+import { aiCostIntegrations, aiIntegrationList } from "../../src/integrations/ia/index"
 
 const KEY = Buffer.alloc(32, 9).toString("base64")
 
 export const opexTestRegistry = createIntegrationRegistry({
-    integrations: [pusherIntegration(), internalApiIntegration({ specPath: "/api/openapi.json" }), cronsIntegration(), githubIntegration(), ...aiIntegrations(), smtpIntegration(), storageS3Integration(), ...aiCostIntegrations()],
+    integrations: [pusherIntegration(), internalApiIntegration({ specPath: "/api/openapi.json" }), cronsIntegration(), githubIntegration(), ...aiIntegrationList(), smtpIntegration(), storageS3Integration(), ...aiCostIntegrations()],
 })
 
 let clientApi: unknown

@@ -8,6 +8,7 @@ import { AI_PROVIDERS, customAiProviderId, customSlugOfIntegration, type AiProvi
 import type { IntegrationListItemDto } from "../../../../../core/dto"
 import { useIntegrations } from "../../../../../react/hooks/useIntegrations"
 import type { AiAgentDto, AiModelDto, AiSkillDto } from "../../../ai/providers"
+import type { VercelGatewayCreditsDto } from "../../../ai/vercel-gateway-models"
 
 /** Consultas dos provedores de IA (situação, modelos, agentes e skills do OpenCode). */
 
@@ -48,6 +49,16 @@ export const useAiModels = (provider: AiProviderId | null, enabled = true, kind:
         queryFn: () => get<AiModelDto[]>(`/ai/providers/${provider}/models${kind === "chat" ? "" : `?kind=${kind}`}`),
         enabled: enabled && provider !== null,
         staleTime: 2 * 60_000,
+        retry: false,
+    })
+
+/** Saldo do Vercel AI Gateway somado entre as chaves cadastradas (aba Consumo, OPE-230). */
+export const useVercelGatewayCredits = (enabled = true) =>
+    useQuery({
+        queryKey: key("vercel-gateway", "credits"),
+        queryFn: () => get<VercelGatewayCreditsDto>("/ai/providers/vercel-gateway/credits"),
+        enabled,
+        staleTime: 60_000,
         retry: false,
     })
 

@@ -72,7 +72,7 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
         <Card>
             <CardHeader>
                 <CardTitle className="text-base">Provedor e modelo</CardTitle>
-                <CardDescription>Só os provedores conectados podem ser escolhidos. Configure e teste-os na aba Provedores.</CardDescription>
+                <CardDescription>Só os provedores conectados podem ser escolhidos. Configure e teste-os em Provedores de IA.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
                 {!fixedProvider && (
@@ -83,7 +83,7 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
                             allowed={providers.map((item) => item.id)}
                             value={provider}
                             onChange={(next) => onProviderChange?.(next as AiProviderId)}
-                            emptyText="Nenhum provedor conectado: configure e teste um provedor na aba Provedores."
+                            emptyText="Nenhum provedor conectado: configure e teste um provedor em Provedores de IA."
                         />
                     </Field>
                 )}

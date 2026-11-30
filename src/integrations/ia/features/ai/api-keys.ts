@@ -9,7 +9,7 @@ import type { AiKeyBilling } from "../ai-billing/schemas"
  */
 
 /** Provedores com chaveiro: todos os de API key (OpenCode Go desde a OPE-156); o OpenCode no host usa a senha do `opencode serve` e fica fora. */
-export const AI_API_KEY_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev"] as const satisfies readonly AiProviderId[]
+export const AI_API_KEY_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "jev", "vercel-gateway"] as const satisfies readonly AiProviderId[]
 /** Os provedores customizados também usam o chaveiro. */
 export type AiApiKeyProviderId = (typeof AI_API_KEY_PROVIDER_IDS)[number] | AiCustomProviderId
 
@@ -18,7 +18,7 @@ export function isAiApiKeyProviderId(value: string): value is AiApiKeyProviderId
 }
 
 /** Provedores com plano de cobrança na chave (OPE-203): os que geram texto (o JEV fica fora). */
-export const AI_BILLING_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"] as const satisfies readonly AiApiKeyProviderId[]
+export const AI_BILLING_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "vercel-gateway"] as const satisfies readonly AiApiKeyProviderId[]
 
 export function hasKeyBilling(provider: AiApiKeyProviderId): boolean {
     return (AI_BILLING_PROVIDER_IDS as readonly string[]).includes(provider) || isCustomAiProviderId(provider)

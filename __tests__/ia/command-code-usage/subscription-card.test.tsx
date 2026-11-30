@@ -137,6 +137,6 @@ describe('CommandCodeSubscriptionCard', () => {
     expect(await screen.findByText('Sem janelas de uso')).toBeTruthy()
     cleanup()
     renderCard(usage({ state: 'unconfigured', message: 'Cadastre e coloque em uso uma chave do Command Code para ver o consumo da assinatura.' }))
-    expect((await screen.findByText('Cadastrar chave')).closest('a')!.getAttribute('href')).toBe('/integracoes/ia/command-code')
+    expect((await screen.findByText('Cadastrar chave')).closest('a')!.getAttribute('href')).toBe('/integracoes/provedores-ia/command-code')
   })
 })

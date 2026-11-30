@@ -6,6 +6,7 @@ import { getAiProvider, isAiReasoningLevel, isCustomAiProviderId, type AiProvide
 import { AiProviderError } from "./errors"
 import { opencodeGoStatusMessage } from "./opencode-go-errors"
 import { commandCodeStatusMessage } from "./command-code-errors"
+import { vercelGatewayStatusMessage } from "./vercel-gateway-models"
 import { isAiSdkReasoningLevel } from "./reasoning-levels"
 import { recordAiConsumption } from "./consumption"
 import { tokenDetailsOf, tokensFromUsage } from "./pricing/usage"
@@ -14,7 +15,7 @@ import { isOpencodeGoReasoningLevel } from "./opencode-go-models"
 
 /**
  * Geração em streaming pela Vercel AI SDK — SOMENTE servidor. Ponto único das features: nenhuma
- * feature fala com OpenCode, Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go ou Command Code diretamente.
+ * feature fala com OpenCode, Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go, Command Code ou Vercel AI Gateway diretamente.
  */
 
 export interface AiStreamRequest {
@@ -146,6 +147,21 @@ export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "
             dispose: noDispose,
         }
     }
+    if (request.provider === "vercel-gateway") {
+        const { createVercelGatewayModel } = await import("./vercel-gateway")
+        const { vercelGatewayStepCost, isVercelGatewayReasoningLevel } = await import("./vercel-gateway-models")
+        const { model, currentKeyId } = await createVercelGatewayModel(request.model)
+        return {
+            model,
+            get apiKeyId() {
+                return currentKeyId()
+            },
+            // Esforços da lista do próprio modelo (catálogo do Gateway); o custo cobrado vem em cada passo.
+            reasoning: request.variant && isVercelGatewayReasoningLevel(request.variant) ? request.variant : undefined,
+            takeStepCost: vercelGatewayStepCost,
+            dispose: noDispose,
+        }
+    }
     if (request.provider === "jev") throw new AiProviderError("O JEV decide de forma estruturada e não gera texto")
     if (isCustomAiProviderId(request.provider)) {
         // Provedor customizado OpenAI compatible: chaveiro opcional e custo pelo preço manual do modelo.
@@ -206,6 +222,11 @@ export function describeAiError(error: unknown, provider?: AiProviderId, model?:
         const status = statusCodeOf(error)
         const body = (error as { responseBody?: unknown } | null)?.responseBody
         const known = status === null ? null : commandCodeStatusMessage(status, { upgradeRequired: typeof body === "string" && /upgrade_required/i.test(body) })
+        if (known) return known
+    }
+    if (provider === "vercel-gateway") {
+        const status = statusCodeOf(error)
+        const known = status === null ? null : vercelGatewayStatusMessage(status)
         if (known) return known
     }
     const message = error instanceof Error ? error.message : String(error)

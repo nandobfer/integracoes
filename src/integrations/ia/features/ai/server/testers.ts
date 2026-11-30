@@ -11,11 +11,12 @@ import { listJevModels } from "../../../ai/jev"
 import { getOpencodeInfo } from "../../../ai/opencode"
 import { verifyOpencodeGoKey } from "../../../ai/opencode-go"
 import { listOpenaiModels } from "../../../ai/openai"
+import { verifyVercelGatewayKey } from "../../../ai/vercel-gateway"
 import { AI_PROVIDERS, getAiProvider, isCustomAiProviderId } from "../../../ai/providers"
 import { describeFetchError, fail, stepSignal, warnResult, type IntegrationTester, type TestEmit } from "../../../../../server/tester"
 import type { AiApiKeyProviderId } from "../api-keys"
 
-/** Testes de conexão dos provedores de IA e do hub "Inteligência Artificial". */
+/** Testes de conexão dos provedores de IA e do hub "Provedores de IA". */
 
 function failFrom(error: unknown): never {
     fail(error instanceof AiProviderError ? error.message : describeFetchError(error))
@@ -30,6 +31,7 @@ const KEY_CHECKS: Record<Exclude<AiApiKeyProviderId, `custom-${string}`>, (signa
     jev: listJevModels,
     "opencode-go": verifyOpencodeGoKey,
     "command-code": verifyCommandCodeKey,
+    "vercel-gateway": verifyVercelGatewayKey,
 }
 
 /**
@@ -152,6 +154,23 @@ export const testCommandCode: IntegrationTester = async ({ emit, signal }) => {
     return `Chave aceita; ${models.length} modelo(s)`
 }
 
+/** Vercel AI Gateway: o catálogo é público, então o teste confere a chave pelos créditos da conta (sem gastar). */
+export const testVercelGateway: IntegrationTester = async ({ emit, signal }) => {
+    const resolved = await getIntegration("ai_vercel_gateway")
+    if (!resolved.values.apiKey) fail("Sem chave de API ativa: cadastre e ative uma chave do Vercel AI Gateway em Chaves de API")
+    clearAiCatalogCache()
+    emit("step", "GET /v1/models")
+    const models = await listAiModels("vercel-gateway", { fresh: true, signal: stepSignal(signal, 20_000) }).catch(failFrom)
+    emit(models.length ? "success" : "warn", `${models.length} modelo(s) de linguagem disponível(is) no Gateway`)
+    emit("step", "GET /v1/credits (conferência da chave, sem gastar)")
+    await verifyVercelGatewayKey(stepSignal(signal, 20_000)).catch(failFrom)
+    emit("success", "Chave aceita pelo Vercel AI Gateway")
+    const keyWarning = await checkEachKey("vercel-gateway", emit, signal)
+    if (keyWarning) return warnResult(keyWarning)
+    if (!models.length) return warnResult("Chave aceita, mas o Gateway não listou modelos de linguagem")
+    return `Chave aceita; ${models.length} modelo(s)`
+}
+
 export const testJev: IntegrationTester = async ({ emit, signal }) => {
     const resolved = await getIntegration("ai_jev")
     if (!resolved.values.apiKey) fail("Sem chave de API ativa: cadastre e ative uma chave da TypeSafe em Chaves de API")
@@ -186,7 +205,7 @@ export const testAiHub: IntegrationTester = async ({ emit, signal }) => {
         if (result.ok) connected++
         emit(result.ok ? "success" : "error", `${provider.name}: ${result.message}`)
     }
-    if (configured === 0) fail("Nenhum provedor configurado: configure ao menos um provedor na aba Provedores")
+    if (configured === 0) fail("Nenhum provedor configurado: configure ao menos um provedor em Provedores de IA")
     if (connected === 0) fail("Nenhum provedor de IA conectado")
     if (connected < configured) return warnResult(`${connected} de ${configured} provedor(es) conectado(s)`)
     return `${connected} provedor(es) de IA conectado(s)`

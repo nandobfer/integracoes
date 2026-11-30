@@ -20,9 +20,9 @@ describe("provedor customizado OpenAI compatible", () => {
         expect(createAiCustomProviderSchema.safeParse({ name: "X", baseUrl: "https://x", manualModels: [{ id: "m", inputUsdPerM: -1 }] }).success).toBe(false)
     })
 
-    it("vira integração-filha do hub com caminho próprio e chaveiro opcional", () => {
+    it("vira integração-filha de Provedores de IA com caminho próprio e chaveiro opcional", () => {
         const def = customProviderDefinition({ slug: "groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1" })
-        expect(def).toMatchObject({ id: "ai_custom_groq", kind: "ai-custom-provider", parent: "ai", path: "ia/custom-groq" })
+        expect(def).toMatchObject({ id: "ai_custom_groq", kind: "ai-custom-provider", parent: "ai_providers", path: "provedores-ia/custom-groq" })
         expect(def.secretFields).toEqual([expect.objectContaining({ key: "apiKey", keyRing: true })])
         expect(def.secretFields[0]?.required).toBeUndefined()
     })

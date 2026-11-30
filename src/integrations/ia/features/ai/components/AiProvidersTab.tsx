@@ -17,12 +17,13 @@ import { useIntegrations } from "../../../../../react/hooks/useIntegrations"
 import { useIntegrationStatusLive } from "../../../../../react/hooks/useIntegrationStatusLive"
 import { useAiCustomProvidersRealtime } from "../hooks/useAiCustomProviders"
 import { CustomProviderDialog } from "./custom/CustomProviderDialog"
+import { AI_PROVIDERS_HUB_ID } from "../../../constants"
 
 /** Provedores de IA integrados (fixos e customizados): status, teste de conexão, acesso à página de cada um e "Adicionar provedor customizado". */
 export function AiProvidersTab() {
     const registry = useIntegrationsRegistry()
     const { data = [], isLoading, isError, refetch } = useIntegrations()
-    const providers = data.filter((integration) => integration.parent === "ai")
+    const providers = data.filter((integration) => integration.parent === AI_PROVIDERS_HUB_ID)
     const [testing, setTesting] = useState<string | null>(null)
     const [adding, setAdding] = useState(false)
     useIntegrationStatusLive(providers.map((provider) => provider.id))
@@ -33,7 +34,7 @@ export function AiProvidersTab() {
             <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
                 <div className="space-y-1.5">
                     <CardTitle className="text-base">Provedores</CardTitle>
-                    <CardDescription>Configure cada provedor na própria página. As features escolhem entre os provedores conectados.</CardDescription>
+                    <CardDescription>Configure cada provedor na própria página. Os agentes escolhem entre os provedores conectados.</CardDescription>
                 </div>
                 <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={() => setAdding(true)}>
                     <Plus className="h-4 w-4" aria-hidden />

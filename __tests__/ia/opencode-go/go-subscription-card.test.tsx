@@ -185,7 +185,7 @@ describe('OpencodeGoSubscriptionCard', () => {
   it('sem chave em uso aponta para a integração; filtro sem assinatura explica', async () => {
     renderCard(usage({ state: 'unconfigured', message: 'Cadastre e ative uma chave do OpenCode Go.', meters: [], cycle: null, chart: null }))
     const link = await screen.findByRole('link', { name: 'Cadastrar chave' })
-    expect(link.getAttribute('href')).toBe('/integracoes/ia/opencode-go')
+    expect(link.getAttribute('href')).toBe('/integracoes/provedores-ia/opencode-go')
     cleanup()
     renderCard(usage({ state: 'no-key', message: 'Este filtro de chave não aponta para uma assinatura.', meters: [], cycle: null, chart: null }))
     expect(await screen.findByText('Sem assinatura para este filtro')).toBeTruthy()

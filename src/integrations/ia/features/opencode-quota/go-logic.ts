@@ -201,7 +201,7 @@ export function goSharedKeyGroups(scope: GoKeyScopeDto | null): string[][] {
 
 /** Mensagem pt-BR para uma resposta de erro do Console. */
 export function goConsoleStatusMessage(status: number, body = ""): string {
-    if (status === 401) return "O OpenCode Go recusou a chave (HTTP 401). Confira a chave em uso em Integrações › Inteligência Artificial › OpenCode Go."
+    if (status === 401) return "O OpenCode Go recusou a chave (HTTP 401). Confira a chave em uso em Integrações › Provedores de IA › OpenCode Go."
     if (status === 403 && /\b1010\b/.test(body)) return "O Cloudflare bloqueou o acesso ao Console do OpenCode Go (Error 1010). Tente novamente mais tarde."
     if (status === 403) return "A chave não tem acesso ao Console do OpenCode Go (HTTP 403)."
     if (status === 404) return "O Console do OpenCode Go não tem mais este endpoint (HTTP 404): a API interna mudou."

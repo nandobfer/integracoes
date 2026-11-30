@@ -41,7 +41,7 @@ export interface IntegrationClientPage {
 export interface IntegrationClientAdapter {
     readonly id?: string
     readonly kind?: string
-    /** Substitui o formulário padrão (ex.: abas do GitHub, da Inteligência Artificial). */
+    /** Substitui o formulário padrão (ex.: abas do GitHub, dos Agentes de IA). */
     readonly editor?: ComponentType<IntegrationEditorFormProps>
     /** Cards extras no editor padrão, abaixo dos campos (ex.: Tokens de sistema da API interna). */
     readonly cards?: ComponentType<IntegrationEditorFormProps>

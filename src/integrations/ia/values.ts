@@ -14,7 +14,7 @@ export interface AiOpencodeValues {
     [key: string]: unknown
 }
 
-/** Provedores por chave de API (chaveiro): Gemini, Anthropic, OpenAI, OpenCode Go, Command Code, JEV e os customizados. */
+/** Provedores por chave de API (chaveiro): Gemini, Anthropic, OpenAI, OpenCode Go, Command Code, JEV, Vercel AI Gateway e os customizados. */
 export interface AiApiKeyValues {
     apiKey?: string
     [key: string]: unknown
@@ -35,6 +35,7 @@ export type { FxPtaxValues, ModelsDevValues }
 
 /** Mapa id → valores das integrações de IA da biblioteca (para o `ConfigMap` do app). */
 export interface AiIntegrationConfigMap {
+    ai_providers: Record<string, never>
     ai: Record<string, never>
     ai_opencode: AiOpencodeValues
     ai_gemini: AiApiKeyValues
@@ -44,6 +45,7 @@ export interface AiIntegrationConfigMap {
     ai_opencode_go: AiApiKeyValues
     ai_command_code: AiApiKeyValues
     ai_jev: AiApiKeyValues
+    ai_vercel_gateway: AiApiKeyValues
     fx_ptax: FxPtaxValues
     models_dev: ModelsDevValues
 }

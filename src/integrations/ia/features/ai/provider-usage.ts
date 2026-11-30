@@ -44,7 +44,7 @@ export function withUsageKey(query: UsageQuery | null, apiKey: string): UsageQue
 }
 
 /** Provedores diretos com aba Consumo (o OpenCode e o JEV têm rotas fixas). */
-export const USAGE_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code"] as const
+export const USAGE_PROVIDER_IDS = ["gemini", "anthropic", "openai", "deepseek", "opencode-go", "command-code", "vercel-gateway"] as const
 
 /** Os provedores customizados também têm o painel de consumo (custo pelo preço manual do modelo). */
 export type UsageProviderId = (typeof USAGE_PROVIDER_IDS)[number] | `custom-${string}`
@@ -54,7 +54,7 @@ export function isUsageProviderId(value: string): value is UsageProviderId {
 }
 
 /** Provedores desta rota que informam custo (a coluna Custo só aparece neles). */
-export const USAGE_PROVIDERS_WITH_COST: readonly UsageProviderId[] = ["opencode-go"]
+export const USAGE_PROVIDERS_WITH_COST: readonly UsageProviderId[] = ["opencode-go", "vercel-gateway"]
 
 export function usageProviderReportsCost(value: string): boolean {
     return (USAGE_PROVIDERS_WITH_COST as readonly string[]).includes(value) || isCustomAiProviderId(value)

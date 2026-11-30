@@ -1,8 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link.js"
 import { useRouter } from "next/navigation.js"
-import { Loader2, Pencil, Plug, Trash2 } from "lucide-react"
+import { AlertTriangle, Loader2, Pencil, Plug, Trash2 } from "lucide-react"
 import {
     AlertDialog,
     AlertDialogAction,
@@ -18,12 +19,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../..
 import { Skeleton } from "../../../../../../react/ui/skeleton"
 import { useIntegrationsRegistry } from "../../../../../../react/provider"
 import type { AiCustomProviderId } from "../../../../ai/providers"
-import { useAiCustomProviders, useDeleteAiCustomProvider } from "../../hooks/useAiCustomProviders"
+import { AI_PROVIDERS_HUB_ID } from "../../../../constants"
+import { useAiCustomProviderUsages, useAiCustomProviders, useDeleteAiCustomProvider } from "../../hooks/useAiCustomProviders"
 import { CustomProviderDialog } from "./CustomProviderDialog"
 
 /**
  * Cadastro de um provedor customizado na aba Configuração: URL base e modelos manuais, com Editar e
- * Excluir (pede confirmação; o histórico de consumo continua no painel).
+ * Excluir. A confirmação lista onde o provedor é usado e permite excluir mesmo assim (decisão D4 da OPE-230): as
+ * configurações guardam o valor e mostram "Provedor removido" até serem trocadas. O histórico de consumo continua.
  */
 export function CustomProviderCard({ providerId }: { providerId: AiCustomProviderId }) {
     const registry = useIntegrationsRegistry()
@@ -33,6 +36,7 @@ export function CustomProviderCard({ providerId }: { providerId: AiCustomProvide
     const remove = useDeleteAiCustomProvider(provider?.slug ?? "")
     const [editing, setEditing] = useState(false)
     const [confirming, setConfirming] = useState(false)
+    const usages = useAiCustomProviderUsages(provider?.slug ?? "", confirming)
 
     if (isLoading) return <Skeleton className="h-32 w-full" data-slot="custom-provider-skeleton" />
     if (!provider) return null
@@ -72,6 +76,35 @@ export function CustomProviderCard({ providerId }: { providerId: AiCustomProvide
                             O cadastro, a configuração e as chaves de API deste provedor são apagados. O histórico de consumo continua no painel. Features e agentes que usam este provedor deixam de gerar até você escolher outro.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    <div className="space-y-2 text-sm" data-slot="custom-provider-usages">
+                        {usages.isLoading ? (
+                            <Skeleton className="h-10 w-full" />
+                        ) : usages.isError ? (
+                            <p className="text-muted-foreground">Não foi possível conferir onde o provedor é usado.</p>
+                        ) : usages.data && usages.data.length > 0 ? (
+                            <>
+                                <p className="flex items-center gap-1.5 font-medium text-foreground">
+                                    <AlertTriangle className="h-4 w-4 text-warning" aria-hidden />
+                                    Em uso em {usages.data.length} lugar(es):
+                                </p>
+                                <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-muted-foreground">
+                                    {usages.data.map((usage, index) => (
+                                        <li key={`${usage.label}-${index}`}>
+                                            {usage.href ? (
+                                                <Link href={usage.href} className="underline-offset-2 hover:text-foreground hover:underline">
+                                                    {usage.label}
+                                                </Link>
+                                            ) : (
+                                                usage.label
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        ) : (
+                            <p className="text-muted-foreground">Nenhuma feature ou agente usa este provedor.</p>
+                        )}
+                    </div>
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={remove.isPending}>Cancelar</AlertDialogCancel>
                         <AlertDialogAction
@@ -80,7 +113,7 @@ export function CustomProviderCard({ providerId }: { providerId: AiCustomProvide
                                 event.preventDefault()
                                 void remove.mutateAsync().then(() => {
                                     setConfirming(false)
-                                    router.push(registry.path("ai"))
+                                    router.push(registry.path(AI_PROVIDERS_HUB_ID))
                                 }, () => undefined)
                             }}
                         >

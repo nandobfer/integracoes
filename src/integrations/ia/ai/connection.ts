@@ -54,6 +54,12 @@ async function probe(providerId: AiProviderId, signal: AbortSignal): Promise<voi
         await verifyCommandCodeKey(signal)
         return
     }
+    if (providerId === "vercel-gateway") {
+        // O catálogo do Gateway também é público: a chave é conferida pelos créditos da conta (sem gastar).
+        const { verifyVercelGatewayKey } = await import("./vercel-gateway")
+        await verifyVercelGatewayKey(signal)
+        return
+    }
     await listAiModels(providerId, { fresh: true, signal })
 }
 

@@ -7,7 +7,7 @@ import { acquireChannel, apiErrorMessage, appChannel, integrationsApi, isRealtim
 import type { ApiResponse } from "../../../../../core/api-types"
 import { INTEGRATIONS_QUERY_KEY } from "../../../../../react/hooks/useIntegrations"
 import { setKnownCustomAiProviders } from "../../../ai/providers"
-import { AI_CUSTOM_PROVIDERS_UPDATED_EVENT, type AiCustomProviderDto, type CreateAiCustomProviderInput, type UpdateAiCustomProviderInput } from "../../../custom/pure"
+import { AI_CUSTOM_PROVIDERS_UPDATED_EVENT, type AiCustomProviderDto, type AiCustomProviderUsage, type CreateAiCustomProviderInput, type UpdateAiCustomProviderInput } from "../../../custom/pure"
 import { AI_QUERY_KEY } from "./useAi"
 
 /** Provedores de IA customizados (OpenAI compatible): lista, criar, editar e excluir. */
@@ -29,6 +29,16 @@ export function useAiCustomProviders() {
             return list
         },
         staleTime: 30_000,
+    })
+}
+
+/** Onde o provedor customizado é usado (confirmação da exclusão, OPE-230 D4); só busca com `enabled`, sempre na hora. */
+export function useAiCustomProviderUsages(slug: string, enabled: boolean) {
+    return useQuery({
+        queryKey: [...AI_CUSTOM_PROVIDERS_KEY, slug, "usages"],
+        queryFn: async () => unwrapApi((await integrationsApi().get<ApiResponse<AiCustomProviderUsage[]>>(`/ai/custom-providers/${slug}/usages`)).data),
+        enabled: enabled && Boolean(slug),
+        staleTime: 0,
     })
 }
 

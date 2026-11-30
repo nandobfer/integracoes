@@ -8,8 +8,9 @@ dndicas e em qualquer outro projeto.
 - **Um contrato de adaptador** para toda integração, da biblioteca ou do app: definição pura,
   parte de servidor e parte de cliente (`docs/criar-adaptador.md`).
 - **Integrações comuns prontas**: Pusher/Soketi, SMTP, Storage S3, Gotenberg (HTML → PDF/PNG),
-  GitHub, Crons, API interna e Inteligência Artificial (8 provedores, provedores customizados OpenAI compatible, chaveiro com
-  rodízio, consumo, custos com PTAX e models.dev).
+  GitHub, Crons, API interna e IA: **Provedores de IA** (9 provedores com Vercel AI Gateway, provedores customizados
+  OpenAI compatible, chaveiro com rodízio, consumo, custos com PTAX e models.dev) e **Agentes** (core para o app declarar
+  os próprios agentes: configuração salva, disponibilidade, corrente de reservas e geração).
 - **Dados compatíveis** com o núcleo que os três apps já usam: coleções `integration_configs`,
   `integration_statuses`, `integration_logs` (TTL 48 h), `integration_cron_jobs`, `api_tokens`, cifra
   AES-256-GCM `{ v, iv, tag, ct }` com `INTEGRATIONS_ENCRYPTION_KEY` e precedência banco → ambiente → padrão.
@@ -20,11 +21,11 @@ O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é ver
 **tag imutável** `vX.Y.Z`:
 
 ```bash
-pnpm add github:nandobfer/integracoes#v0.7.4
+pnpm add github:nandobfer/integracoes#v0.8.0
 ```
 
 ```json
-{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.7.4" } }
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.8.0" } }
 ```
 
 A versão estável atual é a última entrada do `CHANGELOG.md` (e a tag mais recente do repositório); a cada release, os
@@ -58,6 +59,7 @@ fonte das classes no CSS global:
 | `/testing` | runtime em memória, cofre fixo, realtime e logger falsos | testes |
 | `/pusher`, `/smtp`, `/storage-s3`, `/gotenberg`, `/github`, `/crons`, `/internal-api`, `/ia` | integrações comuns (+ `/server` e `/react` de cada uma) | — |
 | `/fx-ptax`, `/models-dev`, `/exa`, `/auth`, `/perfix`, `/termos`, `/tema`, `/pagamentos`, `/engramind` | integrações de domínio genérico, com as regras do app injetadas nas opções (+ `/server` e `/react`) | — |
+| `/ia/agents`, `/ia/agents/server` | core de agentes: `defineAiAgent`, `runModelChain`, configuração salva (`ai_feature_settings`), disponibilidade e teste do hub "Agentes" | puro / servidor |
 | `/modules/<caminho>` | cada módulo de `src/` (ex.: `/modules/integrations/ia/ai/stream`), para importar um módulo específico ou simulá-lo nos testes do app | o do módulo |
 
 O `dist/` não tem bundle: é um arquivo por módulo (`tsc` + `scripts/finalize-dist.mjs`, que põe as
@@ -71,11 +73,11 @@ estado de módulo é único e o `vi.mock` de um módulo da biblioteca vale tamb�
 import { createIntegrationRegistry } from "@nandobfer/integracoes"
 import { pusherIntegration } from "@nandobfer/integracoes/pusher"
 import { smtpIntegration } from "@nandobfer/integracoes/smtp"
-import { aiIntegrations, aiCostIntegrations } from "@nandobfer/integracoes/ia"
+import { aiIntegrationList, aiCostIntegrations } from "@nandobfer/integracoes/ia"
 import { exemploIntegration } from "./exemplo"
 
 export const integrationsRegistry = createIntegrationRegistry({
-    integrations: [pusherIntegration(), smtpIntegration(), ...aiIntegrations(), ...aiCostIntegrations(), exemploIntegration],
+    integrations: [pusherIntegration(), smtpIntegration(), ...aiIntegrationList(), ...aiCostIntegrations(), exemploIntegration],
 })
 ```
 
@@ -113,17 +115,24 @@ export const { GET, POST, PUT, PATCH, DELETE } = integrations.nextHandlers("inte
 Detalhes: `docs/injecao-de-dependencias.md`, `docs/rotas-e-paginas.md` e `docs/registro-abas-e-agentes.md`.
 Adoção nos outros apps: `docs/adocao-zaturno.md` e `docs/adocao-dndicas.md`.
 
-## Inteligência Artificial (`/ia`)
+## IA (`/ia`): Provedores de IA e Agentes
 
-- Hub `ai` com a aba **Provedores** e as abas extras do app (ex.: uma por agente).
-- Provedores: OpenCode (sessão), Gemini, Anthropic, OpenAI, DeepSeek, OpenCode Go, Command Code e JEV,
-  cada um com **Configuração** (chaveiro com várias chaves, rodízio, principal e plano de cobrança),
-  **Modelos** e **Consumo**.
-- **Adicionar provedor customizado**: qualquer servidor OpenAI compatible (vários), com página
-  própria em `/integracoes/ia/custom-<slug>`, modelos de `GET {URL base}/models` mais os cadastrados à
-  mão, preço opcional por modelo e o mesmo chaveiro. Aparece em todos os seletores de provedor.
+Duas integrações-mãe (desde a 0.8.0). O app implementa **só os próprios agentes**; provedores, chaveiro, fallback,
+consumo e geração vêm da biblioteca. Guia completo: `docs/ia-provedores-e-agentes.md`.
+
+- **Provedores de IA** (`ai_providers`, `/integracoes/provedores-ia`): OpenCode (sessão), Gemini, Anthropic, OpenAI,
+  DeepSeek, OpenCode Go, Command Code, JEV e **Vercel AI Gateway**, cada um em `provedores-ia/<provedor>` com
+  **Configuração** (chaveiro com várias chaves, rodízio, principal e plano de cobrança), **Modelos** e **Consumo**. Os
+  caminhos antigos `ia/<provedor>` redirecionam. Permissões opcionais (`providersPermissions`).
+- **Adicionar provedor customizado**: qualquer servidor OpenAI compatible (vários), com página própria em
+  `/integracoes/provedores-ia/custom-<slug>`, modelos de `GET {URL base}/models` mais os cadastrados à mão, preço
+  opcional por modelo e o mesmo chaveiro. Aparece em todos os seletores de provedor; a exclusão lista onde ele é usado
+  (`configureIaServer({ customProviderUsages })`) e os seletores mostram "Provedor removido" depois.
+- **Agentes** (`ai`, `/integracoes/ia`): uma aba por agente do app (`aiClientAdapters({ tabs })`) e o atalho para os
+  provedores. Core em `/ia/agents`: `defineAiAgent`, `runModelChain`, `loadAgentSettings`/`persistAgentSettings`
+  (`ai_feature_settings`), `agentAvailability`, `assertAgentCatalog` e `aiAgentsTester`.
 - Servidor: `streamAi`, `prepareModel`, `samplingOptions`, `describeAiError`, `listAiModels`, consumo,
-  preços (models.dev, DeepSeek, Command Code), PTAX e custo efetivo por plano.
+  preços (models.dev, DeepSeek, Command Code, custo informado pelo Go e pelo Gateway), PTAX e custo efetivo por plano.
 
 ## Integrações com regras injetadas
 

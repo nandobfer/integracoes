@@ -4,7 +4,7 @@
  * Preços sempre em US$ por 1M de tokens; custo desconhecido é `null` (nunca zero).
  */
 
-export const PRICE_SOURCES = ["deepseek-table", "models.dev", "command-code-catalog", "opencode-go-response"] as const
+export const PRICE_SOURCES = ["deepseek-table", "models.dev", "command-code-catalog", "opencode-go-response", "vercel-gateway-response"] as const
 export type PriceSource = (typeof PRICE_SOURCES)[number]
 
 export const PRICE_SOURCE_LABELS: Record<PriceSource, string> = {
@@ -12,6 +12,7 @@ export const PRICE_SOURCE_LABELS: Record<PriceSource, string> = {
     "models.dev": "Catálogo do models.dev",
     "command-code-catalog": "Catálogo do Command Code",
     "opencode-go-response": "Resposta do OpenCode Go",
+    "vercel-gateway-response": "Resposta do Vercel AI Gateway",
 }
 
 /** Tokens de um passo, separados como a SDK `ai` v7 informa (`inputTokenDetails`/`outputTokenDetails`). */

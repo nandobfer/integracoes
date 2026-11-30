@@ -23,6 +23,7 @@ import { OpencodeGoUsageTab } from "./OpencodeGoUsageTab"
 import { OpencodeUsageCard } from "./OpencodeUsageCard"
 import { ProviderUsageCard } from "./ProviderUsageCard"
 import { CustomProviderCard } from "./custom/CustomProviderCard"
+import { VercelGatewayCreditsCard } from "./VercelGatewayCreditsCard"
 
 /** Aba extra da página de um provedor, declarada pelo app (ex.: Controles e Contas do OpenCode no Opex). */
 export interface AiProviderExtraTab {
@@ -99,6 +100,7 @@ export function AiProviderEditorForm({ def, data, draft, setDraft, dirty, pendin
                 {tab === "consumo" && provider?.id === "opencode" && <OpencodeUsageCard />}
                 {tab === "consumo" && provider?.id === "opencode-go" && <OpencodeGoUsageTab />}
                 {tab === "consumo" && provider?.id === "command-code" && <CommandCodeUsageTab />}
+                {tab === "consumo" && provider?.id === "vercel-gateway" && <VercelGatewayCreditsCard />}
                 {tab === "consumo" && provider && isUsageProviderId(provider.id) && provider.id !== "opencode-go" && provider.id !== "command-code" && (
                     <ProviderUsageCard
                         provider={provider.id}

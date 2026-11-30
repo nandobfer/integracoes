@@ -9,6 +9,7 @@ import { listGeminiEmbeddingModels, listGeminiModels } from "./gemini"
 import { listJevModels } from "./jev"
 import { listOpenaiEmbeddingModels, listOpenaiModels } from "./openai"
 import { listOpencodeGoModels } from "./opencode-go"
+import { listVercelGatewayModels } from "./vercel-gateway"
 import { listOpencodeAgents, listOpencodeModels, listOpencodeSkills } from "./opencode"
 import { getAiProvider, isCustomAiProviderId, listAiProviders, type AiBuiltinProviderId, type AiAgentDto, type AiModelDto, type AiSkillDto, type AiProviderId, type AiProviderStatusDto } from "./providers"
 
@@ -26,6 +27,7 @@ const MODEL_LISTERS: Record<AiBuiltinProviderId, (signal?: AbortSignal) => Promi
     "opencode-go": listOpencodeGoModels,
     "command-code": listCommandCodeModels,
     jev: listJevModels,
+    "vercel-gateway": listVercelGatewayModels,
 }
 
 /** Tipo da lista: modelos de texto (padrão) ou de embedding (só Gemini e OpenAI listam). */

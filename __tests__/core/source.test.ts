@@ -4,7 +4,7 @@ import { buildIntegrationUpdateSchema } from "../../src/core/schemas"
 import { INTEGRATION_SOURCE_LABELS, LEGACY_DOC_DEFAULTS } from "../../src/core/fields"
 import { cronsIntegration } from "../../src/integrations/crons"
 import { githubIntegration } from "../../src/integrations/github"
-import { aiCostIntegrations, aiIntegrations } from "../../src/integrations/ia"
+import { aiCostIntegrations, aiIntegrationList } from "../../src/integrations/ia"
 import { customProviderDefinition } from "../../src/integrations/ia/custom/pure"
 import { internalApiIntegration } from "../../src/integrations/internal-api"
 import { pusherIntegration } from "../../src/integrations/pusher"
@@ -20,7 +20,7 @@ const LIBRARY_DEFINITIONS = [
     githubIntegration(),
     cronsIntegration(),
     internalApiIntegration({ specPath: "/api/openapi.json" }),
-    ...aiIntegrations(),
+    ...aiIntegrationList(),
     ...aiCostIntegrations(),
     customProviderDefinition({ slug: "groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1" }),
 ]

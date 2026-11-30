@@ -1,13 +1,16 @@
 "use client"
 
-import { useMemo, useState, type ComponentType } from "react"
+import { useEffect, useMemo, useState, type ComponentType } from "react"
+import { useRouter } from "next/navigation.js"
 import { motion } from "framer-motion"
-import { BrainCircuit, type LucideIcon } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 import type { IntegrationEditorFormProps } from "../../../../../react/adapter"
 import { DetailHeader } from "../../../../../react/central/detail/DetailHeader"
 import { IntegrationTabs, type IntegrationTabDef } from "../../../../../react/central/tabs/IntegrationTabs"
-import { useIntegrationTab, type TabAliases } from "../../../../../react/central/tabs/useIntegrationTab"
-import { AiProvidersTab } from "./AiProvidersTab"
+import { TAB_PARAM, useIntegrationTab, type TabAliases } from "../../../../../react/central/tabs/useIntegrationTab"
+import { useIntegrationsRegistry } from "../../../../../react/provider"
+import { AI_PROVIDERS_HUB_ID } from "../../../constants"
+import { AiProvidersShortcut } from "./AiProvidersShortcut"
 
 /** Props das abas extras do hub (ex.: as abas de agentes do app). */
 export interface AiHubTabProps {
@@ -15,7 +18,7 @@ export interface AiHubTabProps {
     onDirtyChange: (dirty: boolean) => void
 }
 
-/** Aba extra do hub "Inteligência Artificial", declarada pelo app (ex.: uma aba por agente próprio). */
+/** Aba do hub "Agentes", declarada pelo app (uma aba por agente próprio). */
 export interface AiHubTab {
     id: string
     label: string
@@ -23,6 +26,10 @@ export interface AiHubTab {
     component: ComponentType<AiHubTabProps>
 }
 
+/**
+ * Id da antiga aba Provedores do hub (antes da OPE-230). `?aba=provedores` em `/integracoes/ia` leva à integração
+ * "Provedores de IA" (decisão D2 do dono).
+ */
 export const AI_PROVIDERS_TAB_ID = "provedores"
 
 export interface AiHubOptions {
@@ -36,19 +43,22 @@ export interface AiHubOptions {
 const noop = () => undefined
 
 /**
- * Página "Inteligência Artificial": aba Provedores (lista dos provedores e
- * os provedores customizados) e as abas extras do app. Links antigos de abas abrem a atual (`aliases`).
- * Trocar de aba com alterações pede descarte.
+ * Página "Agentes" (OPE-230): uma aba por agente/feature do app (a primeira é a padrão) e o atalho para
+ * "Provedores de IA", onde ficam os provedores, as chaves e o consumo. Links antigos de abas abrem a atual
+ * (`aliases`); `?aba=provedores` leva aos provedores. Trocar de aba com alterações pede descarte.
  */
 export function AiEditorForm({ def, data, dirty, onSave, onUndo, tabs = [], aliases, useHubEffects = noop }: IntegrationEditorFormProps & AiHubOptions) {
     useHubEffects()
+    const router = useRouter()
+    const registry = useIntegrationsRegistry()
     const [tabDirty, setTabDirty] = useState(false)
     const [resetKey, setResetKey] = useState(0)
-    const tabDefs = useMemo<IntegrationTabDef<string>[]>(() => [{ id: AI_PROVIDERS_TAB_ID, label: "Provedores", icon: BrainCircuit }, ...tabs.map(({ id, label, icon }) => ({ id, label, icon }))], [tabs])
+    const tabDefs = useMemo<IntegrationTabDef<string>[]>(() => tabs.map(({ id, label, icon }) => ({ id, label, icon })), [tabs])
     const tabIds = useMemo(() => tabDefs.map((item) => item.id), [tabDefs])
+    const fallback = tabIds[0] ?? ""
     const { tab, requestTab, pendingTab, confirmDiscard, cancelDiscard } = useIntegrationTab<string>(
         tabIds,
-        AI_PROVIDERS_TAB_ID,
+        fallback,
         dirty || tabDirty,
         () => {
             onUndo()
@@ -58,6 +68,10 @@ export function AiEditorForm({ def, data, dirty, onSave, onUndo, tabs = [], alia
         undefined,
         aliases,
     )
+
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get(TAB_PARAM) === AI_PROVIDERS_TAB_ID) router.replace(registry.path(AI_PROVIDERS_HUB_ID))
+    }, [router, registry])
 
     return (
         <motion.form
@@ -69,18 +83,16 @@ export function AiEditorForm({ def, data, dirty, onSave, onUndo, tabs = [], alia
             className="flex min-w-0 flex-col gap-6"
             onSubmit={(event) => {
                 event.preventDefault()
-                if (tab === AI_PROVIDERS_TAB_ID && dirty) void onSave()
+                if (dirty) void onSave()
             }}
         >
             <DetailHeader def={def} data={data} hasAnySecret={false} />
-            <IntegrationTabs tabs={tabDefs} active={tab} onSelect={requestTab} pendingTab={pendingTab} onConfirmDiscard={confirmDiscard} onCancelDiscard={cancelDiscard} label="Seções de Inteligência Artificial">
-                {tab === AI_PROVIDERS_TAB_ID && (
-                    <>
-                        <AiProvidersTab />
-                    </>
-                )}
-                {tabs.map(({ id, component: Tab }) => (tab === id ? <Tab key={`${id}-${resetKey}`} onDirtyChange={setTabDirty} /> : null))}
-            </IntegrationTabs>
+            <AiProvidersShortcut />
+            {tabDefs.length > 0 && (
+                <IntegrationTabs tabs={tabDefs} active={tab} onSelect={requestTab} pendingTab={pendingTab} onConfirmDiscard={confirmDiscard} onCancelDiscard={cancelDiscard} label={`Seções de ${def.name}`}>
+                    {tabs.map(({ id, component: Tab }) => (tab === id ? <Tab key={`${id}-${resetKey}`} onDirtyChange={setTabDirty} /> : null))}
+                </IntegrationTabs>
+            )}
         </motion.form>
     )
 }

@@ -18,6 +18,10 @@ export const OPENCODE_CONSOLE_API_URL = "https://opencode.ai/console/api"
 export const COMMAND_CODE_API_URL = "https://api.commandcode.ai/provider/v1"
 /** API da CLI do Command Code (`/alpha/*`, não documentada): conta, créditos, assinatura e totais de uso. */
 export const COMMAND_CODE_ALPHA_URL = "https://api.commandcode.ai/alpha"
+/** Vercel AI Gateway (OPE-230): catálogo público em `/v1/models` e saldo da conta em `/v1/credits`. */
+export const VERCEL_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh"
+export const VERCEL_GATEWAY_MODELS_URL = `${VERCEL_GATEWAY_BASE_URL}/v1/models`
+export const VERCEL_GATEWAY_CREDITS_URL = `${VERCEL_GATEWAY_BASE_URL}/v1/credits`
 /**
  * `User-Agent` próprio exigido pelo OpenCode Go e pelo Command Code para clientes de terceiros (não o
  * nome genérico da SDK). Vem da identidade do app em `configureIa({ userAgent })`.

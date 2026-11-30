@@ -33,7 +33,7 @@ import { runIntegrationTest } from "../../src/server/test-runner"
 import { drainIntegrationDebug, integrationDebug } from "../../src/server/debug"
 import { rescheduleJobs, syncJobState } from "../../src/server/scheduler"
 import { extendPersistence } from "../../src/server/persistence"
-import { aiIntegrations } from "../../src/integrations/ia"
+import { aiIntegrationList } from "../../src/integrations/ia"
 import { createAiApiKey, listAiApiKeys, makePrimaryAiApiKey, removeAiApiKey, setAiApiKeySelected } from "../../src/integrations/ia/features/ai/server/api-keys"
 import type { CronJobConfig } from "../../src/core/crons"
 
@@ -51,7 +51,7 @@ let runtime: TestRuntime
 beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     vi.spyOn(console, "warn").mockImplementation(() => undefined)
-    runtime = createTestRuntime({ integrations: [exemplo, ...aiIntegrations()] })
+    runtime = createTestRuntime({ integrations: [exemplo, ...aiIntegrationList()] })
 })
 
 describe("persistência em memória injetada", () => {

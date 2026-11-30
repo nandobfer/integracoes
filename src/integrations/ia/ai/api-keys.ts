@@ -4,6 +4,7 @@ import { activeApiKeyOf, selectedApiKeysOf } from "../../../server/config"
 import type { IntegrationId } from "../../../core/definition"
 import { loadStoredIntegration, type StoredApiKey } from "../../../server/store"
 import { loggerFor } from "../../../server/services"
+import { aiProviderSettingsLabel } from "../constants"
 import { AiProviderError } from "./errors"
 import { isKeyFailureStatus, keyFailuresMessage, rotateFrom, type KeyFailure } from "./key-rotation"
 
@@ -44,6 +45,12 @@ export async function getAiProviderKeyById(integrationId: IntegrationId, keyId: 
     return decrypt(stored?.apiKeys?.find((key) => key.id === keyId))
 }
 
+/** Todas as chaves cadastradas (em uso ou não), decifradas; a que não decifra fica de fora (ex.: saldo somado do Vercel AI Gateway). */
+export async function allAiProviderKeys(integrationId: IntegrationId): Promise<AiProviderKey[]> {
+    const stored = await loadStoredIntegration(integrationId)
+    return (stored?.apiKeys ?? []).map(decrypt).filter((key): key is AiProviderKey => key !== null)
+}
+
 /** Chaves em uso (rodízio), decifradas; a que não decifra fica de fora (com log, sem o segredo). */
 export async function getAiProviderKeyPool(integrationId: IntegrationId): Promise<AiProviderKey[]> {
     const pool: AiProviderKey[] = []
@@ -73,7 +80,7 @@ export function resetAiKeyRotation(): void {
 /** Ordem das chaves em uso desta geração/chamada, ou erro acionável em pt-BR (sem chave = não configurado). */
 export async function requireAiProviderKeyOrder(integrationId: IntegrationId, providerName: string): Promise<AiProviderKey[]> {
     const pool = await getAiProviderKeyPool(integrationId)
-    if (pool.length === 0) throw new AiProviderError(`${providerName} sem chave de API ativa: cadastre e ative uma chave em Integrações › Inteligência Artificial › ${providerName}`)
+    if (pool.length === 0) throw new AiProviderError(`${providerName} sem chave de API ativa: cadastre e ative uma chave em ${aiProviderSettingsLabel(providerName)}`)
     return nextKeyOrder(integrationId, pool)
 }
 

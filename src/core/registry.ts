@@ -91,6 +91,15 @@ export function createIntegrationRegistry(options: { integrations: readonly Inte
             const joined = segments.join("/")
             for (const def of active) {
                 for (const legacy of def.legacyPaths ?? []) {
+                    if (legacy.endsWith("*")) {
+                        // `ia/custom-*`: o último segmento começa com o prefixo; ele e o resto seguem depois do `path`.
+                        const pattern = trimSlashes(legacy.slice(0, -1))
+                        const parent = pattern.includes("/") ? pattern.slice(0, pattern.lastIndexOf("/") + 1) : ""
+                        if (joined.startsWith(pattern) && joined.length > pattern.length) {
+                            return { kind: "redirect", to: `${basePath}/${relative(def)}/${joined.slice(parent.length)}` }
+                        }
+                        continue
+                    }
                     const prefix = trimSlashes(legacy)
                     if (joined === prefix || joined.startsWith(`${prefix}/`)) {
                         const rest = joined.slice(prefix.length)

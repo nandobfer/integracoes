@@ -12,15 +12,19 @@ import { jevUsageQuerySchema } from "./features/ai/jev-usage"
 import { modelFavoriteSchema } from "./features/ai/model-favorites/schemas"
 import { opencodeUsageQuerySchema } from "./features/ai/opencode-usage"
 import { isUsageProviderId, usageQuerySchema } from "./features/ai/provider-usage"
-import { testAiHub, testAnthropic, testCommandCode, testDeepseek, testGemini, testJev, testOpencode, testOpencodeGo, testOpenai } from "./features/ai/server/testers"
+import { testAiHub, testAnthropic, testCommandCode, testDeepseek, testGemini, testJev, testOpencode, testOpencodeGo, testOpenai, testVercelGateway } from "./features/ai/server/testers"
 import "./features/ai-billing/server/fx"
 import { fxPtaxServer } from "../fx-ptax/server"
 import { modelsDevServer } from "../models-dev/server"
-import { AI_HUB_ID, AI_SUBSCRIPTION_DAYS_JOB_ID, COMMAND_CODE_USAGE_JOB_ID, FX_PTAX_JOB_ID, OPENCODE_GO_USAGE_JOB_ID } from "./index"
+import { AI_HUB_ID, AI_PROVIDERS_HUB_ID, AI_SUBSCRIPTION_DAYS_JOB_ID, COMMAND_CODE_USAGE_JOB_ID, FX_PTAX_JOB_ID, OPENCODE_GO_USAGE_JOB_ID } from "./index"
+import { customAiProviderId } from "./ai/providers"
+import { iaServerHooks } from "./server-config"
+import type { IntegrationTester } from "../../server/tester"
 
 /**
- * Integração "Inteligência Artificial" — parte de SERVIDOR: testadores dos provedores, rotinas do
- * custo e das assinaturas, provedores customizados (filhos dinâmicos) e as rotas da camada de IA.
+ * IA — parte de SERVIDOR (OPE-230): o hub "Provedores de IA" (testadores dos provedores, rotinas do custo e das
+ * assinaturas, provedores customizados como filhos dinâmicos e as rotas da camada de IA) e o hub "Agentes" (o
+ * teste e as rotas vêm do app).
  *
  * Pontos de montagem (o app cria um catch-all para cada um):
  * - `ai` → `/api/ai/...`: modelos, agentes e skills, chaves de API, consumo, favoritos e provedores customizados;
@@ -190,6 +194,12 @@ const customRoutes: IntegrationRoute[] = [
         if (!slugParam.safeParse(params.slug).success) throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND")
         return okResponse(await updateCustomProvider(params.slug!, await request.json().catch(() => null), actor.id))
     }, { mount: AI }),
+    /** Onde o provedor customizado é usado (decisão D4 da OPE-230: a exclusão avisa e permite). Vem do app (`customProviderUsages`). */
+    route("GET", "custom-providers/:slug/usages", async ({ params }) => {
+        if (!slugParam.safeParse(params.slug).success) throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND")
+        const lookup = iaServerHooks().customProviderUsages
+        return okResponse(lookup ? await lookup(customAiProviderId(params.slug!)) : [])
+    }, { mount: AI }),
     route("DELETE", "custom-providers/:slug", async ({ params, actor }) => {
         if (!slugParam.safeParse(params.slug).success) throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND")
         await deleteCustomProvider(params.slug!, actor.id)
@@ -197,12 +207,28 @@ const customRoutes: IntegrationRoute[] = [
     }, { mount: AI }),
 ]
 
-/** Rotas da camada de IA (todas no hub). */
-export const AI_ROUTES: readonly IntegrationRoute[] = [...keyRoutes, ...catalogRoutes, ...usageRoutes, ...favoriteRoutes, ...customRoutes]
+const gatewayRoutes: IntegrationRoute[] = [
+    /** Saldo e total usado do Vercel AI Gateway, somados entre as chaves cadastradas (aba Consumo). */
+    route("GET", "providers/vercel-gateway/credits", async ({ request }) => {
+        const { getVercelGatewayCreditsTotal } = await import("./ai/vercel-gateway")
+        try {
+            return okResponse(await getVercelGatewayCreditsTotal(request.signal))
+        } catch (error) {
+            return asDomain(error)
+        }
+    }, { mount: AI }),
+]
+
+/** Rotas da camada de IA (todas no hub "Provedores de IA"; o ponto de montagem continua `ai`, em `/api/ai/...`). */
+export const AI_ROUTES: readonly IntegrationRoute[] = [...keyRoutes, ...catalogRoutes, ...usageRoutes, ...favoriteRoutes, ...customRoutes, ...gatewayRoutes]
 
 export interface AiServerOptions {
-    /** Rotas, rotinas e ganchos extras do hub (ex.: as features e os agentes do app). */
+    /** Rotas, rotinas e ganchos extras do hub "Agentes" (ex.: as features e os agentes do app). */
     hub?: Omit<IntegrationServerAdapter, "id" | "kind">
+    /** Teste do hub "Agentes" (ex.: disponibilidade dos agentes ligados; `aiAgentsTester`). Sem ele, o hub não tem teste. */
+    agentsTester?: IntegrationTester
+    /** Rotas, rotinas e ganchos extras do hub "Provedores de IA". */
+    providersHub?: Omit<IntegrationServerAdapter, "id" | "kind">
     /** Extensões por provedor (ex.: rotas e testes extras do OpenCode no Opex). */
     providers?: Partial<Record<string, Omit<IntegrationServerAdapter, "id" | "kind">>>
 }
@@ -213,10 +239,10 @@ const provider = (id: string, tester: IntegrationServerAdapter["tester"], option
     return extension ? extendIntegrationServer(base, extension) : base
 }
 
-/** Adaptadores de servidor do hub, dos provedores fixos, dos customizados e das fontes de custo. */
+/** Adaptadores de servidor dos dois hubs, dos provedores fixos e dos customizados. */
 export function aiServerAdapters(options: AiServerOptions = {}): IntegrationServerAdapter[] {
-    const hub = defineIntegrationServer({
-        id: AI_HUB_ID,
+    const providersHub = defineIntegrationServer({
+        id: AI_PROVIDERS_HUB_ID,
         tester: testAiHub,
         routes: AI_ROUTES,
         dynamicChildren: customProviderDefinitions,
@@ -228,8 +254,10 @@ export function aiServerAdapters(options: AiServerOptions = {}): IntegrationServ
             [AI_SUBSCRIPTION_DAYS_JOB_ID]: async () => (await import("./features/ai-billing/server/subscription-days")).runSubscriptionDaysRoutine(),
         },
     })
+    const agentsHub = defineIntegrationServer({ id: AI_HUB_ID, ...(options.agentsTester ? { tester: options.agentsTester } : {}) })
     return [
-        options.hub ? extendIntegrationServer(hub, options.hub) : hub,
+        options.providersHub ? extendIntegrationServer(providersHub, options.providersHub) : providersHub,
+        options.hub ? extendIntegrationServer(agentsHub, options.hub) : agentsHub,
         provider("ai_opencode", testOpencode, options),
         provider("ai_gemini", testGemini, options),
         provider("ai_anthropic", testAnthropic, options),
@@ -238,6 +266,7 @@ export function aiServerAdapters(options: AiServerOptions = {}): IntegrationServ
         provider("ai_opencode_go", testOpencodeGo, options),
         provider("ai_command_code", testCommandCode, options),
         provider("ai_jev", testJev, options),
+        provider("ai_vercel_gateway", testVercelGateway, options),
         defineIntegrationServer({ kind: AI_CUSTOM_PROVIDER_KIND, tester: testCustomProvider }),
     ]
 }

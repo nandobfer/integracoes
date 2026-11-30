@@ -279,6 +279,11 @@
             "import": "./dist/integrations/landing/react.js",
             "default": "./dist/integrations/landing/react.js"
         },
+        "./landing/render": {
+            "types": "./dist/integrations/landing/view.d.ts",
+            "import": "./dist/integrations/landing/view.js",
+            "default": "./dist/integrations/landing/view.js"
+        },
         "./guias": {
             "types": "./dist/integrations/guias/index.d.ts",
             "import": "./dist/integrations/guias/index.js",
@@ -365,6 +370,7 @@
         "@types/nodemailer": "^7.0.12",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
+        "@types/sanitize-html": "^2.16.2",
         "@vitest/browser-playwright": "5.1.2",
         "@xterm/addon-fit": "^0.11.0",
         "@xterm/addon-search": "^0.16.0",
@@ -401,6 +407,7 @@
     "dependencies": {
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
+        "sanitize-html": "^2.18.2",
         "tailwind-merge": "^3.7.1"
     },
     "peerDependencies": {

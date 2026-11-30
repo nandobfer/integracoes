@@ -1,28 +1,51 @@
 import type { ZodType } from "zod"
 import { integrationDebugChannel } from "../../core/definition"
 import { defineIntegrationServer, type IntegrationRoute, type IntegrationServerAdapter } from "../../server/adapter"
-import { hasRuntime, runtime } from "../../server/runtime"
+import { hasRuntime, runtime, type IntegrationsActor } from "../../server/runtime"
 import { DomainError, failResponse, okResponse, parseBody, recordAudit, route } from "../../server/services"
 import type { IntegrationTester } from "../../server/tester"
 import { moduleLogger, type ModuleFallbackLogger } from "../shared/module-log"
+import { landingDocumentSchemas } from "./document/schema"
+import type { LandingDocument, LandingKitModel } from "./document/model"
 import {
     LANDING_CONFLICT_MESSAGE,
     LANDING_INTEGRATION_ID,
     LANDING_NOTES_MAX,
     LANDING_PUBLISHED_EVENT,
     LANDING_UNCHANGED_MESSAGE,
+    landingDraftCssSchema,
+    landingDraftPatchSchema,
+    landingEditorPublishSchema,
+    LANDING_CSS_FAILED_MESSAGE,
+    LANDING_DRAFT_CHANGED_MESSAGE,
+    LANDING_EDITOR_EVENTS,
     landingPublishSchemaFor,
+    landingRestoreSchema,
     sameContentBySchema,
+    type LandingCssDto,
+    type LandingEditorStateDto,
     type LandingOverviewDto,
     type LandingVersionDto,
     type LandingVersionSummary,
 } from "./index"
+import { diffLandingDocuments, formatLandingDiff, hasLandingChanges } from "./document/diff"
+import { getLandingDraft, landingDraftSummary, markDraftPublished, patchLandingDraft, publishEditorEvent, readStoredDocument, validateDraftDocument, requireAbility, resetLandingDraft, type LandingEditorDeps, type LandingEditorServerOptions } from "./server/editor"
+import { sanitizeDocumentSlots } from "./server/sanitize"
+
+export * from "./server/editor"
+export * from "./server/css"
+export * from "./server/sanitize"
+export * from "./server/history"
+export * from "./server/stores"
 
 /**
  * Servidor da Landing Page: publicação de versões imutáveis (400 com o conteúdo igual ao da vigente, ou ao de fábrica
  * sem publicação; 409 quando outra publicação ganhou a corrida), leitura da vigente e do histórico e o conteúdo da
  * página pública, que NUNCA lança (banco fora do ar = conteúdo de fábrica). O app injeta o armazenamento, o schema e o
  * conteúdo de fábrica, os nomes de quem publicou e o resumo da auditoria.
+ *
+ * Com `editor` (documento por blocos do kit do app), há também o rascunho no servidor, o CSS compilado e as rotas do
+ * editor (`landing/editor`, `landing/draft...`). Sem ele, tudo continua como antes (compatível com o Zaturno).
  */
 
 export interface StoredLandingVersion {
@@ -31,6 +54,9 @@ export interface StoredLandingVersion {
     notas?: string | null
     publicadoPor: string
     publicadoEm: Date | string
+    /** CSS compilado da versão (editor por blocos). */
+    css?: string | null
+    cssHash?: string | null
 }
 
 export interface LandingStore {
@@ -60,6 +86,14 @@ export interface LandingServerOptions<C = unknown> {
     notesMax?: number
     /** Logger das leituras feitas fora da central (página pública). */
     logger?: ModuleFallbackLogger
+    /** Editor por blocos (prévia editável, rascunho no servidor). */
+    editor?: LandingEditorServerOptions
+}
+
+/** Opções de conteúdo do modo editor, derivadas do kit: schema do documento, leitura com migração e o de fábrica. */
+export function landingEditorContentOptions(model: LandingKitModel): Pick<LandingServerOptions<LandingDocument>, "contentSchema" | "storedContentSchema" | "defaultContent"> {
+    const schemas = landingDocumentSchemas(model)
+    return { contentSchema: schemas.document, storedContentSchema: schemas.storedDocument, defaultContent: model.fabrica }
 }
 
 let configured: LandingServerOptions | null = null
@@ -80,7 +114,7 @@ const log = () => moduleLogger({ module: LANDING_INTEGRATION_ID }, configured?.l
 function normalize(record: Pick<StoredLandingVersion, "versao" | "conteudo">): unknown {
     const app = options()
     const parsed = (app.storedContentSchema ?? app.contentSchema).safeParse(record.conteudo)
-    if (parsed.success) return parsed.data
+    if (parsed.success) return app.editor ? sanitizeDocumentSlots(parsed.data as LandingDocument) : parsed.data
     log().warn({ versao: record.versao, issues: parsed.error.issues.length }, "[landing] Conteúdo da versão inválido; usando o de fábrica")
     return app.defaultContent
 }
@@ -113,13 +147,18 @@ function same(a: unknown, b: unknown): boolean {
  * ar a página continua no ar, com o conteúdo de fábrica.
  */
 export async function getCurrentLandingContent<C = unknown>(): Promise<C> {
+    return (await getCurrentLandingPage<C>()).conteudo
+}
+
+/** Conteúdo vigente e o CSS compilado da versão (vazio sem publicação ou em versões antigas). NUNCA lança. */
+export async function getCurrentLandingPage<C = unknown>(): Promise<{ versao: number; conteudo: C; css: string }> {
     const app = options()
     try {
         const [record] = await app.store.list(1)
-        return (record ? normalize(record) : app.defaultContent) as C
+        return record ? { versao: record.versao, conteudo: normalize(record) as C, css: record.css ?? "" } : { versao: 0, conteudo: app.defaultContent as C, css: "" }
     } catch (error) {
         log().warn({ err: error }, "[landing] Falha ao ler a versão vigente; usando o conteúdo de fábrica")
-        return app.defaultContent as C
+        return { versao: 0, conteudo: app.defaultContent as C, css: "" }
     }
 }
 
@@ -140,13 +179,13 @@ export async function getLandingOverview<C = unknown>(): Promise<LandingOverview
  * Publica uma nova versão (imutável). Audita e avisa o card em tempo real só depois de gravar. A página pública passa
  * a usar a nova versão no próximo carregamento.
  */
-export async function publishLandingVersion(input: { conteudo: unknown; notas: string }, actorId: string): Promise<{ versao: number }> {
+export async function publishLandingVersion(input: { conteudo: unknown; notas: string; css?: string | null; cssHash?: string | null }, actorId: string, extraAudit: Record<string, unknown> = {}): Promise<{ versao: number }> {
     const app = options()
     const [previous] = await app.store.list(1)
     const current = previous ? normalize(previous) : app.defaultContent
     if (same(current, input.conteudo)) throw new DomainError(400, LANDING_UNCHANGED_MESSAGE, "LANDING_UNCHANGED")
     const versao = (previous?.versao ?? 0) + 1
-    const created = await app.store.create({ versao, conteudo: input.conteudo, notas: input.notas, publicadoPor: actorId, publicadoEm: new Date() })
+    const created = await app.store.create({ versao, conteudo: input.conteudo, notas: input.notas, publicadoPor: actorId, publicadoEm: new Date(), ...(input.css !== undefined ? { css: input.css, cssHash: input.cssHash ?? null } : {}) })
     if (!created) throw new DomainError(409, LANDING_CONFLICT_MESSAGE, "VERSION_CONFLICT")
     await app.onPublished?.(versao)
     await recordAudit({
@@ -155,7 +194,7 @@ export async function publishLandingVersion(input: { conteudo: unknown; notas: s
         entidadeId: String(versao),
         acao: "PUBLICAR",
         antes: { versao: previous?.versao ?? 0 },
-        depois: { versao, notas: input.notas, ...(app.auditDetails?.(input.conteudo) ?? {}) },
+        depois: { versao, notas: input.notas, ...(app.auditDetails?.(input.conteudo) ?? {}), ...extraAudit },
     })
     log().info({ by: actorId, versao }, "[landing] Nova versão da página de apresentação publicada")
     try {
@@ -172,10 +211,139 @@ export const testLanding: IntegrationTester = async ({ emit }) => {
     return vigente ? "Página de apresentação publicada" : "Página de apresentação com os textos de fábrica"
 }
 
+// ── Editor por blocos ─────────────────────────────────────────────────────────
+
+/** Dependências do editor a partir das opções registradas. */
+export function landingEditorDeps(): LandingEditorDeps {
+    const app = options()
+    if (!app.editor) throw new Error("@nandobfer/integracoes/landing: o editor por blocos não está configurado (opção `editor`)")
+    const editor = app.editor
+    return {
+        editor,
+        logger: app.logger,
+        names,
+        current: async () => {
+            const [record] = await app.store.list(1)
+            return record ? { versao: record.versao, documento: normalize(record) as LandingDocument } : { versao: 0, documento: structuredClone(editor.model.fabrica) }
+        },
+    }
+}
+
+async function editorState(request: Request, actor: IntegrationsActor): Promise<LandingEditorStateDto> {
+    const deps = landingEditorDeps()
+    const capacidades = await requireAbility(deps, request, actor, "ver")
+    const overview = await getLandingOverview<LandingDocument>()
+    const current = await deps.current()
+    return {
+        capacidades,
+        vigente: overview.vigente ? { versao: overview.vigente.versao, publicadoEm: overview.vigente.publicadoEm, publicadoPor: overview.vigente.publicadoPor, publicadoPorNome: overview.vigente.publicadoPorNome, notas: overview.vigente.notas } : null,
+        historico: overview.historico,
+        documentoVigente: sanitizeDocumentSlots(current.documento),
+        rascunho: capacidades.editar ? await getLandingDraft(deps, actor.id) : null,
+    }
+}
+
+/**
+ * Publica o rascunho GRAVADO (não o que o cliente manda). Guardas antes de qualquer escrita: revisão igual à revisada,
+ * regras e schema, slots, conteúdo diferente do vigente e o CSS compilado. Depois: versão, auditoria, rascunho com a
+ * nova base e os avisos em tempo real.
+ */
+export async function publishLandingDraft(deps: LandingEditorDeps, input: { revisao: number; notas: string }, actor: IntegrationsActor): Promise<{ versao: number }> {
+    const record = await deps.editor.drafts.get()
+    if (!record || record.revisao !== input.revisao) throw new DomainError(409, LANDING_DRAFT_CHANGED_MESSAGE, "DRAFT_CHANGED")
+    const draft = readStoredDocument(deps, record.documento)
+    const allSlots = draft.secoes.flatMap((section) => section.blocos.map((block) => block.id))
+    const doc = validateDraftDocument(deps.editor.model, draft, allSlots)
+    const current = await deps.current()
+    const diff = diffLandingDocuments(current.documento, doc)
+    if (!hasLandingChanges(diff)) throw new DomainError(400, LANDING_UNCHANGED_MESSAGE, "LANDING_UNCHANGED")
+    let css: { css: string; hash: string } | null = null
+    if (deps.editor.css) {
+        try {
+            css = await deps.editor.css.compile(doc)
+        } catch (error) {
+            log().error({ err: error }, "[landing] Falha ao compilar o CSS da publicação")
+            throw new DomainError(422, LANDING_CSS_FAILED_MESSAGE, "CSS_FAILED")
+        }
+    }
+    const resumo = formatLandingDiff(diff)
+    const { versao } = await publishLandingVersion({ conteudo: doc, notas: input.notas, css: css?.css ?? null, cssHash: css?.hash ?? null }, actor.id, { resumo })
+    await markDraftPublished(deps, versao, resumo, actor)
+    const byId = await names([actor.id])
+    await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.published, { versao, por: actor.id, porNome: byId.get(actor.id) ?? null })
+    return { versao }
+}
+
+function editorRoutes(): IntegrationRoute[] {
+    return [
+        route("GET", "landing/editor", async ({ request, actor }) => okResponse(await editorState(request, actor))),
+        route("GET", "landing/draft", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "editar")
+            return okResponse(await getLandingDraft(deps, actor.id))
+        }),
+        route("PATCH", "landing/draft", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "editar")
+            const body = await parseBody(request, landingDraftPatchSchema)
+            if (!body.ok) return body.response
+            return okResponse(await patchLandingDraft(deps, body.data, actor))
+        }),
+        route(
+            "POST",
+            "landing/draft/css",
+            async ({ request, actor }) => {
+                const deps = landingEditorDeps()
+                await requireAbility(deps, request, actor, "ver")
+                const body = await parseBody(request, landingDraftCssSchema)
+                if (!body.ok) return body.response
+                const parsed = landingDocumentSchemas(deps.editor.model).storedDocument.safeParse(body.data.documento)
+                if (!parsed.success) return failResponse(422, "Documento inválido para gerar o estilo", "VALIDATION_ERROR")
+                if (!deps.editor.css) return okResponse<LandingCssDto>({ hash: "", css: "", classesInvalidas: [] })
+                return okResponse<LandingCssDto>(await deps.editor.css.compile(sanitizeDocumentSlots(parsed.data)))
+            },
+            { action: "view" },
+        ),
+        route("GET", "landing/draft/summary", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "editar")
+            return okResponse(await landingDraftSummary(deps, actor.id))
+        }),
+        route("POST", "landing/draft/restore", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "editar")
+            const body = await parseBody(request, landingRestoreSchema)
+            if (!body.ok) return body.response
+            const version = await getLandingVersion<LandingDocument>(body.data.versao)
+            if (!version) return failResponse(404, "Versão não encontrada", "NOT_FOUND")
+            const draft = await resetLandingDraft(deps, { documento: version.conteudo, acao: "restaurar", descricao: `Restaurou a versão ${version.versao} no rascunho` }, actor)
+            await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: "rascunho", acao: "RESTAURAR", depois: { versao: version.versao, revisao: draft.revisao } })
+            return okResponse(draft)
+        }),
+        route("POST", "landing/publish", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "publicar")
+            const body = await parseBody(request, landingEditorPublishSchema)
+            if (!body.ok) return body.response
+            return okResponse(await publishLandingDraft(deps, body.data, actor), { status: 201 })
+        }),
+        route("POST", "landing/draft/discard", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "publicar")
+            const current = await deps.current()
+            const draft = await resetLandingDraft(deps, { documento: current.documento, baseVersao: current.versao, acao: "descartar", descricao: current.versao ? `Descartou o rascunho e voltou à versão ${current.versao}` : "Descartou o rascunho e voltou ao conteúdo de fábrica" }, actor)
+            await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: "rascunho", acao: "DESCARTAR", depois: { versao: current.versao, revisao: draft.revisao } })
+            return okResponse(draft)
+        }),
+    ]
+}
+
 /** Rotas da integração (`/api/integrations/landing/versions`). Ver exige `view`; publicar, `edit`. */
 export function landingRoutes(): IntegrationRoute[] {
-    return [
-        route("GET", "landing/versions", async ({ request }) => {
+    const versions: IntegrationRoute[] = [
+        route("GET", "landing/versions", async ({ request, actor }) => {
+            const app = options()
+            if (app.editor) await requireAbility(landingEditorDeps(), request, actor, "ver")
             const raw = new URL(request.url).searchParams.get("versao")
             if (raw === null) return okResponse(await getLandingOverview())
             const versao = Number(raw)
@@ -183,6 +351,10 @@ export function landingRoutes(): IntegrationRoute[] {
             const found = await getLandingVersion(versao)
             return found ? okResponse(found) : failResponse(404, "Versão não encontrada", "NOT_FOUND")
         }),
+    ]
+    if (configured?.editor) return [...versions, ...editorRoutes()]
+    return [
+        ...versions,
         route("POST", "landing/versions", async ({ request, actor }) => {
             const app = options()
             const body = await parseBody(request, landingPublishSchemaFor(app.contentSchema, app.notesMax ?? LANDING_NOTES_MAX))
@@ -193,7 +365,7 @@ export function landingRoutes(): IntegrationRoute[] {
 }
 
 export function landingServer<C>(extension: Omit<IntegrationServerAdapter, "id" | "kind"> & LandingServerOptions<C>): IntegrationServerAdapter {
-    const { store, contentSchema, storedContentSchema, defaultContent, same: sameFn, auditDetails, publisherNames, onPublished, auditEntity, notesMax, logger, ...rest } = extension
-    configureLandingServer<C>({ store, contentSchema, storedContentSchema, defaultContent, same: sameFn, auditDetails, publisherNames, onPublished, auditEntity, notesMax, logger })
+    const { store, contentSchema, storedContentSchema, defaultContent, same: sameFn, auditDetails, publisherNames, onPublished, auditEntity, notesMax, logger, editor, ...rest } = extension
+    configureLandingServer<C>({ store, contentSchema, storedContentSchema, defaultContent, same: sameFn, auditDetails, publisherNames, onPublished, auditEntity, notesMax, logger, editor })
     return defineIntegrationServer({ id: LANDING_INTEGRATION_ID, tester: testLanding, ...rest, routes: [...landingRoutes(), ...(rest.routes ?? [])] })
 }

@@ -1,0 +1,228 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import { ErrorState } from "../../../../react/feedback/ErrorState"
+import { apiErrorMessage } from "../../../../react/runtime"
+import { Skeleton } from "../../../../react/ui/skeleton"
+import { cn } from "../../../../react/lib/utils"
+import { LandingDocumentView, LandingEditorBridgeContext } from "../../render"
+import { useLandingEditorState } from "./api"
+import { LandingEditorProvider, useLandingEditor, type LandingEditorClientOptions } from "./controller"
+import { ElementMenu, type ElementMenuTarget } from "./ElementMenu"
+import { useFrameRects } from "./frame-geometry"
+import { EditorOverlay, type LandingHover } from "./Overlay"
+import { PreviewFrame } from "./PreviewFrame"
+import { DiscardDialog, PublishDialog } from "./PublishDialog"
+import { SidePanel } from "./SidePanel"
+import { Toolbar } from "./Toolbar"
+
+/**
+ * Editor da Landing Page: a área principal é a PRÓPRIA página renderizada (o rascunho, ou a vigente para quem só vê),
+ * com zoom, Desktop/Celular, destaque dos editáveis, edição no próprio lugar, menu de ações e desfazer/refazer. O
+ * painel auxiliar fica ao lado. Links e botões da prévia não navegam.
+ */
+
+const NO_HOVER: LandingHover = { blockId: null, field: null, sectionId: null }
+
+const closest = (target: EventTarget | null, selector: string): HTMLElement | null => {
+    const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null
+    return (element?.closest(selector) as HTMLElement | null) ?? null
+}
+
+function hoverOf(target: EventTarget | null): LandingHover {
+    if (closest(target, "[data-landing-ui]")) return NO_HOVER
+    const block = closest(target, "[data-landing-block]")
+    const field = closest(target, "[data-landing-field]")
+    const section = closest(target, "[data-landing-section]")
+    return { blockId: block?.dataset.landingBlock ?? null, field: field && block?.contains(field) ? (field.dataset.landingField ?? null) : null, sectionId: section?.dataset.landingSection ?? null }
+}
+
+const isTyping = (target: EventTarget | null) => {
+    const element = target instanceof HTMLElement ? target : null
+    return Boolean(element && (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)))
+}
+
+/** Esqueleto com a forma da página (topo, início e três cartões) enquanto a prévia carrega. */
+export function LandingPreviewSkeleton() {
+    return (
+        <div className="flex h-full flex-col gap-6 p-6" aria-label="Carregando a prévia" role="status">
+            <div className="flex items-center justify-between">
+                <Skeleton className="h-8 w-32" />
+                <div className="flex gap-2">
+                    <Skeleton className="h-8 w-24" />
+                    <Skeleton className="h-8 w-24" />
+                </div>
+            </div>
+            <Skeleton className="h-64 w-full" />
+            <div className="grid grid-cols-3 gap-4">
+                <Skeleton className="h-32" />
+                <Skeleton className="h-32" />
+                <Skeleton className="h-32" />
+            </div>
+        </div>
+    )
+}
+
+function EditorLayout() {
+    const editor = useLandingEditor()
+    const [frameDoc, setFrameDoc] = useState<Document | null>(null)
+    const [scale, setScale] = useState(1)
+    const [hover, setHover] = useState<LandingHover>(NO_HOVER)
+    const [menu, setMenu] = useState<ElementMenuTarget | null>(null)
+    const [fullscreen, setFullscreen] = useState(false)
+    const [publishing, setPublishing] = useState(false)
+    const [discarding, setDiscarding] = useState(false)
+    const rects = useFrameRects(frameDoc, editor.doc)
+    const editorRef = useRef(editor)
+    editorRef.current = editor
+    const scaleRef = useRef(scale)
+    scaleRef.current = scale
+    const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => undefined)
+    shortcutRef.current = handleShortcut
+
+    // Cliques, botão direito e passagem do mouse dentro da prévia: nada navega; o editor decide o que fazer.
+    useEffect(() => {
+        if (!frameDoc) return
+        const frameWindow = frameDoc.defaultView
+        let pending: LandingHover | null = null
+        let frame = 0
+        const onPointerMove = (event: PointerEvent) => {
+            pending = hoverOf(event.target)
+            if (frame || !frameWindow) return
+            frame = frameWindow.requestAnimationFrame(() => {
+                frame = 0
+                const next = pending ?? NO_HOVER
+                setHover((previous) => (previous.blockId === next.blockId && previous.field === next.field && previous.sectionId === next.sectionId ? previous : next))
+            })
+        }
+        const onLeave = () => setHover(NO_HOVER)
+        const onClick = (event: MouseEvent) => {
+            if (closest(event.target, "[data-landing-ui]") || closest(event.target, "[data-landing-editing]")) return
+            event.preventDefault()
+            event.stopPropagation()
+            const current = editorRef.current
+            setMenu(null)
+            if (!current.canEdit) return
+            const target = hoverOf(event.target)
+            if (target.blockId) {
+                const found = current.doc.secoes.flatMap((section) => section.blocos).find((block) => block.id === target.blockId)
+                if (target.field && found && !current.model.blocos[found.tipo]?.somenteLeitura) current.startEditing(target.blockId, target.field)
+                else current.select({ kind: "block", id: target.blockId })
+                current.setPanelTab(current.panelTab === "pagina" || current.panelTab === "historico" ? "elemento" : current.panelTab)
+            } else if (target.sectionId) {
+                current.select({ kind: "section", id: target.sectionId })
+                current.setPanelTab("elemento")
+            } else current.select(null)
+        }
+        const onContextMenu = (event: MouseEvent) => {
+            if (closest(event.target, "[data-landing-editing]")) return
+            event.preventDefault()
+            const current = editorRef.current
+            if (!current.canEdit) return
+            const target = hoverOf(event.target)
+            if (!target.blockId && !target.sectionId) return
+            current.select(target.blockId ? { kind: "block", id: target.blockId } : { kind: "section", id: target.sectionId! })
+            const outer = frameDoc.defaultView?.frameElement?.getBoundingClientRect()
+            setMenu({ ...(target.blockId ? { blockId: target.blockId } : { sectionId: target.sectionId! }), point: { x: (outer?.left ?? 0) + event.clientX * scaleRef.current, y: (outer?.top ?? 0) + event.clientY * scaleRef.current } })
+        }
+        const block = (event: Event) => {
+            if (closest(event.target, "[data-landing-ui]")) return
+            event.preventDefault()
+            event.stopPropagation()
+        }
+        const onKeyDown = (event: KeyboardEvent) => shortcutRef.current(event)
+        frameDoc.addEventListener("pointermove", onPointerMove)
+        frameDoc.documentElement.addEventListener("pointerleave", onLeave)
+        frameDoc.addEventListener("click", onClick, true)
+        frameDoc.addEventListener("auxclick", block, true)
+        frameDoc.addEventListener("submit", block, true)
+        frameDoc.addEventListener("contextmenu", onContextMenu, true)
+        frameDoc.addEventListener("keydown", onKeyDown)
+        return () => {
+            if (frame && frameWindow) frameWindow.cancelAnimationFrame(frame)
+            frameDoc.removeEventListener("pointermove", onPointerMove)
+            frameDoc.documentElement.removeEventListener("pointerleave", onLeave)
+            frameDoc.removeEventListener("click", onClick, true)
+            frameDoc.removeEventListener("auxclick", block, true)
+            frameDoc.removeEventListener("submit", block, true)
+            frameDoc.removeEventListener("contextmenu", onContextMenu, true)
+            frameDoc.removeEventListener("keydown", onKeyDown)
+        }
+    }, [frameDoc])
+
+    // Ctrl+Z / Ctrl+Shift+Z (fora de campos de texto, onde vale o desfazer do próprio campo) e Esc (sai da seleção).
+    function handleShortcut(event: KeyboardEvent) {
+        const current = editorRef.current
+        if (!current.canEdit || isTyping(event.target)) return
+        const mod = event.ctrlKey || event.metaKey
+        if (mod && event.key.toLowerCase() === "z") {
+            event.preventDefault()
+            if (event.shiftKey) current.redo()
+            else current.undo()
+        } else if (mod && event.key.toLowerCase() === "y") {
+            event.preventDefault()
+            current.redo()
+        } else if (event.key === "Escape" && current.selection) current.select(null)
+    }
+    useEffect(() => {
+        const listener = (event: KeyboardEvent) => shortcutRef.current(event)
+        window.addEventListener("keydown", listener)
+        return () => window.removeEventListener("keydown", listener)
+    }, [])
+
+    const openMenu = useCallback((target: { blockId?: string; sectionId?: string }, point: { x: number; y: number }) => setMenu({ ...target, point }), [])
+    const others: string[] = []
+
+    return (
+        <div className={cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border")} data-testid="landing-editor">
+            <Toolbar scale={scale} fullscreen={fullscreen} onFullscreen={() => setFullscreen((value) => !value)} onPublish={() => setPublishing(true)} onDiscard={() => setDiscarding(true)} />
+            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+                <div className="relative min-h-0 min-w-0 flex-1">
+                    <PreviewFrame
+                        device={editor.device}
+                        zoom={editor.zoom}
+                        css={editor.css}
+                        bodyClassName={editor.options.previewClassName}
+                        onDocument={setFrameDoc}
+                        onScale={setScale}
+                        editableMode={editor.canEdit}
+                        label={editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente"}
+                    >
+                        <LandingEditorBridgeContext.Provider value={editor.bridge}>
+                            <LandingDocumentView model={editor.model} view={editor.options.view} document={editor.doc} context={editor.options.previewContext} />
+                        </LandingEditorBridgeContext.Provider>
+                        <EditorOverlay rects={rects} hover={hover} scale={scale} onOpenMenu={openMenu} />
+                    </PreviewFrame>
+                    {!frameDoc && (
+                        <div className="absolute inset-0 bg-background">
+                            <LandingPreviewSkeleton />
+                        </div>
+                    )}
+                </div>
+                <div className="h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96">
+                    <SidePanel />
+                </div>
+            </div>
+            <ElementMenu target={menu} onClose={() => setMenu(null)} />
+            {editor.canEdit && <PublishDialog open={publishing} onOpenChange={setPublishing} others={others} />}
+            {editor.canEdit && <DiscardDialog open={discarding} onOpenChange={setDiscarding} others={others} />}
+        </div>
+    )
+}
+
+/** Tela do editor (estado do servidor → provider → layout), com carregando, erro e "Tentar novamente". */
+export function LandingEditorScreen({ options }: { options: LandingEditorClientOptions<unknown> }) {
+    const query = useLandingEditorState()
+    if (query.isLoading)
+        return (
+            <div className="h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border">
+                <LandingPreviewSkeleton />
+            </div>
+        )
+    if (query.isError || !query.data) return <ErrorState title="Não foi possível carregar a página de apresentação" description={apiErrorMessage(query.error, "Tente novamente.")} onRetry={() => void query.refetch()} />
+    return (
+        <LandingEditorProvider options={options} state={query.data}>
+            <EditorLayout />
+        </LandingEditorProvider>
+    )
+}

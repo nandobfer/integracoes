@@ -83,6 +83,15 @@ describe("AiProvidersTab: leiaute por largura (ZC-77)", () => {
             // O rótulo cabe no botão (nada cortado).
             expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth)
 
+            // Cabeçalho (primeiro bloco do card) e o próprio card sem transbordar, dentro do card e da janela.
+            const header = card.firstElementChild as HTMLElement
+            const headerBox = rect(header)
+            expect(headerBox.left).toBeGreaterThanOrEqual(cardBox.left)
+            expect(headerBox.right).toBeLessThanOrEqual(cardBox.right)
+            expect(headerBox.right).toBeLessThanOrEqual(window.innerWidth)
+            expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth)
+            expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth)
+
             // Título e descrição ocupam a largura útil do cabeçalho; o botão vem embaixo, ocupando a linha.
             const content = card.clientWidth - 48
             expect(rect(text).width).toBeGreaterThanOrEqual(content - 1)

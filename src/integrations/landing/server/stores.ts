@@ -189,6 +189,10 @@ export function mongooseLandingLockStore(): LandingLockStore {
             await dbConnect()
             await LandingLockModel.updateMany({ clientId }, { $set: interacao ? { sinalEm: now, interacaoEm: now } : { sinalEm: now } })
         },
+        async heartbeatProposal(propostaId, now) {
+            await dbConnect()
+            await LandingLockModel.updateMany({ propostaId }, { $set: { sinalEm: now } })
+        },
         async release(blocoId, clientId, includeAi) {
             await dbConnect()
             return (await LandingLockModel.deleteOne({ blocoId, clientId, ...(includeAi ? {} : { motivo: { $ne: "ia" as const } }) })).deletedCount === 1

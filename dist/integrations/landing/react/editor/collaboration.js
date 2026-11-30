@@ -11,6 +11,8 @@ const parseMember = (member) => {
 const CURSOR_STALE_MS = 15_000;
 export function useLandingCollaboration(enabled, clientId) {
     const [locks, setLocks] = useState([]);
+    const locksRef = useRef([]);
+    locksRef.current = locks;
     const [members, setMembers] = useState([]);
     const [me, setMe] = useState(null);
     const [cursors, setCursors] = useState(new Map());
@@ -35,7 +37,8 @@ export function useLandingCollaboration(enabled, clientId) {
             return;
         refreshLocks();
         const timer = setInterval(() => {
-            if (!held.current.size)
+            // Também mantém as travas da IA pedidas daqui (a proposta pronta vale até aplicar ou descartar).
+            if (!held.current.size && !locksRef.current.some((lock) => lock.clientId === clientId))
                 return;
             const interacao = interacted.current;
             interacted.current = false;

@@ -71,6 +71,8 @@ export interface LandingCollaboration {
 
 export function useLandingCollaboration(enabled: boolean, clientId: string): LandingCollaboration {
     const [locks, setLocks] = useState<LandingLockDto[]>([])
+    const locksRef = useRef<LandingLockDto[]>([])
+    locksRef.current = locks
     const [members, setMembers] = useState<LandingPresenceMember[]>([])
     const [me, setMe] = useState<string | null>(null)
     const [cursors, setCursors] = useState<Map<string, LandingRemoteCursor>>(new Map())
@@ -95,7 +97,8 @@ export function useLandingCollaboration(enabled: boolean, clientId: string): Lan
         if (!enabled) return
         refreshLocks()
         const timer = setInterval(() => {
-            if (!held.current.size) return
+            // Também mantém as travas da IA pedidas daqui (a proposta pronta vale até aplicar ou descartar).
+            if (!held.current.size && !locksRef.current.some((lock) => lock.clientId === clientId)) return
             const interacao = interacted.current
             interacted.current = false
             void landingEditorApi.heartbeat({ clientId, interacao }).catch(() => undefined)

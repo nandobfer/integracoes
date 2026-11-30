@@ -8,7 +8,8 @@ import { firstIssueMessage, landingDocumentSchemas } from "../document/schema.js
 import { LANDING_AI_AGENT_DEFAULTS, LANDING_AI_AGENTS, LANDING_EDITOR_EVENTS, landingAiAgentSettingsSchema, } from "../editor-contract.js";
 import { assertModelReadsFiles, blockAnswerSchema, blockDesignerInstructions, blockDesignerPrompt, defaultLandingAiGenerate, pageAnswerSchema, pageDesignerInstructions, pageDesignerPrompt, parseJsonAnswer } from "./ai-generate.js";
 import { getLandingDraft, patchLandingDraft, publishEditorEvent } from "./editor.js";
-import { activeLocks, lockedMessage } from "./locks.js";
+import { activeLocks, lockedMessage, lockExpiry } from "./locks.js";
+import { LANDING_LOCK_HEARTBEAT_MS } from "../editor-contract.js";
 import { sanitizeSlotHtml, slotRefusalMessage } from "./sanitize.js";
 const FINAL = ["aplicada", "descartada", "cancelada", "desfeita", "erro"];
 const CONCURRENCY = 3;
@@ -111,14 +112,30 @@ async function designBlock(deps, input) {
     });
     return validateDesignedBlock(deps, input.doc, input.block, parseJsonAnswer(text));
 }
+/**
+ * Trava todos os elementos para a IA, ou nenhum: só substitui trava VENCIDA (mesmo prazo das pessoas). Se outra sessão
+ * pegou algum elemento entre a conferência e a trava, solta as que já pegou e devolve `false` (volta a esperar).
+ */
 async function lockForAi(deps, blockIds, proposal) {
     const store = deps.editor.locks;
     if (!store)
-        return;
+        return true;
     const now = new Date();
-    for (const blocoId of blockIds)
-        await store.acquire({ blocoId, dono: proposal.por, clientId: proposal.clientId, motivo: "ia", sinalEm: now, interacaoEm: now, propostaId: proposal.id }, { sinal: now, interacao: now });
-    await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.locks, { blocos: blockIds });
+    const taken = [];
+    for (const blocoId of blockIds) {
+        const ok = await store.acquire({ blocoId, dono: proposal.por, clientId: proposal.clientId, motivo: "ia", sinalEm: now, interacaoEm: now, propostaId: proposal.id }, lockExpiry(now));
+        if (!ok) {
+            for (const done of taken)
+                await store.release(done, proposal.clientId, true);
+            if (taken.length)
+                await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.locks, { blocos: taken });
+            return false;
+        }
+        taken.push(blocoId);
+    }
+    if (taken.length)
+        await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.locks, { blocos: taken });
+    return true;
 }
 async function unlockAi(deps, proposal) {
     const store = deps.editor.locks;
@@ -136,9 +153,15 @@ async function busyBlocks(deps, doc, blockIds, clientId) {
     const names = await deps.names(locks.map((lock) => lock.dono));
     return locks.map((lock) => ({ blocoId: lock.blocoId, rotulo: blockLabel(deps.editor.model, doc, lock.blocoId), nome: names.get(lock.dono) ?? null }));
 }
+/**
+ * Roda o trabalho da proposta no próprio processo. Enquanto planeja, espera ou gera, o servidor renova o sinal das
+ * travas da proposta (a geração pode passar dos 30 s do prazo); pronta, quem mantém é o sinal do navegador de quem pediu.
+ */
 function start(deps, proposal, work) {
     const controller = new AbortController();
     running.set(proposal.id, controller);
+    const locks = deps.editor.locks;
+    const beat = locks ? setInterval(() => void locks.heartbeatProposal(proposal.id, new Date()).catch(() => undefined), ai(deps).lockHeartbeatMs ?? LANDING_LOCK_HEARTBEAT_MS) : null;
     void work(controller.signal)
         .catch(async (error) => {
         if (controller.signal.aborted)
@@ -148,7 +171,11 @@ function start(deps, proposal, work) {
         await update(deps, proposal.id, { status: "erro", mensagem: message }).catch(() => undefined);
         await unlockAi(deps, proposal).catch(() => undefined);
     })
-        .finally(() => running.delete(proposal.id));
+        .finally(() => {
+        if (beat)
+            clearInterval(beat);
+        running.delete(proposal.id);
+    });
 }
 /** Espera de teste: resolve quando a proposta termina de gerar (só para testes). */
 export async function waitLandingAiIdle(id) {
@@ -192,7 +219,12 @@ export async function requestBlockDesign(deps, input, actor) {
     const files = await loadFiles(deps, input.anexos);
     await assertModelReadsFiles(availability.settings, files.binary, new AbortController().signal);
     const proposal = await newProposal(deps, { ...input, tipo: "bloco" }, actor, [item(input.blocoId, blockLabel(deps.editor.model, draft.documento, input.blocoId), "alterar", input.pedido, { status: "gerando", exigeAceite: false })], "gerando");
-    await lockForAi(deps, [input.blocoId], proposal);
+    if (!(await lockForAi(deps, [input.blocoId], proposal))) {
+        // Alguém pegou o elemento entre a conferência e a trava: nada é gerado.
+        const holder = (await busyBlocks(deps, draft.documento, [input.blocoId], input.clientId))[0];
+        await update(deps, proposal.id, { status: "cancelada", mensagem: lockedMessage(holder?.nome ?? null) });
+        throw new DomainError(409, lockedMessage(holder?.nome ?? null), "LOCKED");
+    }
     start(deps, proposal, async (signal) => {
         const result = await designBlock(deps, { doc: draft.documento, block: found.block, pedido: input.pedido, files, signal, subject: input.blocoId });
         const done = "block" in result ? { ...proposal.itens[0], status: "pronto", depois: result.block } : { ...proposal.itens[0], status: "recusado", recusa: result.recusa, alternativa: result.alternativa };
@@ -262,18 +294,22 @@ export async function requestPageDesign(deps, input, actor) {
             return;
         // Espera os elementos existentes ficarem livres (outras pessoas editando).
         const targets = itens.filter((entry) => entry.acao !== "criar").map((entry) => entry.blocoId);
+        // Só gera com TODOS travados: se alguém pegou um elemento entre a conferência e a trava, volta a esperar.
         for (;;) {
             if (signal.aborted)
                 return;
             const busy = await busyBlocks(deps, doc, targets, input.clientId);
             const changed = JSON.stringify(busy) !== JSON.stringify((await options.store.get(proposal.id))?.aguardando ?? []);
-            if (!busy.length)
+            if (!busy.length && (await lockForAi(deps, targets, proposal)))
                 break;
-            if (changed)
+            if (busy.length && changed)
                 await update(deps, proposal.id, { aguardando: busy, status: "aguardando" });
             await new Promise((resolve) => setTimeout(resolve, options.waitMs ?? 2000));
         }
-        await lockForAi(deps, targets, proposal);
+        if (signal.aborted) {
+            await unlockAi(deps, proposal);
+            return;
+        }
         await update(deps, proposal.id, { aguardando: [], status: "gerando", itens: itens.map((entry) => (entry.acao === "remover" ? entry : { ...entry, status: "gerando" })) });
         // Delegação ao Designer de bloco (no máximo 3 ao mesmo tempo), com andamento por elemento.
         const latest = await getLandingDraft(deps, actor.id);
@@ -409,14 +445,17 @@ export async function discardProposalsOf(deps, proposalIds) {
     for (const id of new Set(proposalIds))
         await discardLandingProposal(deps, id, null).catch(() => undefined);
 }
-export async function listOpenProposals(deps) {
+/** Propostas abertas de QUEM PEDIU (pedido e conteúdo proposto não aparecem para as outras pessoas). */
+export async function listOpenProposals(deps, actorId) {
     if (!deps.editor.ai)
         return [];
-    return Promise.all((await deps.editor.ai.store.listOpen()).map((proposal) => toProposalDto(deps, proposal)));
+    const mine = (await deps.editor.ai.store.listOpen()).filter((proposal) => proposal.por === actorId);
+    return Promise.all(mine.map((proposal) => toProposalDto(deps, proposal)));
 }
-export async function getProposal(deps, id) {
+/** Uma proposta, só para quem pediu (para as outras pessoas, 404: nem a existência vaza). */
+export async function getProposal(deps, id, actorId) {
     const proposal = await ai(deps).store.get(id);
-    if (!proposal)
+    if (!proposal || proposal.por !== actorId)
         throw new DomainError(404, "Proposta não encontrada.", "NOT_FOUND");
     return toProposalDto(deps, proposal);
 }

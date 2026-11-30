@@ -95,6 +95,7 @@ describe("ThemeModeDefaultSync", () => {
 
     beforeEach(() => {
         localStorage.clear()
+        document.cookie = `${THEME_MODE_STORAGE_KEY}=; max-age=0; path=/`
         root.dataset.theme = "light"
         root.dataset.themeMode = "light"
         listeners = []
@@ -138,6 +139,15 @@ describe("ThemeModeDefaultSync", () => {
         setSystem(false)
         expect(root.dataset.theme).toBe("light")
         localStorage.setItem(THEME_MODE_STORAGE_KEY, "light")
+        setSystem(true)
+        expect(root.dataset.theme).toBe("light")
+    })
+
+    it('escolha só no cookie (localStorage apagado): não aplica o padrão nem segue o sistema', () => {
+        document.cookie = `${THEME_MODE_STORAGE_KEY}=light; path=/`
+        systemDark = true
+        render(<ThemeModeDefaultSync defaultMode="system" />)
+        expect(root.dataset.theme).toBe("light")
         setSystem(true)
         expect(root.dataset.theme).toBe("light")
     })

@@ -7,7 +7,8 @@
   - Opt-in: `ThemeStore.writeDefaultMode` (e `defaultMode` no `temaServer`) liga a rota `PATCH tema/mode` e os campos
     `modoPadrao`/`modoVersion` em `GET tema/settings`; sem ele, nada muda.
   - Versão otimista própria (`modoVersion`), auditoria e `onThemeChanged`; a versão da cor não muda.
-  - `mode.ts`: `ThemeModePreference`, `resolveInitialThemeMode`, `readStoredThemeMode` e `themeModeScript(storageKey,
+  - A escolha da pessoa vale pelo localStorage ou, sem ele, pelo cookie `tema-modo` (o mesmo que o servidor lê).
+  - `mode.ts`: `ThemeModePreference`, `resolveInitialThemeMode`, `readStoredThemeMode`, `readCookieValue` e `themeModeScript(storageKey,
     defaultMode?)` (sem o segundo parâmetro, o comportamento de antes).
   - `ThemeModeDefaultSync` (`/tema/react`): aplica o padrão no navegador, reaplica quando ele muda e acompanha o
     sistema operacional com "Padrão do sistema".

@@ -27,7 +27,12 @@ export declare const SYSTEM_THEME_MODE_FALLBACK: ThemeMode;
 export declare function resolveInitialThemeMode(stored: string | null | undefined, preference: ThemeModePreference, prefersDark?: boolean): ThemeMode;
 /** Navegador: o sistema operacional prefere o escuro? */
 export declare const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
-/** Navegador: modo guardado (localStorage), ou `null` se a pessoa não escolheu. */
+/** Valor de um cookie numa string `document.cookie` (`null` se ausente). */
+export declare function readCookieValue(cookies: string, name: string): string | null;
+/**
+ * Navegador: modo escolhido pela pessoa, ou `null` se ela não escolheu. Lê o localStorage e, sem ele (apagado ou
+ * bloqueado), o cookie, que o servidor também lê: as duas fontes valem igual.
+ */
 export declare function readStoredThemeMode(storageKey?: string): ThemeMode | null;
 /** Valor do cookie → modo válido; qualquer outra coisa vira o padrão. */
 export declare function resolveThemeMode(value: string | null | undefined, fallback?: ThemeMode): ThemeMode;

@@ -45,11 +45,29 @@ export function resolveInitialThemeMode(stored: string | null | undefined, prefe
 /** Navegador: o sistema operacional prefere o escuro? */
 export const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)"
 
-/** Navegador: modo guardado (localStorage), ou `null` se a pessoa não escolheu. */
+/** Valor de um cookie numa string `document.cookie` (`null` se ausente). */
+export function readCookieValue(cookies: string, name: string): string | null {
+    for (const part of cookies.split(";")) {
+        const [key, ...rest] = part.trim().split("=")
+        if (key === name) return rest.join("=")
+    }
+    return null
+}
+
+/**
+ * Navegador: modo escolhido pela pessoa, ou `null` se ela não escolheu. Lê o localStorage e, sem ele (apagado ou
+ * bloqueado), o cookie, que o servidor também lê: as duas fontes valem igual.
+ */
 export function readStoredThemeMode(storageKey = THEME_MODE_STORAGE_KEY): ThemeMode | null {
     try {
         const value = window.localStorage.getItem(storageKey)
-        return isThemeMode(value) ? value : null
+        if (isThemeMode(value)) return value
+    } catch {
+        // Sem armazenamento: vale o cookie.
+    }
+    try {
+        const cookie = readCookieValue(document.cookie, storageKey)
+        return isThemeMode(cookie) ? cookie : null
     } catch {
         return null
     }
@@ -95,5 +113,7 @@ export function themeModeScript(storageKey = THEME_MODE_STORAGE_KEY, defaultMode
             ? `m=window.matchMedia&&window.matchMedia(${JSON.stringify(SYSTEM_DARK_QUERY)}).matches?"dark":"light";`
             : `m=${JSON.stringify(defaultMode)};`
         : "return;"
-    return `(function(){try{var m=null;try{m=localStorage.getItem(${key});}catch(e){}if(m!=="light"&&m!=="dark"){${fallback}}var r=document.documentElement;r.dataset.themeMode=m;r.dataset.theme=m;r.style.colorScheme=m;}catch(e){}})();`
+    // A escolha da pessoa vem do localStorage ou, sem ele, do cookie (o mesmo que o servidor lê).
+    const cookie = `var c=("; "+document.cookie).split("; "+${key}+"=");if(c.length>1)m=c.pop().split(";")[0];`
+    return `(function(){try{var m=null;try{m=localStorage.getItem(${key});}catch(e){}if(m!=="light"&&m!=="dark"){try{${cookie}}catch(e){}}if(m!=="light"&&m!=="dark"){${fallback}}var r=document.documentElement;r.dataset.themeMode=m;r.dataset.theme=m;r.style.colorScheme=m;}catch(e){}})();`
 }

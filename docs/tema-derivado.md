@@ -47,7 +47,7 @@ Transparências: `bg-primary/15` ou `color-mix(in oklab, var(--primary) 18%, tra
 ## Modo padrão do app (opcional)
 
 Claro, Escuro ou **Padrão do sistema**, escolhido no card "Modo padrão" do Tema. Vale só para quem ainda não escolheu
-no próprio navegador: a escolha da pessoa (`tema-modo`) sempre prevalece.
+no próprio navegador: a escolha da pessoa (`tema-modo`, no localStorage ou, sem ele, no cookie) sempre prevalece.
 
 - Liga com `store.writeDefaultMode(modo, expectedVersion, actorId)` no `temaServer` (e `defaultMode`, o de fábrica).
   Sem ele, a rota e o card não existem e `GET tema/settings` não traz `modoPadrao`/`modoVersion`.

@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isThemeModePreference, resolveInitialThemeMode, themeModeScript, THEME_MODE_STORAGE_KEY } from '@nandobfer/integracoes/modules/integrations/tema'
+import { isThemeModePreference, readStoredThemeMode, resolveInitialThemeMode, themeModeScript, THEME_MODE_STORAGE_KEY } from '@nandobfer/integracoes/modules/integrations/tema'
 
 /** Modo padrão do app (`/tema`): resolução do modo inicial e o script do `<head>`. */
 
@@ -36,6 +36,7 @@ describe('themeModeScript', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    document.cookie = `${THEME_MODE_STORAGE_KEY}=; max-age=0; path=/`
     root.removeAttribute('data-theme')
     root.removeAttribute('data-theme-mode')
     root.style.colorScheme = ''
@@ -58,6 +59,27 @@ describe('themeModeScript', () => {
     localStorage.setItem(THEME_MODE_STORAGE_KEY, 'light')
     run(themeModeScript(THEME_MODE_STORAGE_KEY, 'dark'))
     expect(root.dataset.theme).toBe('light')
+  })
+
+  it('escolha só no cookie (localStorage apagado ou bloqueado) vence o padrão', () => {
+    mockSystem(false)
+    document.cookie = `${THEME_MODE_STORAGE_KEY}=dark; path=/`
+    run(themeModeScript(THEME_MODE_STORAGE_KEY, 'light'))
+    expect(root.dataset.theme).toBe('dark')
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('bloqueado')
+    })
+    root.dataset.theme = 'light'
+    run(themeModeScript(THEME_MODE_STORAGE_KEY, 'system'))
+    expect(root.dataset.theme).toBe('dark')
+  })
+
+  it('readStoredThemeMode: localStorage e, sem ele, o cookie', () => {
+    expect(readStoredThemeMode()).toBeNull()
+    document.cookie = `${THEME_MODE_STORAGE_KEY}=dark; path=/`
+    expect(readStoredThemeMode()).toBe('dark')
+    localStorage.setItem(THEME_MODE_STORAGE_KEY, 'light')
+    expect(readStoredThemeMode()).toBe('light')
   })
 
   it('com "system": segue o sistema operacional', () => {

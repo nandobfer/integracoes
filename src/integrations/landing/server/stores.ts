@@ -5,6 +5,8 @@ import type { LandingCssStore } from "./css"
 import type { LandingDraftStore, StoredLandingDraft } from "./editor"
 import type { LandingLockStore, StoredLandingLock } from "./locks"
 import type { LandingFileStore, StoredLandingFile } from "./files"
+import type { LandingAiStore, StoredLandingAiProposal } from "./ai"
+import type { LandingAiConversationMessage, LandingAiProposalStatus } from "../editor-contract"
 
 /**
  * Armazenamentos padrão do editor da Landing Page em Mongoose (SOMENTE servidor): o rascunho único
@@ -72,7 +74,35 @@ const FileSchema = new Schema<StoredLandingFile>(
     { collection: "landing_files", versionKey: false },
 )
 
+const ProposalSchema = new Schema<StoredLandingAiProposal>(
+    {
+        id: { type: String, required: true, unique: true },
+        tipo: { type: String, required: true },
+        status: { type: String, required: true },
+        pedido: { type: String, required: true },
+        por: { type: String, required: true },
+        clientId: { type: String, required: true },
+        mensagem: { type: String, default: null },
+        aguardando: { type: Schema.Types.Mixed, default: [] },
+        itens: { type: Schema.Types.Mixed, default: [] },
+        avisos: { type: [String], default: [] },
+        anexos: { type: [String], default: [] },
+        aplicado: { type: Schema.Types.Mixed, default: [] },
+        criadoEm: { type: Date, required: true },
+        atualizadoEm: { type: Date, required: true },
+    },
+    { collection: "landing_ai_proposals", versionKey: false, minimize: false },
+)
+
+interface ConversationDoc {
+    por: string
+    mensagens: LandingAiConversationMessage[]
+}
+const ConversationSchema = new Schema<ConversationDoc>({ por: { type: String, required: true, unique: true }, mensagens: { type: Schema.Types.Mixed, default: [] } }, { collection: "landing_ai_conversations", versionKey: false, minimize: false })
+
 if (process.env.NODE_ENV === "development") {
+    delete mongoose.models.LandingAiProposal
+    delete mongoose.models.LandingAiConversation
     delete mongoose.models.LandingFile
     delete mongoose.models.LandingDraft
     delete mongoose.models.LandingCss
@@ -82,6 +112,8 @@ if (process.env.NODE_ENV === "development") {
 export const LandingDraftModel: Model<DraftDoc> = (mongoose.models.LandingDraft as Model<DraftDoc>) || mongoose.model<DraftDoc>("LandingDraft", DraftSchema)
 export const LandingLockModel: Model<StoredLandingLock> = (mongoose.models.LandingLock as Model<StoredLandingLock>) || mongoose.model<StoredLandingLock>("LandingLock", LockSchema)
 export const LandingFileModel: Model<StoredLandingFile> = (mongoose.models.LandingFile as Model<StoredLandingFile>) || mongoose.model<StoredLandingFile>("LandingFile", FileSchema)
+export const LandingAiProposalModel: Model<StoredLandingAiProposal> = (mongoose.models.LandingAiProposal as Model<StoredLandingAiProposal>) || mongoose.model<StoredLandingAiProposal>("LandingAiProposal", ProposalSchema)
+export const LandingAiConversationModel: Model<ConversationDoc> = (mongoose.models.LandingAiConversation as Model<ConversationDoc>) || mongoose.model<ConversationDoc>("LandingAiConversation", ConversationSchema)
 export const LandingCssModel: Model<CssDoc> = (mongoose.models.LandingCss as Model<CssDoc>) || mongoose.model<CssDoc>("LandingCss", CssSchema)
 
 const isDuplicateKey = (error: unknown) => (error as { code?: unknown } | null)?.code === 11000
@@ -157,9 +189,9 @@ export function mongooseLandingLockStore(): LandingLockStore {
             await dbConnect()
             await LandingLockModel.updateMany({ clientId }, { $set: interacao ? { sinalEm: now, interacaoEm: now } : { sinalEm: now } })
         },
-        async release(blocoId, clientId) {
+        async release(blocoId, clientId, includeAi) {
             await dbConnect()
-            return (await LandingLockModel.deleteOne({ blocoId, clientId })).deletedCount === 1
+            return (await LandingLockModel.deleteOne({ blocoId, clientId, ...(includeAi ? {} : { motivo: { $ne: "ia" as const } }) })).deletedCount === 1
         },
         async releaseExpired(before) {
             await dbConnect()
@@ -185,6 +217,46 @@ export function mongooseLandingFileStore(content: Pick<LandingFileStore, "put" |
             if (!found) return null
             const { _id: _ignored, ...rest } = found
             return rest
+        },
+    }
+}
+
+const OPEN_STATUSES: LandingAiProposalStatus[] = ["planejando", "aguardando", "gerando", "pronta", "aplicada"]
+const CONVERSATION_MAX = 100
+
+/** Propostas e conversas dos agentes (`landing_ai_proposals`, `landing_ai_conversations`). */
+export function mongooseLandingAiStore(): LandingAiStore {
+    const strip = <T>(doc: (T & { _id?: unknown }) | null): T | null => {
+        if (!doc) return null
+        const { _id: _ignored, ...rest } = doc
+        return rest as T
+    }
+    return {
+        async create(proposal) {
+            await dbConnect()
+            await LandingAiProposalModel.create(proposal)
+        },
+        async get(id) {
+            await dbConnect()
+            return strip(await LandingAiProposalModel.findOne({ id }).lean<StoredLandingAiProposal & { _id?: unknown }>())
+        },
+        async update(id, patch) {
+            await dbConnect()
+            await LandingAiProposalModel.updateOne({ id }, { $set: patch })
+        },
+        async listOpen() {
+            await dbConnect()
+            const since = new Date(Date.now() - 24 * 60 * 60_000)
+            const docs = await LandingAiProposalModel.find({ status: { $in: OPEN_STATUSES }, atualizadoEm: { $gte: since } }).sort({ criadoEm: -1 }).limit(50).lean<(StoredLandingAiProposal & { _id?: unknown })[]>()
+            return docs.map((doc) => strip(doc)!)
+        },
+        async getConversation(por) {
+            await dbConnect()
+            return (await LandingAiConversationModel.findOne({ por }).lean<ConversationDoc>())?.mensagens ?? []
+        },
+        async appendConversation(por, messages) {
+            await dbConnect()
+            await LandingAiConversationModel.updateOne({ por }, { $push: { mensagens: { $each: messages, $slice: -CONVERSATION_MAX } } }, { upsert: true })
         },
     }
 }

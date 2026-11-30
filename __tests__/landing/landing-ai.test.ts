@@ -1,0 +1,302 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * Agentes de IA do editor da Landing Page (modelo SEMPRE simulado): Designer de bloco (proposta validada, recusa,
+ * aplicar recalculado sobre o rascunho atual, travas da IA) e Designer da página (plano, espera pelos elementos
+ * ocupados, delegação, aceite individual de blocos já gerados pela IA, desfazer com bloco alterado depois).
+ */
+
+const mocks = vi.hoisted(() => ({ audit: vi.fn(async (_entry: unknown) => undefined), trigger: vi.fn(async (_channel: string, _event: string, _payload: unknown) => undefined) }))
+
+vi.mock('@nandobfer/integracoes/modules/server/services', async (original) => ({
+  ...(await original<typeof import('@nandobfer/integracoes/modules/server/services')>()),
+  recordAudit: mocks.audit,
+  loggerFor: () => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+}))
+vi.mock('@nandobfer/integracoes/modules/server/runtime', async (original) => ({
+  ...(await original<typeof import('@nandobfer/integracoes/modules/server/runtime')>()),
+  hasRuntime: () => true,
+  runtime: () => ({ realtime: { trigger: mocks.trigger } }),
+}))
+
+import type { LandingAiAgentSettings, LandingDocument } from '@nandobfer/integracoes/modules/integrations/landing'
+import {
+  landingEditorContentOptions,
+  landingServer,
+  releaseExpiredLandingEditorLocks,
+  waitLandingAiIdle,
+  type LandingAiGenerateInput,
+  type LandingAiStore,
+  type LandingLockStore,
+  type StoredLandingAiProposal,
+  type StoredLandingDraft,
+  type StoredLandingLock,
+} from '@nandobfer/integracoes/modules/integrations/landing/server'
+import { factory, testModel } from './fixtures'
+
+let draft: (Omit<StoredLandingDraft, "documento"> & { documento: LandingDocument }) | null
+let locks: StoredLandingLock[]
+let proposals: Map<string, StoredLandingAiProposal>
+let conversation: { papel: string; texto: string }[]
+let settings: LandingAiAgentSettings
+let answers: ((input: LandingAiGenerateInput) => string | Promise<string>)[]
+const prompts: LandingAiGenerateInput[] = []
+
+const enabled: LandingAiAgentSettings = { enabled: true, provider: 'anthropic', model: 'claude', agent: null, variant: null, temperature: null, maxOutputTokens: null, fallbacks: [], instrucoes: '' }
+
+const expired = (lock: StoredLandingLock, before: { sinal: Date; interacao: Date }) => lock.sinalEm < before.sinal || (lock.motivo !== 'ia' && lock.interacaoEm < before.interacao)
+const lockStore: LandingLockStore = {
+  list: async () => locks.map((lock) => ({ ...lock })),
+  acquire: async (lock, before) => {
+    const current = locks.find((item) => item.blocoId === lock.blocoId)
+    if (current && current.clientId !== lock.clientId && !expired(current, before)) return false
+    locks = [...locks.filter((item) => item.blocoId !== lock.blocoId), lock]
+    return true
+  },
+  heartbeat: async () => undefined,
+  release: async (blocoId, clientId, includeAi) => {
+    const before = locks.length
+    locks = locks.filter((item) => !(item.blocoId === blocoId && item.clientId === clientId && (includeAi || item.motivo !== 'ia')))
+    return locks.length !== before
+  },
+  releaseExpired: async (before) => {
+    const gone = locks.filter((lock) => expired(lock, before)).map((lock) => lock.blocoId)
+    locks = locks.filter((lock) => !expired(lock, before))
+    return gone
+  },
+}
+
+const aiStore: LandingAiStore = {
+  create: async (proposal) => void proposals.set(proposal.id, structuredClone(proposal)),
+  get: async (id) => structuredClone(proposals.get(id) ?? null),
+  update: async (id, patch) => void proposals.set(id, { ...proposals.get(id)!, ...structuredClone(patch) }),
+  listOpen: async () => [...proposals.values()],
+  getConversation: async () => conversation as never,
+  appendConversation: async (_por, messages) => void conversation.push(...messages),
+}
+
+const adapter = () =>
+  landingServer<LandingDocument>({
+    store: { list: async () => [], find: async () => null, create: async () => true },
+    ...landingEditorContentOptions(testModel()),
+    publisherNames: async (ids) => new Map(ids.map((id) => [id, `Pessoa ${id}`])),
+    editor: {
+      model: testModel(),
+      drafts: {
+        get: async () => (draft ? structuredClone(draft) : null),
+        create: async (record) => {
+          if (draft) return false
+          draft = structuredClone(record) as unknown as typeof draft
+          return true
+        },
+        replace: async (expected, record) => {
+          if (!draft || draft.revisao !== expected) return false
+          draft = structuredClone(record) as unknown as typeof draft
+          return true
+        },
+      },
+      abilities: async () => ({ ver: true, editar: true, ia: true, publicar: true }),
+      locks: lockStore,
+      ai: {
+        store: aiStore,
+        loadSettings: async () => ({ settings, isDefault: false }),
+        generate: async (input) => {
+          prompts.push(input)
+          const next = answers.shift()
+          if (!next) throw new Error('sem resposta simulada')
+          return next(input)
+        },
+        readFile: async (id) => (id === 'a'.repeat(32) ? { nome: 'foto.png', tipo: 'image/png', data: new Uint8Array([1]) } : id === 'b'.repeat(32) ? { nome: 'notas.txt', tipo: 'text/plain', data: new TextEncoder().encode('Público: RH') } : null),
+        waitMs: 5,
+      },
+    },
+  })
+
+const call = async (method: string, routePath: string, body?: unknown, params: Record<string, string> = {}) => {
+  const pattern = routePath.split('?')[0].replace(/[a-f0-9]{32}/, ':id')
+  const found = adapter().routes!.find((item) => item.method === method && item.path === pattern)
+  if (!found) throw new Error(`rota ${method} ${pattern} não existe`)
+  const request = new Request(`http://app/api/integrations/${routePath}`, { method, ...(body ? { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : {}) })
+  const response = await found.handler({ request, params: { id: /[a-f0-9]{32}/.exec(routePath)?.[0] ?? '', ...params }, actor: { id: 'u1' } })
+  return { status: response.status, body: await response.json() }
+}
+
+const titleBlock = (texto: string, extra: Record<string, unknown> = {}) => JSON.stringify({ bloco: { ...factory().secoes[1].blocos[0], conteudo: { texto, nivel: 'h2' }, ...extra } })
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  draft = null
+  locks = []
+  proposals = new Map()
+  conversation = []
+  settings = enabled
+  answers = []
+  prompts.length = 0
+  await call('GET', 'landing/draft')
+})
+
+const blockRequest = (extra: Record<string, unknown> = {}) => call('POST', 'landing/ai/block', { blocoId: 'inicio-titulo', pedido: 'Título mais acolhedor', anexos: [], clientId: 'sessao-a1', ...extra })
+
+describe('Designer de bloco', () => {
+  it('gera a proposta com o tipo, o schema, a página e os tokens; trava o elemento para a IA; aplicar entra no rascunho como IA', async () => {
+    answers.push(() => titleBlock('Bem-vindo à Monnalisa'))
+    const started = await blockRequest()
+    expect(started.status).toBe(202)
+    expect(locks).toMatchObject([{ blocoId: 'inicio-titulo', motivo: 'ia', propostaId: started.body.data.id }])
+    await waitLandingAiIdle(started.body.data.id)
+    const prompt = JSON.parse(prompts[0].prompt)
+    expect(prompt).toMatchObject({ pedido: 'Título mais acolhedor', tipo: { id: 'titulo' }, blocoAtual: { id: 'inicio-titulo' }, secao: { id: 'inicio' } })
+    expect(prompt.tokens.espacamentos.length).toBeGreaterThan(0)
+    expect(prompts[0].agentKey).toBe('landing-block-designer')
+    expect(proposals.get(started.body.data.id)).toMatchObject({ status: 'pronta', itens: [{ status: 'pronto', depois: { conteudo: { texto: 'Bem-vindo à Monnalisa' }, origem: 'ia' } }] })
+    // Uma pessoa não pega o elemento enquanto a IA trabalha.
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-b1' })).status).toBe(409)
+
+    const applied = await call('POST', `landing/ai/proposals/${started.body.data.id}/apply`, { itens: null, clientId: 'sessao-a1' })
+    expect(applied.status).toBe(200)
+    const block = draft!.documento.secoes[1].blocos[0]
+    expect(block).toMatchObject({ origem: 'ia', conteudo: { texto: 'Bem-vindo à Monnalisa' } })
+    expect(draft!.historico.at(-1)).toMatchObject({ acao: 'ia', pedido: 'Título mais acolhedor' })
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ acao: 'APLICAR_IA' }))
+    expect(locks).toEqual([])
+  })
+
+  it('aplicar recalcula sobre o rascunho ATUAL: o que outra pessoa mudou em outro bloco depois do pedido continua', async () => {
+    answers.push(() => titleBlock('Novo título'))
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    await call('PATCH', 'landing/draft', { revisao: draft!.revisao, clientId: 'sessao-b1', ops: [{ op: 'set-field', bloco: 'inicio-texto', campo: 'texto', valor: 'Mudado por outra pessoa' }], confirmar: true })
+    await call('POST', `landing/ai/proposals/${started.body.data.id}/apply`, { itens: null, clientId: 'sessao-a1' })
+    expect(draft!.documento.secoes[1].blocos.map((block) => block.conteudo.texto)).toEqual(['Novo título', 'Mudado por outra pessoa'])
+  })
+
+  it('resposta que troca o tipo, sai do schema ou traz script: recusada, nada entra no rascunho e a trava sai', async () => {
+    for (const bad of [JSON.stringify({ bloco: { tipo: 'cartoes' } }), titleBlock('x'.repeat(5000)), JSON.stringify({ bloco: { tipo: 'slot', conteudo: { nome: 's', html: '<p onclick="x()">oi</p>' } } }), 'sem json']) {
+      answers.push(() => bad)
+      const before = draft!.revisao
+      const started = await blockRequest()
+      await waitLandingAiIdle(started.body.data.id)
+      expect(proposals.get(started.body.data.id)!.status).toBe('erro')
+      expect(proposals.get(started.body.data.id)!.mensagem).toBeTruthy()
+      expect(draft!.revisao).toBe(before)
+      expect(locks).toEqual([])
+    }
+  })
+
+  it('recusa explicada: mostra o motivo e a alternativa, sem proposta para aplicar', async () => {
+    answers.push(() => JSON.stringify({ recusa: 'Imagens não cabem num título', alternativa: 'Transformar em slot' }))
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    expect(proposals.get(started.body.data.id)).toMatchObject({ status: 'erro', mensagem: 'Imagens não cabem num título', itens: [{ status: 'recusado', alternativa: 'Transformar em slot' }] })
+    expect((await call('POST', `landing/ai/proposals/${started.body.data.id}/apply`, { itens: null, clientId: 'sessao-a1' })).status).toBe(409)
+  })
+
+  it('agente desligado, elemento ocupado, anexo de texto e modelo que não lê imagem', async () => {
+    settings = { ...enabled, enabled: false }
+    expect(await blockRequest()).toMatchObject({ status: 409, body: { error: 'O Designer de bloco está desligado em Integrações › Agentes.' } })
+    settings = enabled
+    await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-b1' })
+    expect((await blockRequest()).body.error).toBe('Pessoa u1 está editando este elemento. Aguarde a liberação.')
+    locks = []
+    settings = { ...enabled, provider: 'deepseek' }
+    expect(await blockRequest({ anexos: ['a'.repeat(32)] })).toMatchObject({ status: 400, body: { code: 'AI_MODEL_NO_IMAGES' } })
+    settings = enabled
+    answers.push(() => titleBlock('Para o RH'))
+    const started = await blockRequest({ anexos: ['b'.repeat(32), 'a'.repeat(32)] })
+    await waitLandingAiIdle(started.body.data.id)
+    expect(JSON.parse(prompts[0].prompt).anexosDeTexto).toEqual([{ nome: 'notas.txt', texto: 'Público: RH' }])
+    expect(prompts[0].files.map((file) => file.nome)).toEqual(['foto.png'])
+    expect((await blockRequest({ anexos: ['c'.repeat(32)] })).status).toBe(404)
+  })
+
+  it('quem pediu perdeu a conexão: a trava da IA vence e a proposta é descartada', async () => {
+    answers.push(() => titleBlock('Novo'))
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    locks[0].sinalEm = new Date(Date.now() - 31_000)
+    expect(await releaseExpiredLandingEditorLocks()).toEqual(['inicio-titulo'])
+    expect(proposals.get(started.body.data.id)!.status).toBe('descartada')
+  })
+})
+
+describe('Designer da página', () => {
+  const plan = (extra: Record<string, unknown> = {}) => JSON.stringify({ resposta: 'Vou deixar o início mais acolhedor.', alterar: [{ blocoId: 'inicio-titulo', instrucao: 'Título acolhedor' }, { blocoId: 'inicio-texto', instrucao: 'Texto curto' }], criar: [], remover: [], ...extra })
+
+  it('planeja, espera o elemento ocupado (com o nome), trava todos, delega e aceita tudo', async () => {
+    await call('POST', 'landing/locks', { blocoId: 'inicio-texto', clientId: 'sessao-b1' })
+    answers.push(() => plan())
+    answers.push(() => titleBlock('Acolhedor'))
+    answers.push(() => JSON.stringify({ bloco: { ...factory().secoes[1].blocos[1], conteudo: { texto: 'Curto' } } }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Deixe o início mais acolhedor', anexos: [], clientId: 'sessao-a1' })
+    expect(started.status).toBe(202)
+    const id = started.body.data.id
+    await vi.waitFor(() => expect(proposals.get(id)!.aguardando).toEqual([{ blocoId: 'inicio-texto', rotulo: expect.any(String), nome: 'Pessoa u1' }]))
+    expect(proposals.get(id)!.status).toBe('aguardando')
+    await call('POST', 'landing/locks/release', { blocoId: 'inicio-texto', clientId: 'sessao-b1' })
+    await waitLandingAiIdle(id)
+    expect(proposals.get(id)).toMatchObject({ status: 'pronta', mensagem: 'Vou deixar o início mais acolhedor.' })
+    expect(proposals.get(id)!.itens.map((item) => item.status)).toEqual(['pronto', 'pronto'])
+    expect(locks.map((lock) => lock.blocoId).sort()).toEqual(['inicio-texto', 'inicio-titulo'])
+    expect(conversation.map((message) => message.papel)).toEqual(['pessoa', 'ia'])
+    await call('POST', `landing/ai/proposals/${id}/apply`, { itens: null, clientId: 'sessao-a1' })
+    expect(draft!.documento.secoes[1].blocos.map((block) => block.conteudo.texto)).toEqual(['Acolhedor', 'Curto'])
+    expect(locks).toEqual([])
+  })
+
+  it('cancelar a espera solta tudo e nada é gerado', async () => {
+    await call('POST', 'landing/locks', { blocoId: 'inicio-texto', clientId: 'sessao-b1' })
+    answers.push(() => plan())
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Mude o início', anexos: [], clientId: 'sessao-a1' })
+    await vi.waitFor(() => expect(proposals.get(started.body.data.id)!.status).toBe('aguardando'))
+    await call('POST', `landing/ai/proposals/${started.body.data.id}/discard?motivo=cancelada`, {})
+    await waitLandingAiIdle(started.body.data.id)
+    expect(proposals.get(started.body.data.id)!.status).toBe('cancelada')
+    expect(prompts).toHaveLength(1)
+    expect(locks.map((lock) => lock.clientId)).toEqual(['sessao-b1'])
+  })
+
+  it('bloco já gerado pela IA só entra se o pedido o citar, e com aceite individual', async () => {
+    draft!.documento.secoes[1].blocos[1].origem = 'ia'
+    answers.push(() => plan())
+    answers.push(() => titleBlock('Acolhedor'))
+    const quiet = await call('POST', 'landing/ai/page', { pedido: 'Melhore a página', anexos: [], clientId: 'sessao-a1' })
+    await waitLandingAiIdle(quiet.body.data.id)
+    expect(proposals.get(quiet.body.data.id)!.itens.map((item) => item.blocoId)).toEqual(['inicio-titulo'])
+    await call('POST', `landing/ai/proposals/${quiet.body.data.id}/discard`, {})
+
+    answers.push(() => plan())
+    answers.push(() => titleBlock('Acolhedor'))
+    answers.push(() => JSON.stringify({ bloco: { ...factory().secoes[1].blocos[1], conteudo: { texto: 'Curto' } } }))
+    const cited = await call('POST', 'landing/ai/page', { pedido: 'Mude o inicio-texto também', anexos: [], clientId: 'sessao-a1' })
+    await waitLandingAiIdle(cited.body.data.id)
+    expect(proposals.get(cited.body.data.id)!.itens.find((item) => item.blocoId === 'inicio-texto')).toMatchObject({ exigeAceite: true, status: 'pronto' })
+    // "Aceitar tudo" não leva o bloco que exige aceite individual.
+    await call('POST', `landing/ai/proposals/${cited.body.data.id}/apply`, { itens: null, clientId: 'sessao-a1' })
+    expect(draft!.documento.secoes[1].blocos.map((block) => block.conteudo.texto)).toEqual(['Acolhedor', 'Bem-vindo'])
+  })
+
+  it('mínimo da lista protegido: elemento que esvazia os cartões é recusado e nada entra no rascunho', async () => {
+    answers.push(() => JSON.stringify({ resposta: 'Tiro os cartões', alterar: [{ blocoId: 'recursos-cartoes', instrucao: 'sem cartões' }], criar: [], remover: [] }))
+    answers.push(() => JSON.stringify({ bloco: { ...factory().secoes[2].blocos[0], conteudo: { itens: [] } } }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Tire os cartões', anexos: [], clientId: 'sessao-a1' })
+    await waitLandingAiIdle(started.body.data.id)
+    expect(proposals.get(started.body.data.id)!.itens).toMatchObject([{ blocoId: 'recursos-cartoes', status: 'erro', erro: expect.stringContaining('regras do editor') }])
+    const before = structuredClone(draft!.documento)
+    expect((await call('POST', `landing/ai/proposals/${started.body.data.id}/apply`, { itens: null, clientId: 'sessao-a1' })).status).toBe(400)
+    expect(draft!.documento).toEqual(before)
+  })
+
+  it('desfazer a proposta volta os blocos; o que alguém mudou depois é pulado com aviso', async () => {
+    answers.push(() => plan())
+    answers.push(() => titleBlock('Acolhedor'))
+    answers.push(() => JSON.stringify({ bloco: { ...factory().secoes[1].blocos[1], conteudo: { texto: 'Curto' } } }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Mude o início', anexos: [], clientId: 'sessao-a1' })
+    await waitLandingAiIdle(started.body.data.id)
+    await call('POST', `landing/ai/proposals/${started.body.data.id}/apply`, { itens: null, clientId: 'sessao-a1' })
+    await call('PATCH', 'landing/draft', { revisao: draft!.revisao, clientId: 'sessao-b1', ops: [{ op: 'set-field', bloco: 'inicio-texto', campo: 'texto', valor: 'Alterado depois' }], confirmar: true })
+    const undone = await call('POST', `landing/ai/proposals/${started.body.data.id}/undo`, { clientId: 'sessao-a1' })
+    expect(undone.status).toBe(200)
+    expect(draft!.documento.secoes[1].blocos.map((block) => block.conteudo.texto)).toEqual(['Olá', 'Alterado depois'])
+    expect(undone.body.data.avisos).toEqual([expect.stringContaining('foi alterado depois')])
+  })
+})

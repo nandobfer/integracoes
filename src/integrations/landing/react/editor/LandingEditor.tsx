@@ -6,6 +6,9 @@ import type { LandingBlock } from "../../document/model"
 import { findBlock } from "../../document/rules"
 import { BlockLibrary, type LibraryTarget } from "./BlockLibrary"
 import { parseDropId, StructureLayer } from "./StructureLayer"
+import { BlockAiPopover, LandingAiContext, type BlockAiTarget } from "./ai/BlockAiPopover"
+import { ProposalBar } from "./ai/ProposalBar"
+import { previewProposal, useLandingAi } from "./ai/useLandingAi"
 import { ErrorState } from "../../../../react/feedback/ErrorState"
 import { apiErrorMessage } from "../../../../react/runtime"
 import { Skeleton } from "../../../../react/ui/skeleton"
@@ -183,6 +186,20 @@ function EditorLayout() {
     }, [])
 
     const [library, setLibrary] = useState<LibraryTarget>(null)
+    const ai = useLandingAi(editor.canEdit && editor.abilities.ia, editor.collab.clientId)
+    const [aiTarget, setAiTarget] = useState<BlockAiTarget | null>(null)
+    const [aiChosen, setAiChosen] = useState<Set<string>>(new Set())
+    const pageProposal = ai.pageProposal
+    // Ao chegar uma proposta da página pronta, marca o que entra no "Aceitar tudo" (os que exigem aceite ficam de fora).
+    const readyKey = pageProposal?.status === "pronta" ? pageProposal.id : null
+    useEffect(() => {
+        if (!readyKey || !pageProposal) return
+        setAiChosen(new Set(pageProposal.itens.filter((item) => item.status === "pronto" && !item.exigeAceite).map((item) => item.blocoId)))
+        // Só quando muda a proposta pronta.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [readyKey])
+    /** A prévia mostra a proposta pronta (bloco ou página, só os itens marcados); nada é gravado até aplicar. */
+    const shownDoc = ai.blockProposal?.status === "pronta" ? previewProposal(editor.doc, ai.blockProposal) : pageProposal?.status === "pronta" ? previewProposal(editor.doc, pageProposal, aiChosen) : editor.doc
     const [dragging, setDragging] = useState<LandingBlock | null>(null)
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
     const onDragStart = (event: DragStartEvent) => setDragging(findBlock(editor.doc, String(event.active.id))?.block ?? null)
@@ -200,6 +217,7 @@ function EditorLayout() {
     const others = editor.collab.members.filter((member) => member.id !== editor.collab.me).map((member) => member.nome)
 
     return (
+        <LandingAiContext.Provider value={ai}>
         <div className={cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border")} data-testid="landing-editor">
             <Toolbar scale={scale} fullscreen={fullscreen} onFullscreen={() => setFullscreen((value) => !value)} onPublish={() => setPublishing(true)} onDiscard={() => setDiscarding(true)} presence={<PresenceAvatars />} />
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -215,7 +233,7 @@ function EditorLayout() {
                         label={editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente"}
                     >
                         <LandingEditorBridgeContext.Provider value={editor.bridge}>
-                            <LandingDocumentView model={editor.model} view={editor.options.view} document={editor.doc} context={editor.previewContext} />
+                            <LandingDocumentView model={editor.model} view={editor.options.view} document={shownDoc} context={editor.previewContext} />
                         </LandingEditorBridgeContext.Provider>
                         <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
                             <EditorOverlay rects={rects} hover={hover} scale={scale} onOpenMenu={openMenu} />
@@ -224,6 +242,7 @@ function EditorLayout() {
                         </DndContext>
                         <RemoteLayer rects={rects} scale={scale} />
                     </PreviewFrame>
+                    <ProposalBar />
                     {!frameDoc && (
                         <div className="absolute inset-0 bg-background">
                             <LandingPreviewSkeleton />
@@ -231,14 +250,16 @@ function EditorLayout() {
                     )}
                 </div>
                 <div className="h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96">
-                    <SidePanel />
+                    <SidePanel aiChosen={aiChosen} onAiChosen={setAiChosen} />
                 </div>
             </div>
-            <ElementMenu target={menu} onClose={() => setMenu(null)} />
+            <ElementMenu target={menu} onClose={() => setMenu(null)} onAskAi={(blockId, point) => setAiTarget({ blockId, point })} />
+            <BlockAiPopover target={aiTarget} onClose={() => setAiTarget(null)} />
             <BlockLibrary target={library} onClose={() => setLibrary(null)} />
             {editor.canEdit && <PublishDialog open={publishing} onOpenChange={setPublishing} others={others} />}
             {editor.canEdit && <DiscardDialog open={discarding} onOpenChange={setDiscarding} others={others} />}
         </div>
+        </LandingAiContext.Provider>
     )
 }
 

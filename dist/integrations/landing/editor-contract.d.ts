@@ -187,3 +187,40 @@ export declare const landingEditorPublishSchema: z.ZodObject<{
 }, z.core.$strict>;
 export declare const LANDING_DRAFT_CHANGED_MESSAGE = "O rascunho mudou enquanto voc\u00EA revisava. Confira a pr\u00E9via e publique de novo.";
 export declare const LANDING_CSS_FAILED_MESSAGE = "N\u00E3o foi poss\u00EDvel gerar o estilo da p\u00E1gina. Revise as classes dos slots e tente de novo.";
+/** Trava vence com 30 s sem sinal (sinal a cada 10 s) ou 5 min sem interação. */
+export declare const LANDING_LOCK_SIGNAL_MS = 30000;
+export declare const LANDING_LOCK_HEARTBEAT_MS = 10000;
+export declare const LANDING_LOCK_IDLE_MS: number;
+export type LandingLockReason = "pessoa" | "ia";
+export interface LandingLockDto {
+    blocoId: string;
+    dono: string;
+    donoNome: string | null;
+    clientId: string;
+    motivo: LandingLockReason;
+    propostaId: string | null;
+}
+export declare const landingLockSchema: z.ZodObject<{
+    blocoId: z.ZodString;
+    clientId: z.ZodString;
+}, z.core.$strict>;
+export declare const landingHeartbeatSchema: z.ZodObject<{
+    clientId: z.ZodString;
+    interacao: z.ZodBoolean;
+}, z.core.$strict>;
+/** Client event do cursor: posição na PÁGINA (px), no modo da prévia de quem envia. Validado ao receber. */
+export declare const landingCursorEventSchema: z.ZodObject<{
+    x: z.ZodNumber;
+    y: z.ZodNumber;
+    modo: z.ZodEnum<{
+        desktop: "desktop";
+        celular: "celular";
+    }>;
+}, z.core.$strict>;
+/** Client event da seleção: o elemento selecionado (ou nenhum). */
+export declare const landingSelectionEventSchema: z.ZodObject<{
+    blocoId: z.ZodNullable<z.ZodString>;
+    secaoId: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
+/** No máximo 10 client events por segundo (cursor e seleção). */
+export declare const LANDING_CLIENT_EVENT_INTERVAL_MS = 100;

@@ -45,3 +45,18 @@ export const landingEditorPublishSchema = z.strictObject({
 });
 export const LANDING_DRAFT_CHANGED_MESSAGE = "O rascunho mudou enquanto você revisava. Confira a prévia e publique de novo.";
 export const LANDING_CSS_FAILED_MESSAGE = "Não foi possível gerar o estilo da página. Revise as classes dos slots e tente de novo.";
+// ── Travas ───────────────────────────────────────────────────────────────────
+/** Trava vence com 30 s sem sinal (sinal a cada 10 s) ou 5 min sem interação. */
+export const LANDING_LOCK_SIGNAL_MS = 30_000;
+export const LANDING_LOCK_HEARTBEAT_MS = 10_000;
+export const LANDING_LOCK_IDLE_MS = 5 * 60_000;
+const lockBlockId = z.string({ error: "Elemento inválido" }).regex(/^[A-Za-z0-9_-]{2,60}$/, "Elemento inválido");
+const lockClientId = z.string({ error: "Sessão do editor inválida" }).regex(LANDING_CLIENT_ID_PATTERN, "Sessão do editor inválida");
+export const landingLockSchema = z.strictObject({ blocoId: lockBlockId, clientId: lockClientId });
+export const landingHeartbeatSchema = z.strictObject({ clientId: lockClientId, interacao: z.boolean({ error: "Informe se houve interação" }) });
+/** Client event do cursor: posição na PÁGINA (px), no modo da prévia de quem envia. Validado ao receber. */
+export const landingCursorEventSchema = z.strictObject({ x: z.number().finite().min(0).max(20000), y: z.number().finite().min(0).max(200000), modo: z.enum(["desktop", "celular"]) });
+/** Client event da seleção: o elemento selecionado (ou nenhum). */
+export const landingSelectionEventSchema = z.strictObject({ blocoId: lockBlockId.nullable(), secaoId: lockBlockId.nullable() });
+/** No máximo 10 client events por segundo (cursor e seleção). */
+export const LANDING_CLIENT_EVENT_INTERVAL_MS = 100;

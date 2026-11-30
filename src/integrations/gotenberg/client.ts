@@ -69,6 +69,28 @@ export function convertHtml(html: string, fields: GotenbergFormFields = {}, sign
     return post(GOTENBERG_PDF_ROUTE, html, fields, signal)
 }
 
+export const GOTENBERG_OFFICE_ROUTE = "/forms/libreoffice/convert"
+
+/**
+ * Documento do Office/LibreOffice (DOCX, ODT…) → PDF (`POST /forms/libreoffice/convert`). Exige a imagem do Gotenberg
+ * COM o LibreOffice (a variante `-chromium` não tem a rota e responde 404).
+ */
+export async function convertOfficeDocument(body: Buffer, filename: string, signal?: AbortSignal): Promise<Buffer> {
+    const { baseUrl, timeoutMs } = await gotenbergTarget()
+    const form = new FormData()
+    form.append("files", new Blob([new Uint8Array(body)]), filename)
+    const timeout = AbortSignal.timeout(timeoutMs)
+    let response: Response
+    try {
+        response = await fetch(`${baseUrl}${GOTENBERG_OFFICE_ROUTE}`, { method: "POST", body: form, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+    } catch (error) {
+        if (signal?.aborted) throw error
+        throw new DomainError(502, "Não foi possível falar com o Gotenberg para converter o documento.", "GOTENBERG_UNREACHABLE")
+    }
+    if (!response.ok) throw new DomainError(502, response.status === 404 ? "O Gotenberg configurado não tem o LibreOffice (conversão de DOCX/ODT)." : `O Gotenberg recusou a conversão (HTTP ${response.status}).`, "GOTENBERG_FAILED")
+    return Buffer.from(await response.arrayBuffer())
+}
+
 /** HTML → imagem (`POST /forms/chromium/screenshot/html`). */
 export function screenshotHtml(html: string, fields: GotenbergFormFields = {}, signal?: AbortSignal): Promise<Buffer> {
     return post(GOTENBERG_SCREENSHOT_ROUTE, html, fields, signal)

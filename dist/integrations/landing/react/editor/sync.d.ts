@@ -21,6 +21,8 @@ export interface LandingSyncTransport {
 export interface LandingSyncCallbacks {
     /** Recusa do servidor (mensagem para a pessoa). */
     onRejected(message: string): void;
+    /** Lote gravado (`confirmar` = entrou no histórico). */
+    onSaved?(confirmed: boolean): void;
     /** Bloco alterado por outra pessoa (desfazer pula a ação sobre ele). */
     onRemoteChange?(blocks: string[], by: string | null, revisao: number): void;
 }

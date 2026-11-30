@@ -25,8 +25,9 @@ import { FieldEditor } from "./FieldEditors"
 import { targetLabel } from "./fields"
 import { deviceLabel, OptionSelect, PaletteControl, SpacingControl, valueForDevice, withDeviceValue } from "./TokenControls"
 import { VersionDialog } from "./VersionDialog"
+import { PageDesignerPanel } from "./ai/PageDesignerPanel"
 
-/** Painel auxiliar ao lado da prévia: elemento selecionado, estilo de texto, página (SEO e menu) e histórico. */
+/** Painel auxiliar ao lado da prévia: elemento selecionado, estilo de texto, página (SEO e menu), histórico e IA. */
 
 const TABS: { value: LandingPanelTab; label: string }[] = [
     { value: "elemento", label: "Elemento" },
@@ -416,18 +417,20 @@ function HistoryTab() {
     )
 }
 
-export function SidePanel() {
+export function SidePanel({ aiChosen, onAiChosen }: { aiChosen: Set<string>; onAiChosen(next: Set<string>): void }) {
     const editor = useLandingEditor()
+    const tabs = editor.abilities.ia && editor.canEdit ? [...TABS, { value: "ia" as const, label: "IA" }] : TABS
     return (
         <aside className="flex h-full min-h-0 w-full flex-col border-l bg-card" aria-label="Painel do editor">
             <div className="border-b p-2">
-                <OptionTabs options={TABS} value={editor.panelTab} onChange={editor.setPanelTab} aria-label="Painel" size="xs" className="w-full" />
+                <OptionTabs options={tabs} value={editor.panelTab} onChange={editor.setPanelTab} aria-label="Painel" size="xs" className="w-full" />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
                 {editor.panelTab === "elemento" && <ElementTab />}
                 {editor.panelTab === "estilo" && <StyleTab />}
                 {editor.panelTab === "pagina" && <PageTab />}
                 {editor.panelTab === "historico" && <HistoryTab />}
+                {editor.panelTab === "ia" && <PageDesignerPanel chosen={aiChosen} onChosen={onAiChosen} />}
             </div>
         </aside>
     )

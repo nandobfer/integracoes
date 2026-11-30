@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ApiResponse } from "../../../../core/api-types"
 import { integrationsApi, unwrapApi } from "../../../../react/runtime"
 import type { LandingDocument } from "../../document/model"
-import type { LandingLockDto, LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract"
+import type { LandingAiConversationMessage, LandingAiProposalDto, LandingLockDto, LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract"
 import type { LandingVersionDto } from "../../index"
 
 /** Chamadas do editor da Landing Page (cliente HTTP da central, `baseURL` já em `/api`). */
@@ -37,6 +37,12 @@ export const landingEditorApi = {
         form.append("finalidade", finalidade)
         return unwrapApi((await integrationsApi().post<ApiResponse<{ id: string; nome: string; tipo: string; tamanho: number; url: string | null }>>(`${BASE}/files`, form)).data)
     },
+    ai: async () => unwrapApi((await integrationsApi().get<ApiResponse<LandingAiStateDto>>(`${BASE}/ai`)).data),
+    aiBlock: async (input: { blocoId: string; pedido: string; anexos: string[]; clientId: string }) => unwrapApi((await integrationsApi().post<ApiResponse<LandingAiProposalDto>>(`${BASE}/ai/block`, input)).data),
+    aiPage: async (input: { pedido: string; anexos: string[]; clientId: string }) => unwrapApi((await integrationsApi().post<ApiResponse<LandingAiProposalDto>>(`${BASE}/ai/page`, input)).data),
+    aiApply: async (id: string, input: { itens: string[] | null; clientId: string }) => unwrapApi((await integrationsApi().post<ApiResponse<LandingAiProposalDto>>(`${BASE}/ai/proposals/${id}/apply`, input)).data),
+    aiDiscard: async (id: string, motivo: "descartada" | "cancelada" = "descartada") => unwrapApi((await integrationsApi().post<ApiResponse<{ ok: boolean }>>(`${BASE}/ai/proposals/${id}/discard?motivo=${motivo}`, {})).data),
+    aiUndo: async (id: string, clientId: string) => unwrapApi((await integrationsApi().post<ApiResponse<LandingAiProposalDto>>(`${BASE}/ai/proposals/${id}/undo`, { clientId })).data),
     version: async (versao: number) => unwrapApi((await integrationsApi().get<ApiResponse<LandingVersionDto<LandingDocument>>>(`${BASE}/versions`, { params: { versao } })).data),
 }
 
@@ -59,4 +65,11 @@ export function useInvalidateLandingEditor() {
 
 export function useLandingEditorMutation<I, O>(fn: (input: I) => Promise<O>) {
     return useMutation({ mutationFn: fn })
+}
+
+export interface LandingAiStateDto {
+    bloco: { disponivel: boolean; motivo: string | null }
+    pagina: { disponivel: boolean; motivo: string | null }
+    propostas: LandingAiProposalDto[]
+    conversa: LandingAiConversationMessage[]
 }

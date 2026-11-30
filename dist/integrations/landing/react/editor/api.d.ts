@@ -1,5 +1,5 @@
 import type { LandingDocument } from "../../document/model";
-import type { LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract";
+import type { LandingLockDto, LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract";
 import type { LandingVersionDto } from "../../index";
 export declare const landingEditorKeys: {
     all: readonly ["landing", "editor"];
@@ -20,6 +20,30 @@ export declare const landingEditorApi: {
         notas: string;
     }) => Promise<{
         versao: number;
+    }>;
+    locks: () => Promise<LandingLockDto[]>;
+    lock: (input: {
+        blocoId: string;
+        clientId: string;
+    }) => Promise<LandingLockDto[]>;
+    unlock: (input: {
+        blocoId: string;
+        clientId: string;
+    }) => Promise<{
+        ok: boolean;
+    }>;
+    heartbeat: (input: {
+        clientId: string;
+        interacao: boolean;
+    }) => Promise<{
+        ok: boolean;
+    }>;
+    upload: (file: File, finalidade: "imagem" | "anexo") => Promise<{
+        id: string;
+        nome: string;
+        tipo: string;
+        tamanho: number;
+        url: string | null;
     }>;
     version: (versao: number) => Promise<LandingVersionDto<LandingDocument>>;
 };

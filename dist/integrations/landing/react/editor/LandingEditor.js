@@ -1,6 +1,10 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DndContext, MeasuringStrategy, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { findBlock } from "../../document/rules.js";
+import { BlockLibrary } from "./BlockLibrary.js";
+import { parseDropId, StructureLayer } from "./StructureLayer.js";
 import { ErrorState } from "../../../../react/feedback/ErrorState.js";
 import { apiErrorMessage } from "../../../../react/runtime.js";
 import { Skeleton } from "../../../../react/ui/skeleton.js";
@@ -14,6 +18,8 @@ import { EditorOverlay } from "./Overlay.js";
 import { PreviewFrame } from "./PreviewFrame.js";
 import { DiscardDialog, PublishDialog } from "./PublishDialog.js";
 import { SidePanel } from "./SidePanel.js";
+import { SpacingHandles } from "./SpacingHandles.js";
+import { PresenceAvatars, RemoteLayer } from "./Presence.js";
 import { Toolbar } from "./Toolbar.js";
 /**
  * Editor da Landing Page: a área principal é a PRÓPRIA página renderizada (o rascunho, ou a vigente para quem só vê),
@@ -70,6 +76,8 @@ function EditorLayout() {
         let frame = 0;
         const onPointerMove = (event) => {
             pending = hoverOf(event.target);
+            if (editorRef.current.canEdit)
+                editorRef.current.collab.sendCursor(event.pageX, event.pageY, editorRef.current.device);
             if (frame || !frameWindow)
                 return;
             frame = frameWindow.requestAnimationFrame(() => {
@@ -169,9 +177,25 @@ function EditorLayout() {
         window.addEventListener("keydown", listener);
         return () => window.removeEventListener("keydown", listener);
     }, []);
+    const [library, setLibrary] = useState(null);
+    const [dragging, setDragging] = useState(null);
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+    const onDragStart = (event) => setDragging(findBlock(editor.doc, String(event.active.id))?.block ?? null);
+    const onDragEnd = (event) => {
+        setDragging(null);
+        const target = event.over ? parseDropId(String(event.over.id)) : null;
+        const from = findBlock(editor.doc, String(event.active.id));
+        if (!target || !from)
+            return;
+        // Na mesma seção, descer passa por cima da posição antiga (o redutor tira antes de pôr).
+        const index = from.section.id === target.sectionId && target.index > from.blockIndex ? target.index - 1 : target.index;
+        if (from.section.id === target.sectionId && index === from.blockIndex)
+            return;
+        editor.apply([{ op: "move-block", bloco: from.block.id, secao: target.sectionId, indice: index }], { label: "Mover elemento", confirm: true });
+    };
     const openMenu = useCallback((target, point) => setMenu({ ...target, point }), []);
-    const others = [];
-    return (_jsxs("div", { className: cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border"), "data-testid": "landing-editor", children: [_jsx(Toolbar, { scale: scale, fullscreen: fullscreen, onFullscreen: () => setFullscreen((value) => !value), onPublish: () => setPublishing(true), onDiscard: () => setDiscarding(true) }), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col lg:flex-row", children: [_jsxs("div", { className: "relative min-h-0 min-w-0 flex-1", children: [_jsxs(PreviewFrame, { device: editor.device, zoom: editor.zoom, css: editor.css, bodyClassName: editor.options.previewClassName, onDocument: setFrameDoc, onScale: setScale, editableMode: editor.canEdit, label: editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente", children: [_jsx(LandingEditorBridgeContext.Provider, { value: editor.bridge, children: _jsx(LandingDocumentView, { model: editor.model, view: editor.options.view, document: editor.doc, context: editor.previewContext }) }), _jsx(EditorOverlay, { rects: rects, hover: hover, scale: scale, onOpenMenu: openMenu })] }), !frameDoc && (_jsx("div", { className: "absolute inset-0 bg-background", children: _jsx(LandingPreviewSkeleton, {}) }))] }), _jsx("div", { className: "h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96", children: _jsx(SidePanel, {}) })] }), _jsx(ElementMenu, { target: menu, onClose: () => setMenu(null) }), editor.canEdit && _jsx(PublishDialog, { open: publishing, onOpenChange: setPublishing, others: others }), editor.canEdit && _jsx(DiscardDialog, { open: discarding, onOpenChange: setDiscarding, others: others })] }));
+    const others = editor.collab.members.filter((member) => member.id !== editor.collab.me).map((member) => member.nome);
+    return (_jsxs("div", { className: cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border"), "data-testid": "landing-editor", children: [_jsx(Toolbar, { scale: scale, fullscreen: fullscreen, onFullscreen: () => setFullscreen((value) => !value), onPublish: () => setPublishing(true), onDiscard: () => setDiscarding(true), presence: _jsx(PresenceAvatars, {}) }), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col lg:flex-row", children: [_jsxs("div", { className: "relative min-h-0 min-w-0 flex-1", children: [_jsxs(PreviewFrame, { device: editor.device, zoom: editor.zoom, css: editor.css, bodyClassName: editor.options.previewClassName, onDocument: setFrameDoc, onScale: setScale, editableMode: editor.canEdit, label: editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente", children: [_jsx(LandingEditorBridgeContext.Provider, { value: editor.bridge, children: _jsx(LandingDocumentView, { model: editor.model, view: editor.options.view, document: editor.doc, context: editor.previewContext }) }), _jsxs(DndContext, { sensors: sensors, measuring: { droppable: { strategy: MeasuringStrategy.Always } }, onDragStart: onDragStart, onDragEnd: onDragEnd, onDragCancel: () => setDragging(null), children: [_jsx(EditorOverlay, { rects: rects, hover: hover, scale: scale, onOpenMenu: openMenu }), !dragging && _jsx(SpacingHandles, { rects: rects, scale: scale }), _jsx(StructureLayer, { rects: rects, scale: scale, dragging: dragging, onAdd: setLibrary })] }), _jsx(RemoteLayer, { rects: rects, scale: scale })] }), !frameDoc && (_jsx("div", { className: "absolute inset-0 bg-background", children: _jsx(LandingPreviewSkeleton, {}) }))] }), _jsx("div", { className: "h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96", children: _jsx(SidePanel, {}) })] }), _jsx(ElementMenu, { target: menu, onClose: () => setMenu(null) }), _jsx(BlockLibrary, { target: library, onClose: () => setLibrary(null) }), editor.canEdit && _jsx(PublishDialog, { open: publishing, onOpenChange: setPublishing, others: others }), editor.canEdit && _jsx(DiscardDialog, { open: discarding, onOpenChange: setDiscarding, others: others })] }));
 }
 /** Tela do editor (estado do servidor → provider → layout), com carregando, erro e "Tentar novamente". */
 export function LandingEditorScreen({ options }) {

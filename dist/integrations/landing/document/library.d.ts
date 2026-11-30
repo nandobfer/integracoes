@@ -10,7 +10,7 @@ export declare const landingOptionalText: (max: number) => z.ZodString;
 export declare const landingItemId: z.ZodString;
 /** Link de botão: endereço `https://`/`http://`, caminho do site (`/…`), âncora (`#…`), `mailto:` ou `tel:`. */
 export declare const landingHref: z.ZodString;
-/** Imagem: endereço `https://` ou arquivo enviado (`/api/integrations/landing/imagens/<id>`). */
+/** Imagem: endereço `https://` ou arquivo enviado (`/api/landing/imagens/<id>`). */
 export declare const landingImageSrc: z.ZodString;
 export declare const LANDING_SLOT_HTML_MAX = 20000;
 export declare const LANDING_LIST_MAX = 12;

@@ -6,7 +6,7 @@ import { convertHtml, gotenbergHealth, GOTENBERG_HEALTH_TIMEOUT_MS } from "./cli
 import { GOTENBERG_DEFAULT_TIMEOUT_SECONDS, GOTENBERG_INTEGRATION_ID, type GotenbergValues } from "./index"
 
 /** Servidor da integração Gotenberg (PDF): o cliente (`./client`), o teste de conexão e o adaptador. */
-export { convertHtml, screenshotHtml, gotenbergHealth, gotenbergTarget, GOTENBERG_PDF_ROUTE, GOTENBERG_SCREENSHOT_ROUTE, GOTENBERG_HEALTH_TIMEOUT_MS } from "./client"
+export { convertHtml, convertOfficeDocument, GOTENBERG_OFFICE_ROUTE, screenshotHtml, gotenbergHealth, gotenbergTarget, GOTENBERG_PDF_ROUTE, GOTENBERG_SCREENSHOT_ROUTE, GOTENBERG_HEALTH_TIMEOUT_MS } from "./client"
 export type { GotenbergFormFields, GotenbergHealth, GotenbergTarget } from "./client"
 
 /** HTML mínimo da conversão de fumaça do teste de conexão. */

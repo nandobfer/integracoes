@@ -18,6 +18,16 @@ export const landingEditorApi = {
     restore: async (versao) => unwrapApi((await integrationsApi().post(`${BASE}/draft/restore`, { versao })).data),
     discard: async () => unwrapApi((await integrationsApi().post(`${BASE}/draft/discard`)).data),
     publish: async (input) => unwrapApi((await integrationsApi().post(`${BASE}/publish`, input)).data),
+    locks: async () => unwrapApi((await integrationsApi().get(`${BASE}/locks`)).data),
+    lock: async (input) => unwrapApi((await integrationsApi().post(`${BASE}/locks`, input)).data),
+    unlock: async (input) => unwrapApi((await integrationsApi().post(`${BASE}/locks/release`, input)).data),
+    heartbeat: async (input) => unwrapApi((await integrationsApi().post(`${BASE}/locks/heartbeat`, input)).data),
+    upload: async (file, finalidade) => {
+        const form = new FormData();
+        form.append("arquivo", file);
+        form.append("finalidade", finalidade);
+        return unwrapApi((await integrationsApi().post(`${BASE}/files`, form)).data);
+    },
     version: async (versao) => unwrapApi((await integrationsApi().get(`${BASE}/versions`, { params: { versao } })).data),
 };
 export function useLandingEditorState() {

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { ArrowDown, ArrowUp, Code2, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Code2, Sparkles, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2 } from "lucide-react"
 import { blockAsSlot, renderedBlockHtml, SlotCodeDialog } from "./SlotCodeDialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../../../react/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../react/ui/dropdown-menu"
@@ -29,7 +29,7 @@ interface Confirmation {
     label: string
 }
 
-export function ElementMenu({ target, onClose }: { target: ElementMenuTarget | null; onClose(): void }) {
+export function ElementMenu({ target, onClose, onAskAi }: { target: ElementMenuTarget | null; onClose(): void; onAskAi?(blockId: string, point: { x: number; y: number }): void }) {
     const editor = useLandingEditor()
     const [confirm, setConfirm] = useState<Confirmation | null>(null)
     const [code, setCode] = useState<string | null>(null)
@@ -63,6 +63,13 @@ export function ElementMenu({ target, onClose }: { target: ElementMenuTarget | n
                 Editar
             </DropdownMenuItem>,
         )
+        if (onAskAi && editor.abilities.ia && !type?.somenteLeitura && target)
+            items.push(
+                <DropdownMenuItem key="ia" onSelect={() => onAskAi(block.block.id, target.point)}>
+                    <Sparkles aria-hidden />
+                    Pedir para a IA alterar este elemento
+                </DropdownMenuItem>,
+            )
         if (block.block.tipo === "slot")
             items.push(
                 <DropdownMenuItem key="codigo" onSelect={() => setCode(block.block.id)}>

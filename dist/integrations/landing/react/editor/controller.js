@@ -13,6 +13,7 @@ import { fieldAllowsEmpty, fieldDefFor, readField } from "./fields.js";
 import { HiddenSectionBar, SlotPlaceholder } from "./PreviewBits.js";
 import { LandingDraftSync } from "./sync.js";
 import { useLandingCss } from "./useLandingCss.js";
+import { useLandingCollaboration } from "./collaboration.js";
 const Context = createContext(null);
 export function useLandingEditor() {
     const value = useContext(Context);
@@ -21,12 +22,13 @@ export function useLandingEditor() {
     return value;
 }
 const newClientId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().replace(/-/g, "").slice(0, 16) : Math.random().toString(36).slice(2, 18).padEnd(16, "0"));
-function useDraftSync(model, state, onRemoteChange) {
+function useDraftSync(model, state, onRemoteChange, onSaved) {
     const draft = state.rascunho;
     const [sync] = useState(() => draft
         ? new LandingDraftSync(model, { patch: landingEditorApi.patch, draft: landingEditorApi.draft }, newClientId(), { documento: draft.documento, revisao: draft.revisao }, {
             onRejected: (message) => toast.error(message),
             onRemoteChange: (blocks, by, revisao) => onRemoteChange(blocks, by, revisao),
+            onSaved,
         })
         : null);
     useEffect(() => {
@@ -46,8 +48,31 @@ export function LandingEditorProvider({ options, state, children }) {
         for (const block of blocks)
             remoteChanges.current.set(block, { by, revisao });
     }, []);
-    const sync = useDraftSync(model, state, onRemoteChange);
+    // Edição confirmada entra no histórico do rascunho: o painel relê o estado.
+    const onSaved = useCallback((confirmed) => {
+        if (confirmed)
+            void queryClient.invalidateQueries({ queryKey: landingEditorKeys.state() });
+    }, [queryClient]);
+    const sync = useDraftSync(model, state, onRemoteChange, onSaved);
     const canEdit = state.capacidades.editar && sync !== null;
+    const collab = useLandingCollaboration(canEdit, sync?.clientId ?? "");
+    const collabRef = useRef(collab);
+    collabRef.current = collab;
+    const lockedBy = useCallback((blockId) => {
+        const lock = collabRef.current.otherLock(blockId);
+        return lock ? (lock.donoNome ?? "Outra pessoa") : null;
+    }, []);
+    /** Motivo de recusa por trava de outra sessão (ou `null`). */
+    const lockRefusal = useCallback((doc, ops) => {
+        for (const op of ops) {
+            for (const blockId of landingOpTargets(doc, op).blocks) {
+                const who = lockedBy(blockId);
+                if (who)
+                    return `${who} está editando este elemento. Aguarde a liberação.`;
+            }
+        }
+        return null;
+    }, [lockedBy]);
     const snapshot = useSyncExternalStore(sync?.subscribe ?? noopSubscribe, () => sync?.getSnapshot() ?? null, () => sync?.getSnapshot() ?? null);
     const doc = snapshot?.doc ?? state.documentoVigente;
     const [device, setDevice] = useState("desktop");
@@ -68,6 +93,12 @@ export function LandingEditorProvider({ options, state, children }) {
         if (!sync)
             return false;
         const current = sync.getSnapshot();
+        const refusal = lockRefusal(current.doc, ops);
+        if (refusal) {
+            toast.warning(refusal);
+            return false;
+        }
+        collabRef.current.touch();
         let inverse;
         try {
             inverse = applyWithInverse(current.doc, ops).inverse;
@@ -86,14 +117,14 @@ export function LandingEditorProvider({ options, state, children }) {
             setStack((previous) => recordCommand(previous, { label, ops, inverse, blocks, revisao: current.revisao, key, at: Date.now() }));
         }
         return true;
-    }, [sync]);
+    }, [sync, lockRefusal]);
     const runCommand = useCallback((direction) => {
         if (!sync)
             return;
         const { stack: next, command } = direction === "undo" ? popUndo(stackRef.current) : popRedo(stackRef.current);
         if (!command)
             return;
-        const who = commandConflict(command, remoteChanges.current, () => null);
+        const who = commandConflict(command, remoteChanges.current, lockedBy);
         if (who) {
             setStack(next);
             toast.warning(conflictMessage(who));
@@ -108,15 +139,20 @@ export function LandingEditorProvider({ options, state, children }) {
         }
         const revisao = sync.getSnapshot().revisao;
         setStack(direction === "undo" ? pushFuture(next, { ...command, revisao }) : pushPast(next, { ...command, revisao }));
-    }, [sync]);
+    }, [sync, lockedBy]);
     // ── Edição no próprio lugar ─────────────────────────────────────────────
     const startEditing = useCallback((blockId, field) => {
         const found = findBlock(sync?.getSnapshot().doc ?? doc, blockId);
         if (!found || !canEdit || model.blocos[found.block.tipo]?.somenteLeitura)
             return;
         setSelection({ kind: "block", id: blockId });
+        const who = lockedBy(blockId);
+        if (who) {
+            toast.warning(`${who} está editando este elemento. Aguarde a liberação.`);
+            return;
+        }
         setEditing({ blockId, field, original: readField(found.block, field) });
-    }, [sync, doc, canEdit, model]);
+    }, [sync, doc, canEdit, model, lockedBy]);
     const stopEditing = useCallback(() => setEditing(null), []);
     const bridge = useMemo(() => {
         if (!canEdit)
@@ -133,6 +169,7 @@ export function LandingEditorProvider({ options, state, children }) {
             onFieldInput: (blockId, field, text) => {
                 if (!same(blockId, field))
                     return;
+                collabRef.current.touch();
                 // Digitação: só entra na fila o texto válido (a prévia mostra o que a pessoa digita de qualquer forma).
                 sync.apply([{ op: "set-field", bloco: blockId, campo: field, valor: text }], { key: key(blockId, field) });
             },
@@ -210,6 +247,18 @@ export function LandingEditorProvider({ options, state, children }) {
             releaseChannel(LANDING_EDITOR_CHANNEL);
         };
     }, [sync, queryClient]);
+    // Trava do bloco selecionado (pega ao selecionar, solta ao sair) e a seleção para os outros.
+    const selectedBlock = selection?.kind === "block" ? selection.id : null;
+    const selectedSection = selection?.kind === "section" ? selection.id : null;
+    useEffect(() => {
+        if (!canEdit)
+            return;
+        collabRef.current.sendSelection(selectedBlock, selectedSection);
+        if (!selectedBlock || collabRef.current.otherLock(selectedBlock))
+            return;
+        void collabRef.current.lock(selectedBlock);
+        return () => collabRef.current.unlock(selectedBlock);
+    }, [canEdit, selectedBlock, selectedSection]);
     // Seleção que sumiu (outra pessoa removeu) é limpa.
     useEffect(() => {
         if (selection?.kind === "block" && !findBlock(doc, selection.id))
@@ -255,6 +304,9 @@ export function LandingEditorProvider({ options, state, children }) {
         check: (ops) => {
             if (!sync)
                 return "Sem permissão para editar";
+            const refusal = lockRefusal(sync.getSnapshot().doc, ops);
+            if (refusal)
+                return refusal;
             const result = sync.preview(ops);
             return result.ok ? null : result.message;
         },
@@ -265,6 +317,8 @@ export function LandingEditorProvider({ options, state, children }) {
         bridge,
         resetDraft,
         hasUnsaved: () => sync?.hasUnsaved ?? false,
+        collab,
+        lockedBy,
     };
     return _jsx(Context.Provider, { value: value, children: children });
 }

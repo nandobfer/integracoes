@@ -37,6 +37,14 @@ export interface AiStreamRequest {
     signal?: AbortSignal
     /** Contexto do painel de consumo: origem (feature) e referência. Ausente = não medir. */
     consumption?: { origin: string; subject?: string | null }
+    /** Arquivos junto do pedido (imagens e PDF), enviados como partes da mensagem; confira antes se o modelo lê. */
+    files?: readonly AiStreamFile[]
+}
+
+export interface AiStreamFile {
+    data: Uint8Array
+    mediaType: string
+    filename?: string
 }
 
 export interface AiUsage {
@@ -258,7 +266,9 @@ export async function* streamAi(request: AiStreamRequest): AsyncGenerator<AiStre
         const result = streamText({
             model: prepared.model,
             instructions: request.instructions,
-            prompt: request.prompt,
+            ...(request.files?.length
+                ? { messages: [{ role: "user" as const, content: [{ type: "text" as const, text: request.prompt }, ...request.files.map((file) => ({ type: "file" as const, data: file.data, mediaType: file.mediaType, ...(file.filename ? { filename: file.filename } : {}) }))] }] }
+                : { prompt: request.prompt }),
             abortSignal: request.signal,
             providerOptions: prepared.providerOptions,
             ...(prepared.reasoning ? { reasoning: prepared.reasoning } : {}),

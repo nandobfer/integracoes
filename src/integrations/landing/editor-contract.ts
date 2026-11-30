@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { LandingDiff } from "./document/diff"
-import type { LandingDocument } from "./document/model"
+import type { LandingBlock, LandingDocument } from "./document/model"
 import { landingOpsSchema } from "./document/ops"
 
 /**
@@ -160,3 +160,100 @@ export const landingSelectionEventSchema = z.strictObject({ blocoId: lockBlockId
 
 /** No máximo 10 client events por segundo (cursor e seleção). */
 export const LANDING_CLIENT_EVENT_INTERVAL_MS = 100
+
+// ── Agentes de IA ───────────────────────────────────────────────────────────
+
+/** Chaves das configurações dos agentes (`ai_feature_settings`), abas em Integrações › Agentes. */
+export const LANDING_AI_AGENTS = {
+    bloco: { key: "landing-block-designer", label: "Designer de bloco", role: "Altera um elemento da página de apresentação a partir de um pedido, sem sair das regras do editor" },
+    pagina: { key: "landing-page-designer", label: "Designer da página", role: "Conversa sobre a página inteira, planeja as mudanças e delega cada elemento ao Designer de bloco" },
+} as const
+export type LandingAiAgentKind = keyof typeof LANDING_AI_AGENTS
+
+const aiModelChoice = z.strictObject({ model: z.string({ error: "Modelo inválido" }).trim().min(1, "Escolha o modelo").max(200), variant: z.string().trim().max(60).nullable() })
+
+/** Configuração de um agente da landing (escrita: estrita e sem defaults). */
+export const landingAiAgentSettingsSchema = z.strictObject({
+    enabled: z.boolean({ error: "Informe se o agente está ligado" }),
+    provider: z.string({ error: "Provedor inválido" }).trim().min(1).max(80).nullable(),
+    model: z.string({ error: "Modelo inválido" }).trim().min(1).max(200).nullable(),
+    agent: z.string().trim().max(120).nullable(),
+    variant: z.string().trim().max(60).nullable(),
+    temperature: z.number({ error: "Temperatura inválida" }).min(0).max(2).nullable(),
+    maxOutputTokens: z.number({ error: "Limite inválido" }).int().min(256).max(64000).nullable(),
+    fallbacks: z.array(aiModelChoice).max(5, "Use no máximo 5 modelos de reserva"),
+    instrucoes: z.string({ error: "Instruções inválidas" }).max(4000, "Use no máximo 4000 caracteres"),
+}).superRefine((value, context) => {
+    if (value.enabled && (!value.provider || !value.model)) context.addIssue({ code: "custom", path: ["model"], message: "Escolha o provedor e o modelo para ligar o agente" })
+})
+export type LandingAiAgentSettings = z.infer<typeof landingAiAgentSettingsSchema>
+
+export const LANDING_AI_AGENT_DEFAULTS: LandingAiAgentSettings = { enabled: false, provider: null, model: null, agent: null, variant: null, temperature: null, maxOutputTokens: null, fallbacks: [], instrucoes: "" }
+
+export interface LandingAiAgentSettingsDto {
+    settings: LandingAiAgentSettings
+    isDefault: boolean
+    disponivel: boolean
+    motivo: string | null
+}
+
+export const LANDING_AI_MAX_ATTACHMENTS = 5
+export const LANDING_AI_REQUEST_MAX = 2000
+
+const aiFileId = z.string().regex(/^[a-f0-9]{32}$/, "Anexo inválido")
+const aiRequestBase = {
+    pedido: z.string({ error: "Descreva o que deve mudar" }).trim().min(3, "Descreva o que deve mudar").max(LANDING_AI_REQUEST_MAX, `Use no máximo ${LANDING_AI_REQUEST_MAX} caracteres`),
+    anexos: z.array(aiFileId).max(LANDING_AI_MAX_ATTACHMENTS, `Envie no máximo ${LANDING_AI_MAX_ATTACHMENTS} anexos por pedido`),
+    clientId: z.string().regex(LANDING_CLIENT_ID_PATTERN, "Sessão do editor inválida"),
+}
+export const landingAiBlockRequestSchema = z.strictObject({ ...aiRequestBase, blocoId: z.string().regex(/^[A-Za-z0-9_-]{2,60}$/, "Elemento inválido") })
+export const landingAiPageRequestSchema = z.strictObject(aiRequestBase)
+export const landingAiApplySchema = z.strictObject({ itens: z.array(z.string().regex(/^[A-Za-z0-9_-]{2,60}$/)).max(200).nullable(), clientId: z.string().regex(LANDING_CLIENT_ID_PATTERN, "Sessão do editor inválida") })
+
+export type LandingAiProposalStatus = "planejando" | "aguardando" | "gerando" | "pronta" | "erro" | "aplicada" | "descartada" | "cancelada" | "desfeita"
+export type LandingAiItemStatus = "pendente" | "gerando" | "pronto" | "erro" | "recusado" | "aplicado" | "pulado" | "desfeito"
+
+export interface LandingAiProposalItem {
+    /** Bloco alterado, criado ou removido. */
+    blocoId: string
+    rotulo: string
+    acao: "alterar" | "criar" | "remover"
+    status: LandingAiItemStatus
+    /** Bloco proposto (`null` ao remover ou sem resposta). */
+    depois: LandingBlock | null
+    /** Onde entra o bloco novo. */
+    destino: { secaoId: string; indice: number } | null
+    instrucao: string
+    /** A IA recusou (motivo) e sugeriu outra coisa. */
+    recusa: string | null
+    alternativa: string | null
+    erro: string | null
+    /** Bloco gerado pela IA antes: só entra com aceite individual. */
+    exigeAceite: boolean
+}
+
+export interface LandingAiProposalDto {
+    id: string
+    tipo: LandingAiAgentKind
+    status: LandingAiProposalStatus
+    pedido: string
+    por: string
+    porNome: string | null
+    clientId: string
+    /** Resposta do Designer da página, recusa ou erro (texto para a pessoa). */
+    mensagem: string | null
+    /** Elementos ocupados por outras pessoas (espera antes de travar). */
+    aguardando: { blocoId: string; rotulo: string; nome: string | null }[]
+    itens: LandingAiProposalItem[]
+    criadoEm: string
+    atualizadoEm: string
+    /** Avisos ao aplicar ou desfazer (ex.: elemento alterado depois, pulado). */
+    avisos: string[]
+}
+
+export interface LandingAiConversationMessage {
+    papel: "pessoa" | "ia"
+    texto: string
+    em: string
+    propostaId: string | null
+}

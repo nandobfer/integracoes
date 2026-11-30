@@ -4,15 +4,19 @@ import { hasRuntime, runtime } from "../../server/runtime.js";
 import { DomainError, failResponse, okResponse, parseBody, recordAudit, route } from "../../server/services.js";
 import { moduleLogger } from "../shared/module-log.js";
 import { landingDocumentSchemas } from "./document/schema.js";
-import { LANDING_CONFLICT_MESSAGE, LANDING_INTEGRATION_ID, LANDING_NOTES_MAX, LANDING_PUBLISHED_EVENT, LANDING_UNCHANGED_MESSAGE, landingDraftCssSchema, landingDraftPatchSchema, landingEditorPublishSchema, LANDING_CSS_FAILED_MESSAGE, LANDING_DRAFT_CHANGED_MESSAGE, LANDING_EDITOR_EVENTS, landingPublishSchemaFor, landingRestoreSchema, sameContentBySchema, } from "./index.js";
+import { LANDING_CONFLICT_MESSAGE, LANDING_INTEGRATION_ID, LANDING_NOTES_MAX, LANDING_PUBLISHED_EVENT, LANDING_UNCHANGED_MESSAGE, landingDraftCssSchema, landingDraftPatchSchema, landingEditorPublishSchema, landingHeartbeatSchema, landingLockSchema, LANDING_CSS_FAILED_MESSAGE, LANDING_DRAFT_CHANGED_MESSAGE, LANDING_EDITOR_EVENTS, landingPublishSchemaFor, landingRestoreSchema, sameContentBySchema, } from "./index.js";
 import { diffLandingDocuments, formatLandingDiff, hasLandingChanges } from "./document/diff.js";
 import { getLandingDraft, landingDraftSummary, markDraftPublished, patchLandingDraft, publishEditorEvent, readStoredDocument, validateDraftDocument, requireAbility, resetLandingDraft } from "./server/editor.js";
 import { sanitizeDocumentSlots } from "./server/sanitize.js";
+import { uploadLandingFile } from "./server/files.js";
+import { acquireLandingLock, assertUnlocked, heartbeatLandingLocks, listLandingLocks, releaseExpiredLandingLocks, releaseLandingLock } from "./server/locks.js";
 export * from "./server/editor.js";
 export * from "./server/css.js";
 export * from "./server/sanitize.js";
 export * from "./server/history.js";
 export * from "./server/stores.js";
+export * from "./server/locks.js";
+export * from "./server/files.js";
 /** Opções de conteúdo do modo editor, derivadas do kit: schema do documento, leitura com migração e o de fábrica. */
 export function landingEditorContentOptions(model) {
     const schemas = landingDocumentSchemas(model);
@@ -201,6 +205,26 @@ export async function publishLandingDraft(deps, input, actor) {
     await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.published, { versao, por: actor.id, porNome: byId.get(actor.id) ?? null });
     return { versao };
 }
+/**
+ * Imagem enviada no editor (rota PÚBLICA do app, `/api/landing/imagens/<id>`): só imagens, nunca anexos. `null` quando
+ * não existe (ou não é imagem).
+ */
+export async function getLandingImage(id) {
+    const files = configured?.editor?.files;
+    if (!files || !/^[a-f0-9]{32}$/.test(id))
+        return null;
+    const record = await files.find(id);
+    if (!record || record.finalidade !== "imagem")
+        return null;
+    const file = await files.get(record.chave);
+    return { body: file.body, contentType: record.tipo };
+}
+/** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
+export async function releaseExpiredLandingEditorLocks() {
+    if (!configured?.editor?.locks)
+        return [];
+    return releaseExpiredLandingLocks(landingEditorDeps());
+}
 function editorRoutes() {
     return [
         route("GET", "landing/editor", async ({ request, actor }) => okResponse(await editorState(request, actor))),
@@ -215,7 +239,51 @@ function editorRoutes() {
             const body = await parseBody(request, landingDraftPatchSchema);
             if (!body.ok)
                 return body.response;
-            return okResponse(await patchLandingDraft(deps, body.data, actor));
+            const input = body.data;
+            return okResponse(await patchLandingDraft(deps, input, actor, { guard: (doc, ops) => assertUnlocked(deps, doc, ops, input.clientId) }));
+        }),
+        route("GET", "landing/locks", async ({ request, actor }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "editar");
+            return okResponse(await listLandingLocks(deps));
+        }),
+        route("POST", "landing/locks", async ({ request, actor }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "editar");
+            const body = await parseBody(request, landingLockSchema);
+            if (!body.ok)
+                return body.response;
+            const draft = await getLandingDraft(deps, actor.id);
+            await acquireLandingLock(deps, body.data, actor, draft.documento);
+            return okResponse(await listLandingLocks(deps));
+        }),
+        route("POST", "landing/locks/release", async ({ request, actor }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "editar");
+            const body = await parseBody(request, landingLockSchema);
+            if (!body.ok)
+                return body.response;
+            await releaseLandingLock(deps, body.data);
+            return okResponse({ ok: true });
+        }),
+        route("POST", "landing/files", async ({ request, actor }) => {
+            const deps = landingEditorDeps();
+            const form = await request.formData().catch(() => null);
+            const file = form?.get("arquivo");
+            const finalidade = form?.get("finalidade");
+            if (!(file instanceof File) || (finalidade !== "imagem" && finalidade !== "anexo"))
+                return failResponse(400, "Envie um arquivo.", "VALIDATION_ERROR");
+            await requireAbility(deps, request, actor, finalidade === "anexo" ? "ia" : "editar");
+            return okResponse(await uploadLandingFile(deps, { file, finalidade: finalidade }, actor), { status: 201 });
+        }),
+        route("POST", "landing/locks/heartbeat", async ({ request, actor }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "editar");
+            const body = await parseBody(request, landingHeartbeatSchema);
+            if (!body.ok)
+                return body.response;
+            await heartbeatLandingLocks(deps, body.data);
+            return okResponse({ ok: true });
         }),
         route("POST", "landing/draft/css", async ({ request, actor }) => {
             const deps = landingEditorDeps();

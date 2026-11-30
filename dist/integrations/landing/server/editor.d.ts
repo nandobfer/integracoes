@@ -4,6 +4,8 @@ import { type LandingDocument, type LandingKitModel } from "../document/model";
 import { type LandingOp } from "../document/ops";
 import { type LandingAbilities, type LandingDraftDto, type LandingDraftPatchInput, type LandingDraftPatchResult, type LandingDraftSummaryDto, type LandingHistoryAction } from "../editor-contract";
 import type { LandingCssCompiler } from "./css";
+import type { LandingLockStore } from "./locks";
+import type { LandingFileStore } from "./files";
 /**
  * Rascunho único da Landing Page no servidor (SOMENTE servidor): criado na primeira leitura a partir da vigente (ou do
  * conteúdo de fábrica), alterado por operações validadas (permissão, regras da página, schema estrito e sanitizador
@@ -38,6 +40,10 @@ export interface LandingEditorServerOptions {
     /** O que quem fez a requisição pode fazer (as chaves do app). */
     abilities(request: Request, actor: IntegrationsActor): Promise<LandingAbilities>;
     css?: LandingCssCompiler;
+    /** Arquivos (imagens dos blocos e anexos da IA). */
+    files?: LandingFileStore;
+    /** Travas dos elementos (edição simultânea). Sem elas, não há trava. */
+    locks?: LandingLockStore;
     /** Entidade da auditoria do rascunho (padrão `LandingRascunho`). */
     draftAuditEntity?: string;
 }

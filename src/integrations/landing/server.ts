@@ -17,6 +17,11 @@ import {
     landingDraftPatchSchema,
     landingEditorPublishSchema,
     landingHeartbeatSchema,
+    landingAiApplySchema,
+    landingAiBlockRequestSchema,
+    landingAiPageRequestSchema,
+    LANDING_AI_AGENTS,
+    type LandingAiAgentKind,
     landingLockSchema,
     LANDING_CSS_FAILED_MESSAGE,
     LANDING_DRAFT_CHANGED_MESSAGE,
@@ -34,6 +39,7 @@ import { diffLandingDocuments, formatLandingDiff, hasLandingChanges } from "./do
 import { getLandingDraft, landingDraftSummary, markDraftPublished, patchLandingDraft, publishEditorEvent, readStoredDocument, validateDraftDocument, requireAbility, resetLandingDraft, type LandingEditorDeps, type LandingEditorServerOptions } from "./server/editor"
 import { sanitizeDocumentSlots } from "./server/sanitize"
 import { uploadLandingFile, type LandingFilePurpose } from "./server/files"
+import { applyLandingProposal, discardLandingProposal, getProposal, landingAiAvailability, landingConversation, listOpenProposals, requestBlockDesign, requestPageDesign, saveLandingAiSettings, undoLandingProposal } from "./server/ai"
 import { acquireLandingLock, assertUnlocked, heartbeatLandingLocks, listLandingLocks, releaseExpiredLandingLocks, releaseLandingLock } from "./server/locks"
 
 export * from "./server/editor"
@@ -43,6 +49,8 @@ export * from "./server/history"
 export * from "./server/stores"
 export * from "./server/locks"
 export * from "./server/files"
+export * from "./server/ai"
+export { assertModelReadsFiles, parseJsonAnswer, type LandingAiFile, type LandingAiGenerate, type LandingAiGenerateInput } from "./server/ai-generate"
 
 /**
  * Servidor da Landing Page: publicação de versões imutáveis (400 com o conteúdo igual ao da vigente, ou ao de fábrica
@@ -305,6 +313,20 @@ export async function getLandingImage(id: string): Promise<{ body: Buffer; conte
     return { body: file.body, contentType: record.tipo }
 }
 
+/** Configuração dos agentes da landing (abas em Integrações › Agentes, servidas pelo app). */
+export async function getLandingAiSettings(kind: LandingAiAgentKind) {
+    const deps = landingEditorDeps()
+    const result = await landingAiAvailability(deps, kind)
+    return { settings: result.settings, isDefault: result.isDefault, disponivel: result.disponivel, motivo: result.motivo }
+}
+
+export async function updateLandingAiSettings(kind: LandingAiAgentKind, input: unknown, actor: IntegrationsActor) {
+    await saveLandingAiSettings(landingEditorDeps(), kind, input, actor)
+    return getLandingAiSettings(kind)
+}
+
+export { LANDING_AI_AGENTS }
+
 /** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
 export async function releaseExpiredLandingEditorLocks(): Promise<string[]> {
     if (!configured?.editor?.locks) return []
@@ -357,6 +379,51 @@ function editorRoutes(): IntegrationRoute[] {
             if (!(file instanceof File) || (finalidade !== "imagem" && finalidade !== "anexo")) return failResponse(400, "Envie um arquivo.", "VALIDATION_ERROR")
             await requireAbility(deps, request, actor, finalidade === "anexo" ? "ia" : "editar")
             return okResponse(await uploadLandingFile(deps, { file, finalidade: finalidade as LandingFilePurpose }, actor), { status: 201 })
+        }),
+        route("GET", "landing/ai", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "editar")
+            const [bloco, pagina, propostas, conversa] = await Promise.all([landingAiAvailability(deps, "bloco"), landingAiAvailability(deps, "pagina"), listOpenProposals(deps), landingConversation(deps, actor.id)])
+            return okResponse({ bloco: { disponivel: bloco.disponivel, motivo: bloco.motivo }, pagina: { disponivel: pagina.disponivel, motivo: pagina.motivo }, propostas, conversa })
+        }),
+        route("GET", "landing/ai/proposals/:id", async ({ request, actor, params }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "editar")
+            return okResponse(await getProposal(deps, params.id!))
+        }),
+        route("POST", "landing/ai/block", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "ia")
+            const body = await parseBody(request, landingAiBlockRequestSchema)
+            if (!body.ok) return body.response
+            return okResponse(await requestBlockDesign(deps, body.data, actor), { status: 202 })
+        }),
+        route("POST", "landing/ai/page", async ({ request, actor }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "ia")
+            const body = await parseBody(request, landingAiPageRequestSchema)
+            if (!body.ok) return body.response
+            return okResponse(await requestPageDesign(deps, body.data, actor), { status: 202 })
+        }),
+        route("POST", "landing/ai/proposals/:id/apply", async ({ request, actor, params }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "ia")
+            const body = await parseBody(request, landingAiApplySchema)
+            if (!body.ok) return body.response
+            return okResponse(await applyLandingProposal(deps, params.id!, body.data, actor))
+        }),
+        route("POST", "landing/ai/proposals/:id/discard", async ({ request, actor, params }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "ia")
+            await discardLandingProposal(deps, params.id!, actor, new URL(request.url).searchParams.get("motivo") === "cancelada" ? "cancelada" : "descartada")
+            return okResponse({ ok: true })
+        }),
+        route("POST", "landing/ai/proposals/:id/undo", async ({ request, actor, params }) => {
+            const deps = landingEditorDeps()
+            await requireAbility(deps, request, actor, "ia")
+            const body = await parseBody(request, landingHeartbeatSchema.pick({ clientId: true }))
+            if (!body.ok) return body.response
+            return okResponse(await undoLandingProposal(deps, params.id!, body.data.clientId, actor))
         }),
         route("POST", "landing/locks/heartbeat", async ({ request, actor }) => {
             const deps = landingEditorDeps()

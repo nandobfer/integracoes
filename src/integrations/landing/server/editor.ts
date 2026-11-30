@@ -22,6 +22,7 @@ import {
 import type { LandingCssCompiler } from "./css"
 import type { LandingLockStore } from "./locks"
 import type { LandingFileStore } from "./files"
+import type { LandingAiOptions } from "./ai"
 import { describeLandingOps } from "./history"
 import { sanitizeSlotHtml, slotRefusalMessage } from "./sanitize"
 
@@ -65,6 +66,8 @@ export interface LandingEditorServerOptions {
     css?: LandingCssCompiler
     /** Arquivos (imagens dos blocos e anexos da IA). */
     files?: LandingFileStore
+    /** Agentes de IA (Designer de bloco e Designer da página). */
+    ai?: LandingAiOptions
     /** Travas dos elementos (edição simultânea). Sem elas, não há trava. */
     locks?: LandingLockStore
     /** Entidade da auditoria do rascunho (padrão `LandingRascunho`). */

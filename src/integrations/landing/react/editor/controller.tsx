@@ -41,7 +41,7 @@ export interface LandingEditing {
     field: string
     original: string
 }
-export type LandingPanelTab = "elemento" | "estilo" | "pagina" | "historico"
+export type LandingPanelTab = "elemento" | "estilo" | "pagina" | "historico" | "ia"
 
 export interface LandingApplyOptions {
     label: string

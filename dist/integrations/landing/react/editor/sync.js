@@ -130,6 +130,7 @@ export class LandingDraftSync {
             this.inflight = null;
             this.status = this.pending.length ? "pendente" : "salvo";
             this.emit();
+            this.callbacks.onSaved?.(confirmar);
             if (this.pending.length)
                 this.schedule(this.confirmPending ? 0 : LANDING_SAVE_DELAY_MS);
         }

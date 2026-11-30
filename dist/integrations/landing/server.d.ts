@@ -11,6 +11,8 @@ export * from "./server/css";
 export * from "./server/sanitize";
 export * from "./server/history";
 export * from "./server/stores";
+export * from "./server/locks";
+export * from "./server/files";
 /**
  * Servidor da Landing Page: publicação de versões imutáveis (400 com o conteúdo igual ao da vigente, ou ao de fábrica
  * sem publicação; 409 quando outra publicação ganhou a corrida), leitura da vigente e do histórico e o conteúdo da
@@ -106,6 +108,16 @@ export declare function publishLandingDraft(deps: LandingEditorDeps, input: {
 }, actor: IntegrationsActor): Promise<{
     versao: number;
 }>;
+/**
+ * Imagem enviada no editor (rota PÚBLICA do app, `/api/landing/imagens/<id>`): só imagens, nunca anexos. `null` quando
+ * não existe (ou não é imagem).
+ */
+export declare function getLandingImage(id: string): Promise<{
+    body: Buffer;
+    contentType: string;
+} | null>;
+/** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
+export declare function releaseExpiredLandingEditorLocks(): Promise<string[]>;
 /** Rotas da integração (`/api/integrations/landing/versions`). Ver exige `view`; publicar, `edit`. */
 export declare function landingRoutes(): IntegrationRoute[];
 export declare function landingServer<C>(extension: Omit<IntegrationServerAdapter, "id" | "kind"> & LandingServerOptions<C>): IntegrationServerAdapter;

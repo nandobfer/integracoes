@@ -275,5 +275,5 @@ export function aiCostServerAdapters(): IntegrationServerAdapter[] {
     return [fxPtaxServer(), modelsDevServer()]
 }
 
-export { streamAi, prepareModel, samplingOptions, describeAiError, type AiStreamRequest, type AiUsage, type AiStreamEvent, type PreparedModel } from "./ai/stream"
+export { streamAi, prepareModel, samplingOptions, describeAiError, type AiStreamFile, type AiStreamRequest, type AiUsage, type AiStreamEvent, type PreparedModel } from "./ai/stream"
 export { configureIaServer, type IaServerHooks } from "./server-config"

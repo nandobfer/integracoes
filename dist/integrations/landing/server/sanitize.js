@@ -17,7 +17,7 @@ const TAGS = [
 const SVG_ATTRIBUTES = ["viewbox", "viewBox", "d", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "width", "height", "points", "xmlns", "transform", "opacity", "fill-rule", "clip-rule"];
 const FORBIDDEN_CLASS = /[<>\\"']|url\(|expression|@import|javascript:/i;
 const FORBIDDEN_STYLE = /url\s*\(|expression\s*\(|@import|javascript:|behavior\s*:|-moz-binding/i;
-const UPLOADED_IMAGE = /^\/api\/integrations\/landing\/imagens\/[A-Za-z0-9_-]+$/;
+const UPLOADED_IMAGE = /^\/api\/landing\/imagens\/[A-Za-z0-9_-]+$/;
 function cleanClass(value, refused) {
     return value
         .split(/\s+/)

@@ -10,6 +10,8 @@ import { Switch } from "../../../../react/ui/switch.js";
 import { Textarea } from "../../../../react/ui/textarea.js";
 import { readLandingPath } from "../../document/ops.js";
 import { useLandingEditor } from "./controller.js";
+import { landingEditorApi } from "./api.js";
+import { apiErrorMessage } from "../../../../react/runtime.js";
 /**
  * Campos do painel auxiliar a partir dos `fields` do tipo de bloco (as MESMAS regras da publicação: o que o schema
  * recusaria não entra no rascunho e o motivo aparece embaixo do campo).
@@ -61,6 +63,30 @@ function TextField({ def, value, disabled, onCommit, check }) {
     };
     return (_jsxs("div", { className: "flex flex-col gap-1.5", children: [_jsx(Label, { htmlFor: id, children: def.label }), multiline ? _jsx(Textarea, { ...common, rows: 3, onChange: (event) => change(event.target.value) }) : _jsx(Input, { ...common, onChange: (event) => change(event.target.value) }), _jsxs("p", { id: `${id}-info`, className: `flex justify-between gap-2 text-xs ${error ? "text-destructive" : "text-muted-foreground"}`, children: [_jsx("span", { children: error ?? "" }), _jsxs("span", { className: "tabular-nums", children: [local.trim().length, "/", def.max] })] })] }));
 }
+/** Envio de imagem (PNG, JPEG, WebP ou GIF até 10 MB) para o armazenamento do app. */
+function ImageUpload({ disabled, onUploaded }) {
+    const id = useId();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+    const upload = async (file) => {
+        if (!file)
+            return;
+        setBusy(true);
+        setError(null);
+        try {
+            const result = await landingEditorApi.upload(file, "imagem");
+            if (result.url)
+                onUploaded(result.url);
+        }
+        catch (failure) {
+            setError(apiErrorMessage(failure, "Não foi possível enviar a imagem."));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    return (_jsxs("div", { className: "flex flex-col gap-1", children: [_jsx(Label, { htmlFor: id, children: "Enviar imagem" }), _jsx(Input, { id: id, type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", disabled: disabled || busy, "aria-describedby": `${id}-info`, onChange: (event) => void upload(event.target.files?.[0]) }), _jsx("p", { id: `${id}-info`, className: `text-xs ${error ? "text-destructive" : "text-muted-foreground"}`, children: busy ? "Enviando…" : (error ?? "PNG, JPEG, WebP ou GIF, até 10 MB.") })] }));
+}
 export function FieldEditor({ block, def, base, disabled }) {
     const editor = useLandingEditor();
     const id = useId();
@@ -78,7 +104,7 @@ export function FieldEditor({ block, def, base, disabled }) {
         case "booleano":
             return (_jsxs("div", { className: "flex items-center justify-between gap-3", children: [_jsx(Label, { htmlFor: id, children: def.label }), _jsx(Switch, { id: id, checked: value === true, disabled: disabled, onCheckedChange: (checked) => set(checked) })] }));
         case "imagem":
-            return _jsx(TextField, { def: { kind: "url", path: def.path, label: `${def.label} (endereço https://)`, max: 500 }, value: typeof value === "string" ? value : "", disabled: disabled, check: (next) => editor.check([op(next)]), onCommit: (next, final) => set(next, { key: true, confirm: final }) });
+            return (_jsxs("div", { className: "flex flex-col gap-2", children: [_jsx(ImageUpload, { disabled: disabled, onUploaded: (url) => set(url) }), _jsx(TextField, { def: { kind: "url", path: def.path, label: `${def.label} (endereço https://)`, max: 500 }, value: typeof value === "string" ? value : "", disabled: disabled, check: (next) => editor.check([op(next)]), onCommit: (next, final) => set(next, { key: true, confirm: final }) })] }));
         case "codigo":
             return null;
         case "lista":

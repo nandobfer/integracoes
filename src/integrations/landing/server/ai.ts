@@ -1,0 +1,448 @@
+import { createHash, randomUUID } from "node:crypto"
+import type { IntegrationsActor } from "../../../server/runtime"
+import { DomainError, recordAudit } from "../../../server/services"
+import { moduleLogger } from "../../shared/module-log"
+import { createLandingBlock } from "../document/factory"
+import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument } from "../document/model"
+import type { LandingOp } from "../document/ops"
+import { blockAllowedIn, blockLabel, findBlock, findSection } from "../document/rules"
+import { firstIssueMessage, landingDocumentSchemas } from "../document/schema"
+import {
+    LANDING_AI_AGENT_DEFAULTS,
+    LANDING_AI_AGENTS,
+    LANDING_EDITOR_EVENTS,
+    landingAiAgentSettingsSchema,
+    type LandingAiAgentKind,
+    type LandingAiAgentSettings,
+    type LandingAiConversationMessage,
+    type LandingAiProposalDto,
+    type LandingAiProposalItem,
+    type LandingAiProposalStatus,
+} from "../editor-contract"
+import { assertModelReadsFiles, blockAnswerSchema, blockDesignerInstructions, blockDesignerPrompt, defaultLandingAiGenerate, pageAnswerSchema, pageDesignerInstructions, pageDesignerPrompt, parseJsonAnswer, type LandingAiFile, type LandingAiGenerate } from "./ai-generate"
+import { getLandingDraft, patchLandingDraft, publishEditorEvent, type LandingEditorDeps } from "./editor"
+import { activeLocks, lockedMessage } from "./locks"
+import { sanitizeSlotHtml, slotRefusalMessage } from "./sanitize"
+
+/**
+ * Agentes de IA do editor da Landing Page (SOMENTE servidor). Sem fila nem worker: cada pedido roda numa promessa no
+ * próprio processo (cancelável), com o estado gravado (`landing_ai_proposals`) e avisos em tempo real.
+ *
+ * - Designer de bloco: trava o elemento (motivo "ia"), gera, valida (mesmo id, tipo igual ou slot, schema e
+ *   sanitizador) e deixa a proposta para "Aplicar" ou "Descartar".
+ * - Designer da página: planeja (alterar/criar/remover), espera os elementos ficarem livres, trava todos e delega cada
+ *   um ao Designer de bloco (até 3 ao mesmo tempo). Blocos já gerados pela IA só entram com aceite individual.
+ * - Aplicar recalcula tudo sobre o rascunho ATUAL (não sobre a prévia guardada) e passa pela mesma gravação do editor.
+ */
+
+export interface StoredLandingAiProposal extends Omit<LandingAiProposalDto, "porNome" | "criadoEm" | "atualizadoEm"> {
+    criadoEm: Date
+    atualizadoEm: Date
+    anexos: string[]
+    /** Retrato de cada bloco no momento de aplicar (para "Desfazer proposta"). */
+    aplicado: { blocoId: string; antes: LandingBlock | null; depois: LandingBlock | null; posicao: { secaoId: string; indice: number } | null }[]
+}
+
+export interface LandingAiStore {
+    create(proposal: StoredLandingAiProposal): Promise<void>
+    get(id: string): Promise<StoredLandingAiProposal | null>
+    update(id: string, patch: Partial<StoredLandingAiProposal>): Promise<void>
+    /** Propostas abertas de uma sessão (as que ainda podem ser aplicadas, descartadas ou desfeitas). */
+    listOpen(): Promise<StoredLandingAiProposal[]>
+    getConversation(por: string): Promise<LandingAiConversationMessage[]>
+    appendConversation(por: string, messages: LandingAiConversationMessage[]): Promise<void>
+}
+
+export interface LandingAiOptions {
+    store: LandingAiStore
+    /** Configuração salva do agente (core de agentes do app). */
+    loadSettings(kind: LandingAiAgentKind): Promise<{ settings: LandingAiAgentSettings; isDefault: boolean }>
+    saveSettings?(kind: LandingAiAgentKind, settings: LandingAiAgentSettings, actorId: string): Promise<void>
+    /** Sobre a marca (tom, o que não prometer...), acrescentado às instruções dos dois agentes. */
+    contexto?: string
+    /** Geração (padrão: core de IA da biblioteca). */
+    generate?: LandingAiGenerate
+    /** Lê um anexo enviado (`landing_files`). */
+    readFile?(id: string): Promise<LandingAiFile | null>
+    /** Espera entre conferências das travas (padrão 2 s). */
+    waitMs?: number
+}
+
+const FINAL: LandingAiProposalStatus[] = ["aplicada", "descartada", "cancelada", "desfeita", "erro"]
+const CONCURRENCY = 3
+const running = new Map<string, AbortController>()
+
+const log = (deps: LandingEditorDeps) => moduleLogger({ module: "landing" }, deps.logger)
+
+function ai(deps: LandingEditorDeps): LandingAiOptions {
+    if (!deps.editor.ai) throw new DomainError(501, "Os agentes de IA da página de apresentação não estão configurados.", "AI_DISABLED")
+    return deps.editor.ai
+}
+
+const hashBlock = (block: LandingBlock | null | undefined) => (block ? createHash("sha256").update(JSON.stringify(block)).digest("hex") : "")
+
+export async function toProposalDto(deps: LandingEditorDeps, proposal: StoredLandingAiProposal): Promise<LandingAiProposalDto> {
+    const names = await deps.names([proposal.por])
+    const { anexos: _anexos, aplicado: _aplicado, ...rest } = proposal
+    return { ...rest, porNome: names.get(proposal.por) ?? null, criadoEm: proposal.criadoEm.toISOString(), atualizadoEm: proposal.atualizadoEm.toISOString() }
+}
+
+async function update(deps: LandingEditorDeps, id: string, patch: Partial<StoredLandingAiProposal>): Promise<void> {
+    await ai(deps).store.update(id, { ...patch, atualizadoEm: new Date() })
+    await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.ai, { id, status: patch.status ?? null })
+}
+
+// ── Configuração dos agentes ─────────────────────────────────────────────────
+
+export async function landingAiAvailability(deps: LandingEditorDeps, kind: LandingAiAgentKind): Promise<{ settings: LandingAiAgentSettings; disponivel: boolean; motivo: string | null; isDefault: boolean }> {
+    const loaded = deps.editor.ai ? await deps.editor.ai.loadSettings(kind) : { settings: LANDING_AI_AGENT_DEFAULTS, isDefault: true }
+    const label = LANDING_AI_AGENTS[kind].label
+    if (!deps.editor.ai) return { ...loaded, disponivel: false, motivo: "Os agentes de IA não estão configurados neste app." }
+    if (!loaded.settings.enabled) return { ...loaded, disponivel: false, motivo: `O ${label} está desligado em Integrações › Agentes.` }
+    if (!loaded.settings.provider || !loaded.settings.model) return { ...loaded, disponivel: false, motivo: `Escolha o provedor e o modelo do ${label} em Integrações › Agentes.` }
+    return { ...loaded, disponivel: true, motivo: null }
+}
+
+export async function saveLandingAiSettings(deps: LandingEditorDeps, kind: LandingAiAgentKind, input: unknown, actor: IntegrationsActor): Promise<void> {
+    const options = ai(deps)
+    if (!options.saveSettings) throw new DomainError(501, "A configuração dos agentes não pode ser salva aqui.", "AI_SETTINGS_READONLY")
+    const parsed = landingAiAgentSettingsSchema.safeParse(input)
+    if (!parsed.success) throw new DomainError(422, firstIssueMessage(parsed.error), "VALIDATION_ERROR", parsed.error.issues.slice(0, 10))
+    await options.saveSettings(kind, parsed.data, actor.id)
+}
+
+// ── Anexos ────────────────────────────────────────────────────────────────────
+
+async function loadFiles(deps: LandingEditorDeps, ids: readonly string[]): Promise<{ binary: LandingAiFile[]; text: { nome: string; texto: string }[] }> {
+    const options = ai(deps)
+    const binary: LandingAiFile[] = []
+    const text: { nome: string; texto: string }[] = []
+    for (const id of ids) {
+        const file = await options.readFile?.(id)
+        if (!file) throw new DomainError(404, "Um dos anexos não existe mais. Envie de novo.", "AI_FILE_NOT_FOUND")
+        if (file.tipo.startsWith("text/")) text.push({ nome: file.nome, texto: new TextDecoder().decode(file.data).slice(0, 200_000) })
+        else binary.push(file)
+    }
+    return { binary, text }
+}
+
+// ── Designer de bloco ─────────────────────────────────────────────────────────
+
+/** Valida a resposta do Designer de bloco: mesmo id, tipo igual (ou slot), schema e sanitizador. */
+export function validateDesignedBlock(deps: LandingEditorDeps, doc: LandingDocument, current: LandingBlock, answer: unknown): { block: LandingBlock } | { recusa: string; alternativa: string | null } {
+    const parsed = blockAnswerSchema.safeParse(answer)
+    if (!parsed.success) throw new DomainError(502, "A IA não devolveu uma resposta no formato esperado. Tente de novo.", "AI_INVALID_ANSWER")
+    if ("recusa" in parsed.data) return { recusa: parsed.data.recusa, alternativa: parsed.data.alternativa ?? null }
+    const proposed = { ...current, ...parsed.data.bloco, id: current.id, origem: "ia" } as LandingBlock
+    if (proposed.tipo !== current.tipo && proposed.tipo !== LANDING_SLOT_TYPE) throw new DomainError(422, "A IA tentou trocar o tipo do elemento; a proposta foi recusada. Tente reformular o pedido.", "AI_TYPE_CHANGED")
+    const found = findBlock(doc, current.id)
+    if (found && !blockAllowedIn(deps.editor.model, found.section.tipo, proposed.tipo) && proposed.tipo !== current.tipo) throw new DomainError(422, "O elemento proposto não cabe nesta seção.", "AI_NOT_ALLOWED")
+    const schema = landingDocumentSchemas(deps.editor.model).block.safeParse(proposed)
+    if (!schema.success) throw new DomainError(422, `A proposta da IA não passou nas regras do editor: ${firstIssueMessage(schema.error)}`, "AI_INVALID_BLOCK")
+    if (schema.data.tipo === LANDING_SLOT_TYPE) {
+        const refusal = slotRefusalMessage(sanitizeSlotHtml(String(schema.data.conteudo.html ?? "")))
+        if (refusal) throw new DomainError(422, `A proposta da IA tinha código não permitido: ${refusal}`, "AI_SLOT_REFUSED")
+    }
+    return { block: schema.data }
+}
+
+async function designBlock(deps: LandingEditorDeps, input: { doc: LandingDocument; block: LandingBlock; pedido: string; files: { binary: LandingAiFile[]; text: { nome: string; texto: string }[] }; signal: AbortSignal; subject: string }) {
+    const options = ai(deps)
+    const { settings } = await options.loadSettings("bloco")
+    const text = await (options.generate ?? defaultLandingAiGenerate)({
+        agentKey: LANDING_AI_AGENTS.bloco.key,
+        settings,
+        instructions: blockDesignerInstructions(settings.instrucoes, options.contexto ?? null),
+        prompt: blockDesignerPrompt({ model: deps.editor.model, doc: input.doc, block: input.block, pedido: input.pedido, textFiles: input.files.text }),
+        files: input.files.binary,
+        signal: input.signal,
+        subject: input.subject,
+    })
+    return validateDesignedBlock(deps, input.doc, input.block, parseJsonAnswer(text))
+}
+
+async function lockForAi(deps: LandingEditorDeps, blockIds: string[], proposal: StoredLandingAiProposal): Promise<void> {
+    const store = deps.editor.locks
+    if (!store) return
+    const now = new Date()
+    for (const blocoId of blockIds) await store.acquire({ blocoId, dono: proposal.por, clientId: proposal.clientId, motivo: "ia", sinalEm: now, interacaoEm: now, propostaId: proposal.id }, { sinal: now, interacao: now })
+    await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.locks, { blocos: blockIds })
+}
+
+async function unlockAi(deps: LandingEditorDeps, proposal: Pick<StoredLandingAiProposal, "id" | "clientId" | "itens">): Promise<void> {
+    const store = deps.editor.locks
+    if (!store) return
+    const mine = (await store.list()).filter((lock) => lock.propostaId === proposal.id)
+    for (const lock of mine) await store.release(lock.blocoId, lock.clientId, true)
+    if (mine.length) await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.locks, { blocos: mine.map((lock) => lock.blocoId) })
+}
+
+/** Outras sessões ocupando os blocos (nome de quem está). */
+async function busyBlocks(deps: LandingEditorDeps, doc: LandingDocument, blockIds: string[], clientId: string) {
+    const locks = (await activeLocks(deps)).filter((lock) => lock.clientId !== clientId && blockIds.includes(lock.blocoId))
+    const names = await deps.names(locks.map((lock) => lock.dono))
+    return locks.map((lock) => ({ blocoId: lock.blocoId, rotulo: blockLabel(deps.editor.model, doc, lock.blocoId), nome: names.get(lock.dono) ?? null }))
+}
+
+function start(deps: LandingEditorDeps, proposal: StoredLandingAiProposal, work: (signal: AbortSignal) => Promise<void>): void {
+    const controller = new AbortController()
+    running.set(proposal.id, controller)
+    void work(controller.signal)
+        .catch(async (error: unknown) => {
+            if (controller.signal.aborted) return
+            const message = error instanceof DomainError ? error.message : "A IA não conseguiu concluir o pedido. Tente de novo."
+            log(deps).warn({ err: error, proposta: proposal.id }, "[landing] Falha no agente de IA")
+            await update(deps, proposal.id, { status: "erro", mensagem: message }).catch(() => undefined)
+            await unlockAi(deps, proposal).catch(() => undefined)
+        })
+        .finally(() => running.delete(proposal.id))
+}
+
+/** Espera de teste: resolve quando a proposta termina de gerar (só para testes). */
+export async function waitLandingAiIdle(id: string): Promise<void> {
+    for (let i = 0; i < 500 && running.has(id); i++) await new Promise((resolve) => setTimeout(resolve, 5))
+}
+
+async function newProposal(deps: LandingEditorDeps, input: { tipo: LandingAiAgentKind; pedido: string; anexos: string[]; clientId: string }, actor: IntegrationsActor, itens: LandingAiProposalItem[], status: LandingAiProposalStatus): Promise<StoredLandingAiProposal> {
+    const now = new Date()
+    const proposal: StoredLandingAiProposal = { id: randomUUID().replace(/-/g, ""), tipo: input.tipo, status, pedido: input.pedido, por: actor.id, clientId: input.clientId, mensagem: null, aguardando: [], itens, avisos: [], anexos: input.anexos, aplicado: [], criadoEm: now, atualizadoEm: now }
+    await ai(deps).store.create(proposal)
+    return proposal
+}
+
+const item = (blocoId: string, rotulo: string, acao: LandingAiProposalItem["acao"], instrucao: string, extra: Partial<LandingAiProposalItem> = {}): LandingAiProposalItem => ({
+    blocoId,
+    rotulo,
+    acao,
+    status: "pendente",
+    depois: null,
+    destino: null,
+    instrucao,
+    recusa: null,
+    alternativa: null,
+    erro: null,
+    exigeAceite: false,
+    ...extra,
+})
+
+/** "Pedir para a IA alterar este elemento": valida, confere a disponibilidade e as travas e começa a gerar. */
+export async function requestBlockDesign(deps: LandingEditorDeps, input: { blocoId: string; pedido: string; anexos: string[]; clientId: string }, actor: IntegrationsActor): Promise<LandingAiProposalDto> {
+    const availability = await landingAiAvailability(deps, "bloco")
+    if (!availability.disponivel) throw new DomainError(409, availability.motivo!, "AI_UNAVAILABLE")
+    const draft = await getLandingDraft(deps, actor.id)
+    const found = findBlock(draft.documento, input.blocoId)
+    if (!found) throw new DomainError(404, "O elemento não existe mais.", "NOT_FOUND")
+    if (deps.editor.model.blocos[found.block.tipo]?.somenteLeitura) throw new DomainError(400, "Este elemento não tem conteúdo editável.", "AI_READONLY")
+    const busy = await busyBlocks(deps, draft.documento, [input.blocoId], input.clientId)
+    if (busy.length) throw new DomainError(409, lockedMessage(busy[0].nome), "LOCKED")
+    const files = await loadFiles(deps, input.anexos)
+    await assertModelReadsFiles(availability.settings, files.binary, new AbortController().signal)
+    const proposal = await newProposal(deps, { ...input, tipo: "bloco" }, actor, [item(input.blocoId, blockLabel(deps.editor.model, draft.documento, input.blocoId), "alterar", input.pedido, { status: "gerando", exigeAceite: false })], "gerando")
+    await lockForAi(deps, [input.blocoId], proposal)
+    start(deps, proposal, async (signal) => {
+        const result = await designBlock(deps, { doc: draft.documento, block: found.block, pedido: input.pedido, files, signal, subject: input.blocoId })
+        const done: LandingAiProposalItem = "block" in result ? { ...proposal.itens[0], status: "pronto", depois: result.block } : { ...proposal.itens[0], status: "recusado", recusa: result.recusa, alternativa: result.alternativa }
+        await update(deps, proposal.id, { status: "block" in result ? "pronta" : "erro", itens: [done], mensagem: "block" in result ? null : result.recusa })
+        if (!("block" in result)) await unlockAi(deps, proposal)
+    })
+    return toProposalDto(deps, proposal)
+}
+
+/** Designer da página: planeja, espera os elementos livres, trava e delega (no máximo 3 ao mesmo tempo). */
+export async function requestPageDesign(deps: LandingEditorDeps, input: { pedido: string; anexos: string[]; clientId: string }, actor: IntegrationsActor): Promise<LandingAiProposalDto> {
+    const options = ai(deps)
+    const page = await landingAiAvailability(deps, "pagina")
+    if (!page.disponivel) throw new DomainError(409, page.motivo!, "AI_UNAVAILABLE")
+    const block = await landingAiAvailability(deps, "bloco")
+    if (!block.disponivel) throw new DomainError(409, block.motivo!, "AI_UNAVAILABLE")
+    const files = await loadFiles(deps, input.anexos)
+    await assertModelReadsFiles(page.settings, files.binary, new AbortController().signal)
+    const proposal = await newProposal(deps, { ...input, tipo: "pagina" }, actor, [], "planejando")
+    await options.store.appendConversation(actor.id, [{ papel: "pessoa", texto: input.pedido, em: new Date().toISOString(), propostaId: proposal.id }])
+    start(deps, proposal, async (signal) => {
+        const model = deps.editor.model
+        const draft = await getLandingDraft(deps, actor.id)
+        const current = await deps.current()
+        const conversa = await options.store.getConversation(actor.id)
+        const text = await (options.generate ?? defaultLandingAiGenerate)({
+            agentKey: LANDING_AI_AGENTS.pagina.key,
+            settings: page.settings,
+            instructions: pageDesignerInstructions(page.settings.instrucoes, options.contexto ?? null),
+            prompt: pageDesignerPrompt({ model, doc: draft.documento, current: current.documento, pedido: input.pedido, conversa, textFiles: files.text }),
+            files: files.binary,
+            signal,
+            subject: "pagina",
+        })
+        const plan = pageAnswerSchema.safeParse(parseJsonAnswer(text))
+        if (!plan.success) throw new DomainError(502, "A IA não devolveu um plano no formato esperado. Tente de novo.", "AI_INVALID_ANSWER")
+        await options.store.appendConversation(actor.id, [{ papel: "ia", texto: plan.data.resposta, em: new Date().toISOString(), propostaId: proposal.id }])
+        const doc = draft.documento
+        const cites = (blocoId: string) => input.pedido.includes(blocoId) || input.pedido.toLowerCase().includes(blockLabel(model, doc, blocoId).split(" · ")[0].toLowerCase())
+        const itens: LandingAiProposalItem[] = []
+        for (const entry of plan.data.alterar) {
+            const found = findBlock(doc, entry.blocoId)
+            if (!found || model.blocos[found.block.tipo]?.somenteLeitura) continue
+            if (found.block.origem === "ia" && !cites(entry.blocoId)) continue
+            itens.push(item(entry.blocoId, blockLabel(model, doc, entry.blocoId), "alterar", entry.instrucao, { exigeAceite: found.block.origem === "ia" }))
+        }
+        for (const entry of plan.data.criar) {
+            const section = findSection(doc, entry.secaoId)
+            if (!section || !model.blocos[entry.tipo]?.novo || !blockAllowedIn(model, section.section.tipo, entry.tipo)) continue
+            const created = createLandingBlock(model, entry.tipo, { origem: "ia" })
+            itens.push(item(created.id, `${model.blocos[entry.tipo]!.label} novo · ${section.section.rotuloMenu ?? model.secoes[section.section.tipo]?.label ?? "Seção"}`, "criar", entry.instrucao, { depois: created, destino: { secaoId: entry.secaoId, indice: entry.indice } }))
+        }
+        for (const blocoId of plan.data.remover) {
+            const found = findBlock(doc, blocoId)
+            if (!found || (found.block.origem === "ia" && !cites(blocoId))) continue
+            itens.push(item(blocoId, blockLabel(model, doc, blocoId), "remover", "Remover", { status: "pronto", exigeAceite: found.block.origem === "ia" }))
+        }
+        await update(deps, proposal.id, { mensagem: plan.data.resposta, itens, status: itens.length ? "aguardando" : "pronta" })
+        if (!itens.length) return
+
+        // Espera os elementos existentes ficarem livres (outras pessoas editando).
+        const targets = itens.filter((entry) => entry.acao !== "criar").map((entry) => entry.blocoId)
+        for (;;) {
+            if (signal.aborted) return
+            const busy = await busyBlocks(deps, doc, targets, input.clientId)
+            const changed = JSON.stringify(busy) !== JSON.stringify((await options.store.get(proposal.id))?.aguardando ?? [])
+            if (!busy.length) break
+            if (changed) await update(deps, proposal.id, { aguardando: busy, status: "aguardando" })
+            await new Promise((resolve) => setTimeout(resolve, options.waitMs ?? 2000))
+        }
+        await lockForAi(deps, targets, proposal)
+        await update(deps, proposal.id, { aguardando: [], status: "gerando", itens: itens.map((entry) => (entry.acao === "remover" ? entry : { ...entry, status: "gerando" })) })
+
+        // Delegação ao Designer de bloco (no máximo 3 ao mesmo tempo), com andamento por elemento.
+        const latest = await getLandingDraft(deps, actor.id)
+        const queue = itens.filter((entry) => entry.acao !== "remover")
+        const results = new Map<string, LandingAiProposalItem>()
+        const worker = async () => {
+            for (let next = queue.shift(); next; next = queue.shift()) {
+                if (signal.aborted) return
+                const source = next.acao === "criar" ? next.depois! : findBlock(latest.documento, next.blocoId)?.block
+                let done: LandingAiProposalItem
+                try {
+                    if (!source) throw new DomainError(409, "O elemento não existe mais.", "NOT_FOUND")
+                    const result = await designBlock(deps, { doc: latest.documento, block: source, pedido: `${next.instrucao}\n\n(Pedido original: ${input.pedido})`, files, signal, subject: next.blocoId })
+                    done = "block" in result ? { ...next, status: "pronto", depois: result.block } : { ...next, status: "recusado", recusa: result.recusa, alternativa: result.alternativa }
+                } catch (error) {
+                    if (signal.aborted) return
+                    done = { ...next, status: "erro", erro: error instanceof DomainError ? error.message : "Falha ao gerar este elemento." }
+                }
+                results.set(done.blocoId, done)
+                const stored = await options.store.get(proposal.id)
+                await update(deps, proposal.id, { itens: (stored?.itens ?? itens).map((entry) => results.get(entry.blocoId) ?? entry) })
+            }
+        }
+        await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker))
+        if (signal.aborted) return
+        await update(deps, proposal.id, { status: "pronta" })
+    })
+    return toProposalDto(deps, proposal)
+}
+
+async function requireOpen(deps: LandingEditorDeps, id: string, actor: IntegrationsActor): Promise<StoredLandingAiProposal> {
+    const proposal = await ai(deps).store.get(id)
+    if (!proposal) throw new DomainError(404, "Proposta não encontrada.", "NOT_FOUND")
+    if (proposal.por !== actor.id) throw new DomainError(403, "Só quem pediu pode aplicar, descartar ou cancelar esta proposta.", "FORBIDDEN")
+    return proposal
+}
+
+/**
+ * Aplica a proposta (inteira ou os itens escolhidos) sobre o rascunho ATUAL: cada bloco alterado substitui o atual,
+ * os novos entram no lugar indicado e os removidos saem — tudo numa gravação do editor (regras, schema, slots e travas
+ * dos outros). Blocos que exigem aceite individual só entram quando escolhidos.
+ */
+export async function applyLandingProposal(deps: LandingEditorDeps, id: string, input: { itens: string[] | null; clientId: string }, actor: IntegrationsActor): Promise<LandingAiProposalDto> {
+    const proposal = await requireOpen(deps, id, actor)
+    if (proposal.status !== "pronta") throw new DomainError(409, "A proposta ainda não está pronta (ou já foi aplicada ou descartada).", "AI_NOT_READY")
+    const chosen = proposal.itens.filter((entry) => (entry.status === "pronto" && (input.itens ? input.itens.includes(entry.blocoId) : !entry.exigeAceite)))
+    if (!chosen.length) throw new DomainError(400, "Escolha ao menos um elemento para aplicar.", "AI_NOTHING_CHOSEN")
+    const draft = await getLandingDraft(deps, actor.id)
+    const doc = draft.documento
+    const ops: LandingOp[] = []
+    const snapshots: StoredLandingAiProposal["aplicado"] = []
+    for (const entry of chosen) {
+        const found = findBlock(doc, entry.blocoId)
+        if (entry.acao === "alterar" && found && entry.depois) {
+            ops.push({ op: "replace-block", bloco: { ...entry.depois, id: entry.blocoId, origem: "ia" } as unknown as Record<string, unknown> })
+            snapshots.push({ blocoId: entry.blocoId, antes: found.block, depois: { ...entry.depois, origem: "ia" }, posicao: null })
+        } else if (entry.acao === "criar" && entry.depois && entry.destino && findSection(doc, entry.destino.secaoId)) {
+            ops.push({ op: "insert-block", secao: entry.destino.secaoId, indice: entry.destino.indice, bloco: { ...entry.depois, origem: "ia" } as unknown as Record<string, unknown> })
+            snapshots.push({ blocoId: entry.blocoId, antes: null, depois: { ...entry.depois, origem: "ia" }, posicao: entry.destino })
+        } else if (entry.acao === "remover" && found) {
+            ops.push({ op: "remove-block", bloco: entry.blocoId })
+            snapshots.push({ blocoId: entry.blocoId, antes: found.block, depois: null, posicao: { secaoId: found.section.id, indice: found.blockIndex } })
+        }
+    }
+    if (!ops.length) throw new DomainError(409, "Os elementos da proposta não existem mais no rascunho.", "AI_STALE")
+    await patchLandingDraft(deps, { revisao: draft.revisao, clientId: input.clientId, ops, confirmar: true }, actor, {
+        historyAction: "ia",
+        pedido: proposal.pedido,
+        auditAction: "APLICAR_IA",
+        guard: async (current, changes) => {
+            const { assertUnlocked } = await import("./locks")
+            await assertUnlocked(deps, current, changes, input.clientId)
+        },
+    })
+    const applied = new Set(snapshots.map((snapshot) => snapshot.blocoId))
+    await update(deps, id, { status: "aplicada", aplicado: snapshots, itens: proposal.itens.map((entry) => (applied.has(entry.blocoId) ? { ...entry, status: "aplicado" } : entry)) })
+    await unlockAi(deps, proposal)
+    return toProposalDto(deps, (await ai(deps).store.get(id))!)
+}
+
+/** Descarta (ou cancela a geração/espera): para o trabalho, solta as travas da IA. */
+export async function discardLandingProposal(deps: LandingEditorDeps, id: string, actor: IntegrationsActor | null, motivo: "descartada" | "cancelada" = "descartada"): Promise<void> {
+    const proposal = actor ? await requireOpen(deps, id, actor) : await ai(deps).store.get(id)
+    if (!proposal || FINAL.includes(proposal.status) && proposal.status !== "erro") return
+    running.get(id)?.abort()
+    await update(deps, id, { status: motivo })
+    await unlockAi(deps, proposal)
+}
+
+/**
+ * "Desfazer proposta": volta cada bloco ao retrato de antes. Bloco que alguém mudou depois da aplicação é pulado, com
+ * aviso (não desfaz por cima do trabalho de outra pessoa).
+ */
+export async function undoLandingProposal(deps: LandingEditorDeps, id: string, clientId: string, actor: IntegrationsActor): Promise<LandingAiProposalDto> {
+    const proposal = await requireOpen(deps, id, actor)
+    if (proposal.status !== "aplicada") throw new DomainError(409, "Só dá para desfazer uma proposta aplicada.", "AI_NOT_APPLIED")
+    const draft = await getLandingDraft(deps, actor.id)
+    const ops: LandingOp[] = []
+    const avisos: string[] = []
+    for (const snapshot of proposal.aplicado) {
+        const now = findBlock(draft.documento, snapshot.blocoId)?.block ?? null
+        if (hashBlock(now) !== hashBlock(snapshot.depois)) {
+            avisos.push(`Não foi possível desfazer "${blockLabel(deps.editor.model, draft.documento, snapshot.blocoId)}": o elemento foi alterado depois.`)
+            continue
+        }
+        if (snapshot.antes && snapshot.depois) ops.push({ op: "replace-block", bloco: snapshot.antes as unknown as Record<string, unknown> })
+        else if (!snapshot.antes && snapshot.depois) ops.push({ op: "remove-block", bloco: snapshot.blocoId })
+        else if (snapshot.antes && !snapshot.depois && snapshot.posicao && findSection(draft.documento, snapshot.posicao.secaoId)) ops.push({ op: "insert-block", secao: snapshot.posicao.secaoId, indice: snapshot.posicao.indice, bloco: snapshot.antes as unknown as Record<string, unknown> })
+    }
+    if (ops.length) await patchLandingDraft(deps, { revisao: draft.revisao, clientId, ops: [...ops].reverse(), confirmar: true }, actor, { historyAction: "ia", pedido: `Desfazer: ${proposal.pedido}`, auditAction: "APLICAR_IA" })
+    await update(deps, id, { status: "desfeita", avisos })
+    await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: id, acao: "DESFAZER_IA", depois: { desfeitos: ops.length, pulados: avisos.length } }).catch(() => undefined)
+    return toProposalDto(deps, (await ai(deps).store.get(id))!)
+}
+
+/** Travas da IA vencidas (quem pediu perdeu a conexão): as propostas delas são descartadas. */
+export async function discardProposalsOf(deps: LandingEditorDeps, proposalIds: string[]): Promise<void> {
+    if (!deps.editor.ai) return
+    for (const id of new Set(proposalIds)) await discardLandingProposal(deps, id, null).catch(() => undefined)
+}
+
+export async function listOpenProposals(deps: LandingEditorDeps): Promise<LandingAiProposalDto[]> {
+    if (!deps.editor.ai) return []
+    return Promise.all((await deps.editor.ai.store.listOpen()).map((proposal) => toProposalDto(deps, proposal)))
+}
+
+export async function getProposal(deps: LandingEditorDeps, id: string): Promise<LandingAiProposalDto> {
+    const proposal = await ai(deps).store.get(id)
+    if (!proposal) throw new DomainError(404, "Proposta não encontrada.", "NOT_FOUND")
+    return toProposalDto(deps, proposal)
+}
+
+export async function landingConversation(deps: LandingEditorDeps, actorId: string): Promise<LandingAiConversationMessage[]> {
+    return deps.editor.ai ? deps.editor.ai.store.getConversation(actorId) : []
+}

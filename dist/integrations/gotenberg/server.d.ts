@@ -1,7 +1,7 @@
 import { type IntegrationServerAdapter } from "../../server/adapter";
 import { type IntegrationTester } from "../../server/tester";
 /** Servidor da integração Gotenberg (PDF): o cliente (`./client`), o teste de conexão e o adaptador. */
-export { convertHtml, screenshotHtml, gotenbergHealth, gotenbergTarget, GOTENBERG_PDF_ROUTE, GOTENBERG_SCREENSHOT_ROUTE, GOTENBERG_HEALTH_TIMEOUT_MS } from "./client";
+export { convertHtml, convertOfficeDocument, GOTENBERG_OFFICE_ROUTE, screenshotHtml, gotenbergHealth, gotenbergTarget, GOTENBERG_PDF_ROUTE, GOTENBERG_SCREENSHOT_ROUTE, GOTENBERG_HEALTH_TIMEOUT_MS } from "./client";
 export type { GotenbergFormFields, GotenbergHealth, GotenbergTarget } from "./client";
 /** HTML mínimo da conversão de fumaça do teste de conexão. */
 export declare const GOTENBERG_SMOKE_HTML = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Teste</title></head><body><p>Teste de conex\u00E3o</p></body></html>";

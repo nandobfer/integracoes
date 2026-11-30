@@ -6,6 +6,7 @@ import { type LandingAbilities, type LandingEditorStateDto } from "../../editor-
 import type { LandingEditorBridge, LandingKitView } from "../../render";
 import type { LandingZoom } from "./PreviewFrame";
 import { type LandingSaveStatus } from "./sync";
+import { type LandingCollaboration } from "./collaboration";
 /**
  * Estado do editor da Landing Page: rascunho sincronizado (prévia otimista), seleção, edição no próprio lugar,
  * desfazer/refazer, modo, zoom, CSS do rascunho e os avisos de tempo real. Um provider por tela.
@@ -82,6 +83,10 @@ export interface LandingEditorController {
     canUndo: boolean;
     canRedo: boolean;
     bridge: LandingEditorBridge | null;
+    /** Travas, presença e cursores (edição simultânea). */
+    collab: LandingCollaboration;
+    /** Quem (outra sessão) está editando o bloco, ou `null`. */
+    lockedBy(blockId: string): string | null;
     /** Troca o rascunho inteiro (restaurar/descartar). */
     resetDraft(draft: {
         documento: LandingDocument;

@@ -28,6 +28,8 @@ import { applyLandingOps, type LandingDocument, type LandingOp } from "../../src
 import { LandingDraftSync } from "../../src/integrations/landing/react/editor/sync"
 import { commandConflict, conflictMessage, emptyCommandStack, popUndo, recordCommand, type LandingCommand } from "../../src/integrations/landing/react/editor/commands"
 import { LandingEditorProvider, useLandingEditor } from "../../src/integrations/landing/react/editor/controller"
+import { EDITOR_CSS, MOTION_OFF_CSS } from "../../src/integrations/landing/react/editor/PreviewFrame"
+import { Toolbar } from "../../src/integrations/landing/react/editor/Toolbar"
 import { LandingDocumentView, LandingEditorBridgeContext, LandingText, defineLandingView } from "../../src/integrations/landing/render"
 import type { LandingEditorStateDto } from "../../src/integrations/landing"
 import { factory, testModel } from "./fixtures"
@@ -257,5 +259,56 @@ describe("travas no navegador", () => {
     expect(screen.queryByRole("textbox")).toBeNull()
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(api.patch).not.toHaveBeenCalled()
+  })
+})
+
+describe("switch \"Animações\" da barra", () => {
+  const view = defineLandingView<unknown>({ Page: ({ children }) => <div>{children}</div>, sections: {}, blocks: {} })
+  const state = (editar: boolean): LandingEditorStateDto => ({
+    capacidades: { ver: true, editar, ia: false, publicar: false },
+    vigente: null,
+    historico: [],
+    documentoVigente: factory(),
+    rascunho: editar ? { documento: factory(), revisao: 0, baseVersao: 0, atualizadoEm: new Date().toISOString(), historico: [] } : null,
+  })
+
+  function Probe() {
+    const editor = useLandingEditor()
+    return <span data-testid="animacoes">{`${editor.animations}:${editor.animationsRun}`}</span>
+  }
+
+  const open = (editar = true) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LandingEditorProvider options={{ model: testModel(), view, previewContext: null }} state={state(editar)}>
+          <Toolbar scale={1} fullscreen={false} onFullscreen={() => {}} onPublish={() => {}} onDiscard={() => {}} />
+          <Probe />
+        </LandingEditorProvider>
+      </QueryClientProvider>,
+    )
+
+  it("começa ligado; pausar e religar remonta a prévia (as entradas tocam de novo)", () => {
+    open()
+    const toggle = screen.getByRole("checkbox", { name: "Animações" })
+    expect((toggle as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByTestId("animacoes").textContent).toBe("true:0")
+    fireEvent.click(toggle)
+    expect(screen.getByTestId("animacoes").textContent).toBe("false:0")
+    fireEvent.click(screen.getByRole("checkbox", { name: "Animações" }))
+    expect(screen.getByTestId("animacoes").textContent).toBe("true:1")
+  })
+
+  it("aparece também para quem só pode ver (sem \"Mostrar editáveis\")", () => {
+    open(false)
+    expect(screen.getByRole("checkbox", { name: "Animações" })).toBeTruthy()
+    expect(screen.queryByRole("checkbox", { name: "Mostrar editáveis" })).toBeNull()
+  })
+})
+
+describe("estilo do editor na prévia", () => {
+  it("não congela mais as entradas; o estilo de pausa congela as marcadas e esconde o laço", () => {
+    expect(EDITOR_CSS).not.toContain("[data-landing-motion]")
+    expect(MOTION_OFF_CSS).toContain("[data-landing-motion]{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}")
+    expect(MOTION_OFF_CSS).toContain('[data-landing-motion="loop"]{display:none!important}')
   })
 })

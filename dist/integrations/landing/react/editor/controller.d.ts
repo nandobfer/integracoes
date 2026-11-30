@@ -67,6 +67,11 @@ export interface LandingEditorController {
     setZoom(zoom: LandingZoom): void;
     showEditables: boolean;
     setShowEditables(value: boolean): void;
+    /** Animações da página na prévia (ligadas por padrão, como no ar); pausadas, tudo fica no lugar. */
+    animations: boolean;
+    setAnimations(value: boolean): void;
+    /** Muda a cada vez que as animações são ligadas: a prévia remonta a página e as entradas tocam de novo. */
+    animationsRun: number;
     selection: LandingSelection;
     select(selection: LandingSelection): void;
     editing: LandingEditing | null;

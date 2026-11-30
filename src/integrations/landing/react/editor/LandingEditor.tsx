@@ -230,10 +230,11 @@ function EditorLayout() {
                         onDocument={setFrameDoc}
                         onScale={setScale}
                         editableMode={editor.canEdit}
+                        motion={editor.animations}
                         label={editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente"}
                     >
                         <LandingEditorBridgeContext.Provider value={editor.bridge}>
-                            <LandingDocumentView model={editor.model} view={editor.options.view} document={shownDoc} context={editor.previewContext} />
+                            <LandingDocumentView key={editor.animationsRun} model={editor.model} view={editor.options.view} document={shownDoc} context={editor.previewContext} />
                         </LandingEditorBridgeContext.Provider>
                         <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
                             <EditorOverlay rects={rects} hover={hover} scale={scale} onOpenMenu={openMenu} />

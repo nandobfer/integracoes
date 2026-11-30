@@ -1,6 +1,7 @@
 import "./tailwind.css"
 
 import { useState } from "react"
+import { AnimatePresence, motion as m } from "framer-motion"
 import { afterEach, describe, expect, it } from "vitest"
 import { cleanup, render, waitFor } from "@testing-library/react"
 import { PreviewFrame, type LandingZoom } from "../../src/integrations/landing/react/editor/PreviewFrame"
@@ -88,5 +89,59 @@ describe("prévia da Landing Page (iframe)", () => {
         expect(snapThreshold(0.5)).toBe(16)
         expect(dragSpacing({ startPx: 32, delta: 20, edgeStart: 100, guides: [134], scale: 0.5, steps }).guide).toBe(134)
         expect(dragSpacing({ startPx: 32, delta: 20, edgeStart: 100, guides: [134], scale: 1, steps }).guide).toBeNull()
+    })
+})
+
+/** Página com uma entrada `whileInView` longe da dobra e um filete em laço, como o kit do app marca. */
+function MotionHarness({ motionOn }: { motionOn: boolean }) {
+    // Como na central: o editor fica dentro de um `AnimatePresence initial={false}` (abas da integração).
+    return (
+        <AnimatePresence initial={false}>
+            <div key="editor" style={{ width: 1000, height: 700 }}>
+                <PreviewFrame device="desktop" zoom={1} css="" editableMode={false} motion={motionOn} label="Prévia">
+                    <div style={{ height: 4000 }}>
+                        <span id="laco" data-landing-motion="loop" style={{ display: "block", width: 100, height: 2 }} />
+                        <m.div id="entrada" data-landing-motion style={{ marginTop: 2000, height: 100 }} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.2 }}>
+                            Entrada
+                        </m.div>
+                    </div>
+                </PreviewFrame>
+            </div>
+        </AnimatePresence>
+    )
+}
+
+/** O documento do iframe é sempre relido: o primeiro pode ser o `about:blank` trocado pelo `srcdoc` no carregamento. */
+async function mountMotion(motionOn: boolean) {
+    render(<MotionHarness motionOn={motionOn} />)
+    const doc = () => document.querySelector<HTMLIFrameElement>('[data-testid="landing-preview-frame"]')!.contentDocument!
+    const el = (id: string) => doc().getElementById(id)!
+    const style = (id: string) => doc().defaultView!.getComputedStyle(el(id))
+    await waitFor(() => {
+        expect(doc().URL).toBe("about:srcdoc")
+        expect(doc().readyState).toBe("complete")
+        expect(doc().getElementById("entrada")).toBeTruthy()
+    })
+    return { doc, el, style }
+}
+
+describe("animações da página na prévia (switch \"Animações\")", () => {
+    it("ligadas: a entrada fica escondida fora da tela e aparece ao rolar o iframe até ela; o laço continua", async () => {
+        const { doc, el, style } = await mountMotion(true)
+        // Fora da tela, continua escondida (a presença de fora não pula o estado inicial).
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        expect(style("entrada").opacity).toBe("0")
+        expect(doc().querySelector("style[data-landing-motion-off]")).toBeNull()
+        el("entrada").scrollIntoView()
+        await waitFor(() => expect(style("entrada").opacity).toBe("1"), { timeout: 3000 })
+        expect(style("laco").display).toBe("block")
+    })
+
+    it("pausadas: tudo no estado final, sem transição, e o laço some", async () => {
+        const { doc, style } = await mountMotion(false)
+        await waitFor(() => expect(doc().querySelector("style[data-landing-motion-off]")).toBeTruthy())
+        expect(style("entrada").opacity).toBe("1")
+        expect(style("entrada").transform).toBe("none")
+        expect(style("laco").display).toBe("none")
     })
 })

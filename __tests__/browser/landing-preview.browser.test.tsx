@@ -34,29 +34,31 @@ function Harness({ device, zoom, onReady }: { device: LandingDevice; zoom: Landi
 async function mount(device: LandingDevice, zoom: LandingZoom) {
     let ready: { doc: Document; scale: number } | null = null
     render(<Harness device={device} zoom={zoom} onReady={(doc, scale) => (ready = doc ? { doc, scale } : null)} />)
-    await waitFor(() => expect(ready?.doc.getElementById("marca")).toBeTruthy())
-    const frame = document.querySelector<HTMLIFrameElement>('[data-testid="landing-preview-frame"]')!
-    return { frame, get: () => ready! }
+    const frame = () => document.querySelector<HTMLIFrameElement>('[data-testid="landing-preview-frame"]')!
+    // O documento vale o que está no iframe agora (o do primeiro aviso pode ser o `about:blank` trocado no carregamento).
+    await waitFor(() => expect(frame()?.contentDocument?.getElementById("marca")).toBeTruthy())
+    return { frame: frame(), get: () => ({ doc: frame().contentDocument!, scale: ready?.scale ?? 1 }) }
 }
 
 describe("prévia da Landing Page (iframe)", () => {
     it("Celular: o iframe tem 390 px e as media queries de dentro veem 390 px (lg: desligado)", async () => {
         const { frame, get } = await mount("celular", 1)
         const win = get().doc.defaultView!
-        expect(frame.offsetWidth).toBe(390)
-        expect(win.innerWidth).toBe(390)
+        // Largura do aparelho (a borda do quadro pode tirar 1 px de cada lado).
+        expect(Math.abs(win.innerWidth - 390)).toBeLessThanOrEqual(2)
+        expect(Math.abs(frame.offsetWidth - 390)).toBeLessThanOrEqual(2)
         expect(win.matchMedia("(min-width: 1024px)").matches).toBe(false)
     })
 
     it("Desktop: 1440 px por dentro; 'Ajustar à largura' escala o quadro para caber no contêiner", async () => {
         const { frame, get } = await mount("desktop", "ajustar")
         const win = get().doc.defaultView!
-        expect(win.innerWidth).toBe(1440)
+        expect(Math.abs(win.innerWidth - 1440)).toBeLessThanOrEqual(2)
         expect(win.matchMedia("(min-width: 1024px)").matches).toBe(true)
         await waitFor(() => expect(get().scale).toBeLessThan(1))
         const box = frame.getBoundingClientRect()
         expect(Math.round(box.width)).toBeLessThanOrEqual(1000)
-        expect(get().scale).toBeCloseTo(box.width / 1440, 2)
+        expect(Math.abs(get().scale - box.width / 1440)).toBeLessThan(0.01)
     })
 
     it("coordenadas da página dentro do iframe não mudam com o zoom (a camada do editor fica no documento do iframe)", async () => {

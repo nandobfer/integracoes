@@ -87,7 +87,14 @@ export async function toProposalDto(deps: LandingEditorDeps, proposal: StoredLan
     return { ...rest, porNome: names.get(proposal.por) ?? null, criadoEm: proposal.criadoEm.toISOString(), atualizadoEm: proposal.atualizadoEm.toISOString() }
 }
 
+const CLOSED: LandingAiProposalStatus[] = ["aplicada", "descartada", "cancelada", "desfeita"]
+
 async function update(deps: LandingEditorDeps, id: string, patch: Partial<StoredLandingAiProposal>): Promise<void> {
+    // Trabalho em andamento não reabre uma proposta já encerrada (ex.: cancelada enquanto esperava as travas).
+    if (patch.status && !CLOSED.includes(patch.status) && patch.status !== "erro") {
+        const current = await ai(deps).store.get(id)
+        if (current && CLOSED.includes(current.status)) return
+    }
     await ai(deps).store.update(id, { ...patch, atualizadoEm: new Date() })
     await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.ai, { id, status: patch.status ?? null })
 }

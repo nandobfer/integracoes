@@ -25,7 +25,14 @@ export async function toProposalDto(deps, proposal) {
     const { anexos: _anexos, aplicado: _aplicado, ...rest } = proposal;
     return { ...rest, porNome: names.get(proposal.por) ?? null, criadoEm: proposal.criadoEm.toISOString(), atualizadoEm: proposal.atualizadoEm.toISOString() };
 }
+const CLOSED = ["aplicada", "descartada", "cancelada", "desfeita"];
 async function update(deps, id, patch) {
+    // Trabalho em andamento não reabre uma proposta já encerrada (ex.: cancelada enquanto esperava as travas).
+    if (patch.status && !CLOSED.includes(patch.status) && patch.status !== "erro") {
+        const current = await ai(deps).store.get(id);
+        if (current && CLOSED.includes(current.status))
+            return;
+    }
     await ai(deps).store.update(id, { ...patch, atualizadoEm: new Date() });
     await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.ai, { id, status: patch.status ?? null });
 }

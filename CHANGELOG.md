@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.0
+
+- **Autenticação em abas e "Esqueci minha senha" (ZC-78)**, ver `docs/auth-esqueci-minha-senha.md`. O `authClient()`
+  passa a desenhar o editor em abas: **Geral** (provedores de entrada com interruptores no lugar dos selos e o card
+  Sessão), **Google** (Client ID, Client secret e o redirecionamento autorizado) e **Esqueci minha senha**. Chaves de
+  sempre: o que já está salvo continua valendo.
+- Fluxo de recuperação completo no módulo: campos novos (`passwordReset*`), rotas públicas
+  `auth/password-reset/{request,verify,confirm}` (ligadas por `authServer({ passwordReset })`, com a conta do app),
+  coleção `auth_password_resets` (só hashes, TTL), limite por e-mail e por IP, envio pelo SMTP, auditoria
+  (`SOLICITAR_REDEFINICAO_SENHA`, `REDEFINIR_SENHA`) e os formulários públicos `ForgotPasswordForm` e
+  `ResetPasswordForm` com as peças do app por `slots`.
+- `PublicFieldsCard` aceita `title`, `description`, `target` e `delay` (padrões de antes).
+- Quebra pequena: `AuthMethodsCard` exige `setDraft` (agora tem interruptores). Sem `passwordReset`, nada do fluxo é
+  registrado e a recuperação fica indisponível.
+
 ## 0.9.0
 
 - **Módulos `/planos`, `/landing` e `/guias` (ZC-76)**, cada um com a definição pura, `/server` e `/react` (ver

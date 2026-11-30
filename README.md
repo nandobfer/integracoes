@@ -21,11 +21,11 @@ O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é ver
 **tag imutável** `vX.Y.Z`:
 
 ```bash
-pnpm add github:nandobfer/integracoes#v0.9.0
+pnpm add github:nandobfer/integracoes#v0.10.0
 ```
 
 ```json
-{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.9.0" } }
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.10.0" } }
 ```
 
 A versão estável atual é a última entrada do `CHANGELOG.md` (e a tag mais recente do repositório); a cada release, os
@@ -144,7 +144,7 @@ do app entra pelas opções do `xxxServer({ ... })` e do `xxxClient({ ... })`, e
 |---|---|
 | `/fx-ptax`, `/models-dev` | nada (o `/ia` reexporta os dois) |
 | `/exa` | identidade (`userAgent`) e onde a busca é usada (`usages`) |
-| `/auth` | métodos de entrada efetivos; Auth.js, sessão e contas ficam no app |
+| `/auth` | a conta (`passwordReset.accounts`: achar por e-mail e gravar a senha com o hash do app) e o endereço da página de nova senha (`resetUrl`); Auth.js e sessão ficam no app. Ver `docs/auth-esqueci-minha-senha.md` |
 | `/perfix` | catálogo, escopos, perfis (globais e por grupo), leitura/gravação do perfil padrão, repositório e identidade |
 | `/termos` | armazenamento das versões (`legalStore`) e `slots.renderMarkdown` |
 | `/tema` | armazenamento do tema, ativos e `onThemeChanged` |

@@ -1,4 +1,4 @@
-import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./model"
+import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./definition"
 import { columnSpanClasses, gridColumnClasses, spacingClasses, textStyleClasses } from "./tokens"
 
 /**

@@ -1,4 +1,4 @@
-import type { LandingBlock } from "../../document/model";
+import type { LandingBlock } from "../../document/definition";
 /**
  * "Editar código" de um slot: HTML com classes do Tailwind numa caixa monoespaçada. O servidor sanitiza ao salvar e
  * recusa o que for proibido (script, on…, iframe, javascript:…), com o motivo; classes que não geram estilo aparecem

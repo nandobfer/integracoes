@@ -6,7 +6,7 @@ import { DomainError, failResponse, okResponse, parseBody, recordAudit, route } 
 import type { IntegrationTester } from "../../server/tester"
 import { moduleLogger, type ModuleFallbackLogger } from "../shared/module-log"
 import { landingDocumentSchemas } from "./document/schema"
-import type { LandingDocument, LandingKitModel } from "./document/model"
+import type { LandingDocument, LandingKitModel } from "./document/definition"
 import {
     LANDING_CONFLICT_MESSAGE,
     LANDING_INTEGRATION_ID,
@@ -21,6 +21,8 @@ import {
     landingAiBlockRequestSchema,
     landingAiPageRequestSchema,
     LANDING_AI_AGENTS,
+    LANDING_AI_AGENT_DEFAULTS,
+    landingAiAgentSettingsSchema,
     type LandingAiAgentKind,
     landingLockSchema,
     LANDING_CSS_FAILED_MESSAGE,
@@ -38,8 +40,8 @@ import {
 import { diffLandingDocuments, formatLandingDiff, hasLandingChanges } from "./document/diff"
 import { getLandingDraft, landingDraftSummary, markDraftPublished, patchLandingDraft, publishEditorEvent, readStoredDocument, validateDraftDocument, requireAbility, resetLandingDraft, type LandingEditorDeps, type LandingEditorServerOptions } from "./server/editor"
 import { sanitizeDocumentSlots } from "./server/sanitize"
-import { uploadLandingFile, type LandingFilePurpose } from "./server/files"
-import { applyLandingProposal, discardLandingProposal, getProposal, landingAiAvailability, landingConversation, listOpenProposals, requestBlockDesign, requestPageDesign, saveLandingAiSettings, undoLandingProposal } from "./server/ai"
+import { uploadLandingFile, type LandingFilePurpose, type LandingFileStore } from "./server/files"
+import { type LandingAiOptions, applyLandingProposal, discardLandingProposal, getProposal, landingAiAvailability, landingConversation, listOpenProposals, requestBlockDesign, requestPageDesign, saveLandingAiSettings, undoLandingProposal } from "./server/ai"
 import { acquireLandingLock, assertUnlocked, heartbeatLandingLocks, listLandingLocks, releaseExpiredLandingLocks, releaseLandingLock } from "./server/locks"
 
 export * from "./server/editor"
@@ -327,6 +329,27 @@ export async function updateLandingAiSettings(kind: LandingAiAgentKind, input: u
 
 export { LANDING_AI_AGENTS }
 
+const AGENT_KINDS: Record<string, LandingAiAgentKind> = { bloco: "bloco", pagina: "pagina" }
+
+/**
+ * Rotas da configuração dos agentes da landing (`/api/integrations/landing-agents/:tipo`), para o app pendurar no hub
+ * "Agentes" (`aiServerAdapters({ hub: { routes } })`): ver com a permissão de ver, gravar com a de editar o hub.
+ */
+export function landingAiSettingsRoutes(): IntegrationRoute[] {
+    const kindOf = (value: string | undefined) => {
+        const kind = value ? AGENT_KINDS[value] : undefined
+        if (!kind) throw new DomainError(404, "Agente não encontrado", "NOT_FOUND")
+        return kind
+    }
+    return [
+        route("GET", "landing-agents/:kind", async ({ params }) => okResponse(await getLandingAiSettings(kindOf(params.kind)))),
+        route("PUT", "landing-agents/:kind", async ({ request, params, actor }) => {
+            const body = await request.json().catch(() => null)
+            return okResponse(await updateLandingAiSettings(kindOf(params.kind), body, actor))
+        }),
+    ]
+}
+
 /** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
 export async function releaseExpiredLandingEditorLocks(): Promise<string[]> {
     if (!configured?.editor?.locks) return []
@@ -512,4 +535,32 @@ export function landingServer<C>(extension: Omit<IntegrationServerAdapter, "id" 
     const { store, contentSchema, storedContentSchema, defaultContent, same: sameFn, auditDetails, publisherNames, onPublished, auditEntity, notesMax, logger, editor, ...rest } = extension
     configureLandingServer<C>({ store, contentSchema, storedContentSchema, defaultContent, same: sameFn, auditDetails, publisherNames, onPublished, auditEntity, notesMax, logger, editor })
     return defineIntegrationServer({ id: LANDING_INTEGRATION_ID, tester: testLanding, ...rest, routes: [...landingRoutes(), ...(rest.routes ?? [])] })
+}
+
+/** Configuração dos agentes pelo core de IA da biblioteca (`ai_feature_settings`, auditada como `FeatureIA`). */
+export function landingAiCoreSettings(): Pick<LandingAiOptions, "loadSettings" | "saveSettings"> {
+    const keyOf = (kind: LandingAiAgentKind) => LANDING_AI_AGENTS[kind].key
+    return {
+        async loadSettings(kind) {
+            const { loadAgentSettings } = await import("../ia/agents/server")
+            const loaded = await loadAgentSettings(keyOf(kind), landingAiAgentSettingsSchema, LANDING_AI_AGENT_DEFAULTS)
+            return { settings: loaded.settings, isDefault: loaded.isDefault }
+        },
+        async saveSettings(kind, settings, actorId) {
+            const { loadAgentSettings, persistAgentSettings } = await import("../ia/agents/server")
+            const before = await loadAgentSettings(keyOf(kind), landingAiAgentSettingsSchema, LANDING_AI_AGENT_DEFAULTS)
+            await persistAgentSettings(keyOf(kind), settings, actorId, before)
+        },
+    }
+}
+
+/** Anexos dos pedidos à IA lidos do armazenamento de arquivos do editor (DOCX/ODT entram pelo PDF convertido). */
+export function landingAiFileReader(files: LandingFileStore): NonNullable<LandingAiOptions["readFile"]> {
+    return async (id) => {
+        const record = await files.find(id)
+        if (!record || record.finalidade !== "anexo") return null
+        const key = record.chavePdf ?? record.chave
+        const file = await files.get(key)
+        return { nome: record.nome, tipo: record.chavePdf ? "application/pdf" : record.tipo, data: new Uint8Array(file.body) }
+    }
 }

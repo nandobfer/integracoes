@@ -1,6 +1,6 @@
 import { z, type ZodType } from "zod"
 import { LANDING_ID_PATTERN } from "./ids"
-import { LANDING_BLOCK_ORIGINS, LANDING_SCHEMA_VERSION, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./model"
+import { LANDING_BLOCK_ORIGINS, LANDING_SCHEMA_VERSION, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./definition"
 import { landingDocumentProblems } from "./rules"
 import { LANDING_COLUMNS, LANDING_FONT_WEIGHTS, LANDING_LAYOUT_MODES, LANDING_LINE_HEIGHTS, LANDING_TEXT_ALIGNS, LANDING_TEXT_SIZES, type LandingResponsive } from "./tokens"
 

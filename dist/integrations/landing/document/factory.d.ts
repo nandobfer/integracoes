@@ -1,4 +1,4 @@
-import type { LandingBlock, LandingBlockOrigin, LandingBlockSpacing, LandingDocument, LandingKitModel, LandingSection, LandingSectionSpacing } from "./model";
+import type { LandingBlock, LandingBlockOrigin, LandingBlockSpacing, LandingDocument, LandingKitModel, LandingSection, LandingSectionSpacing } from "./definition";
 /** Criação de blocos e seções e os valores "Padrão" (módulo PURO). */
 export declare const emptyBlockSpacing: () => LandingBlockSpacing;
 export declare const emptySectionSpacing: () => LandingSectionSpacing;

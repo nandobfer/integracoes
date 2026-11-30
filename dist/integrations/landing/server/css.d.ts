@@ -1,4 +1,4 @@
-import type { LandingDocument, LandingKitModel } from "../document/model";
+import type { LandingDocument, LandingKitModel } from "../document/definition";
 /**
  * CSS compilado no servidor (SOMENTE servidor): o Tailwind 4 do app, com os tokens do tema dele (arquivo de entrada
  * do app), gera só as classes que o documento usa (tokens escolhidos no editor + classes dos slots). Resultado com

@@ -4,11 +4,12 @@ import { hasRuntime, runtime } from "../../server/runtime.js";
 import { DomainError, failResponse, okResponse, parseBody, recordAudit, route } from "../../server/services.js";
 import { moduleLogger } from "../shared/module-log.js";
 import { landingDocumentSchemas } from "./document/schema.js";
-import { LANDING_CONFLICT_MESSAGE, LANDING_INTEGRATION_ID, LANDING_NOTES_MAX, LANDING_PUBLISHED_EVENT, LANDING_UNCHANGED_MESSAGE, landingDraftCssSchema, landingDraftPatchSchema, landingEditorPublishSchema, landingHeartbeatSchema, landingLockSchema, LANDING_CSS_FAILED_MESSAGE, LANDING_DRAFT_CHANGED_MESSAGE, LANDING_EDITOR_EVENTS, landingPublishSchemaFor, landingRestoreSchema, sameContentBySchema, } from "./index.js";
+import { LANDING_CONFLICT_MESSAGE, LANDING_INTEGRATION_ID, LANDING_NOTES_MAX, LANDING_PUBLISHED_EVENT, LANDING_UNCHANGED_MESSAGE, landingDraftCssSchema, landingDraftPatchSchema, landingEditorPublishSchema, landingHeartbeatSchema, landingAiApplySchema, landingAiBlockRequestSchema, landingAiPageRequestSchema, LANDING_AI_AGENTS, LANDING_AI_AGENT_DEFAULTS, landingAiAgentSettingsSchema, landingLockSchema, LANDING_CSS_FAILED_MESSAGE, LANDING_DRAFT_CHANGED_MESSAGE, LANDING_EDITOR_EVENTS, landingPublishSchemaFor, landingRestoreSchema, sameContentBySchema, } from "./index.js";
 import { diffLandingDocuments, formatLandingDiff, hasLandingChanges } from "./document/diff.js";
 import { getLandingDraft, landingDraftSummary, markDraftPublished, patchLandingDraft, publishEditorEvent, readStoredDocument, validateDraftDocument, requireAbility, resetLandingDraft } from "./server/editor.js";
 import { sanitizeDocumentSlots } from "./server/sanitize.js";
 import { uploadLandingFile } from "./server/files.js";
+import { applyLandingProposal, discardLandingProposal, getProposal, landingAiAvailability, landingConversation, listOpenProposals, requestBlockDesign, requestPageDesign, saveLandingAiSettings, undoLandingProposal } from "./server/ai.js";
 import { acquireLandingLock, assertUnlocked, heartbeatLandingLocks, listLandingLocks, releaseExpiredLandingLocks, releaseLandingLock } from "./server/locks.js";
 export * from "./server/editor.js";
 export * from "./server/css.js";
@@ -17,6 +18,8 @@ export * from "./server/history.js";
 export * from "./server/stores.js";
 export * from "./server/locks.js";
 export * from "./server/files.js";
+export * from "./server/ai.js";
+export { assertModelReadsFiles, parseJsonAnswer } from "./server/ai-generate.js";
 /** Opções de conteúdo do modo editor, derivadas do kit: schema do documento, leitura com migração e o de fábrica. */
 export function landingEditorContentOptions(model) {
     const schemas = landingDocumentSchemas(model);
@@ -219,6 +222,37 @@ export async function getLandingImage(id) {
     const file = await files.get(record.chave);
     return { body: file.body, contentType: record.tipo };
 }
+/** Configuração dos agentes da landing (abas em Integrações › Agentes, servidas pelo app). */
+export async function getLandingAiSettings(kind) {
+    const deps = landingEditorDeps();
+    const result = await landingAiAvailability(deps, kind);
+    return { settings: result.settings, isDefault: result.isDefault, disponivel: result.disponivel, motivo: result.motivo };
+}
+export async function updateLandingAiSettings(kind, input, actor) {
+    await saveLandingAiSettings(landingEditorDeps(), kind, input, actor);
+    return getLandingAiSettings(kind);
+}
+export { LANDING_AI_AGENTS };
+const AGENT_KINDS = { bloco: "bloco", pagina: "pagina" };
+/**
+ * Rotas da configuração dos agentes da landing (`/api/integrations/landing-agents/:tipo`), para o app pendurar no hub
+ * "Agentes" (`aiServerAdapters({ hub: { routes } })`): ver com a permissão de ver, gravar com a de editar o hub.
+ */
+export function landingAiSettingsRoutes() {
+    const kindOf = (value) => {
+        const kind = value ? AGENT_KINDS[value] : undefined;
+        if (!kind)
+            throw new DomainError(404, "Agente não encontrado", "NOT_FOUND");
+        return kind;
+    };
+    return [
+        route("GET", "landing-agents/:kind", async ({ params }) => okResponse(await getLandingAiSettings(kindOf(params.kind)))),
+        route("PUT", "landing-agents/:kind", async ({ request, params, actor }) => {
+            const body = await request.json().catch(() => null);
+            return okResponse(await updateLandingAiSettings(kindOf(params.kind), body, actor));
+        }),
+    ];
+}
 /** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
 export async function releaseExpiredLandingEditorLocks() {
     if (!configured?.editor?.locks)
@@ -275,6 +309,55 @@ function editorRoutes() {
                 return failResponse(400, "Envie um arquivo.", "VALIDATION_ERROR");
             await requireAbility(deps, request, actor, finalidade === "anexo" ? "ia" : "editar");
             return okResponse(await uploadLandingFile(deps, { file, finalidade: finalidade }, actor), { status: 201 });
+        }),
+        route("GET", "landing/ai", async ({ request, actor }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "editar");
+            const [bloco, pagina, propostas, conversa] = await Promise.all([landingAiAvailability(deps, "bloco"), landingAiAvailability(deps, "pagina"), listOpenProposals(deps), landingConversation(deps, actor.id)]);
+            return okResponse({ bloco: { disponivel: bloco.disponivel, motivo: bloco.motivo }, pagina: { disponivel: pagina.disponivel, motivo: pagina.motivo }, propostas, conversa });
+        }),
+        route("GET", "landing/ai/proposals/:id", async ({ request, actor, params }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "editar");
+            return okResponse(await getProposal(deps, params.id));
+        }),
+        route("POST", "landing/ai/block", async ({ request, actor }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "ia");
+            const body = await parseBody(request, landingAiBlockRequestSchema);
+            if (!body.ok)
+                return body.response;
+            return okResponse(await requestBlockDesign(deps, body.data, actor), { status: 202 });
+        }),
+        route("POST", "landing/ai/page", async ({ request, actor }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "ia");
+            const body = await parseBody(request, landingAiPageRequestSchema);
+            if (!body.ok)
+                return body.response;
+            return okResponse(await requestPageDesign(deps, body.data, actor), { status: 202 });
+        }),
+        route("POST", "landing/ai/proposals/:id/apply", async ({ request, actor, params }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "ia");
+            const body = await parseBody(request, landingAiApplySchema);
+            if (!body.ok)
+                return body.response;
+            return okResponse(await applyLandingProposal(deps, params.id, body.data, actor));
+        }),
+        route("POST", "landing/ai/proposals/:id/discard", async ({ request, actor, params }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "ia");
+            await discardLandingProposal(deps, params.id, actor, new URL(request.url).searchParams.get("motivo") === "cancelada" ? "cancelada" : "descartada");
+            return okResponse({ ok: true });
+        }),
+        route("POST", "landing/ai/proposals/:id/undo", async ({ request, actor, params }) => {
+            const deps = landingEditorDeps();
+            await requireAbility(deps, request, actor, "ia");
+            const body = await parseBody(request, landingHeartbeatSchema.pick({ clientId: true }));
+            if (!body.ok)
+                return body.response;
+            return okResponse(await undoLandingProposal(deps, params.id, body.data.clientId, actor));
         }),
         route("POST", "landing/locks/heartbeat", async ({ request, actor }) => {
             const deps = landingEditorDeps();
@@ -368,4 +451,31 @@ export function landingServer(extension) {
     const { store, contentSchema, storedContentSchema, defaultContent, same: sameFn, auditDetails, publisherNames, onPublished, auditEntity, notesMax, logger, editor, ...rest } = extension;
     configureLandingServer({ store, contentSchema, storedContentSchema, defaultContent, same: sameFn, auditDetails, publisherNames, onPublished, auditEntity, notesMax, logger, editor });
     return defineIntegrationServer({ id: LANDING_INTEGRATION_ID, tester: testLanding, ...rest, routes: [...landingRoutes(), ...(rest.routes ?? [])] });
+}
+/** Configuração dos agentes pelo core de IA da biblioteca (`ai_feature_settings`, auditada como `FeatureIA`). */
+export function landingAiCoreSettings() {
+    const keyOf = (kind) => LANDING_AI_AGENTS[kind].key;
+    return {
+        async loadSettings(kind) {
+            const { loadAgentSettings } = await import("../ia/agents/server.js");
+            const loaded = await loadAgentSettings(keyOf(kind), landingAiAgentSettingsSchema, LANDING_AI_AGENT_DEFAULTS);
+            return { settings: loaded.settings, isDefault: loaded.isDefault };
+        },
+        async saveSettings(kind, settings, actorId) {
+            const { loadAgentSettings, persistAgentSettings } = await import("../ia/agents/server.js");
+            const before = await loadAgentSettings(keyOf(kind), landingAiAgentSettingsSchema, LANDING_AI_AGENT_DEFAULTS);
+            await persistAgentSettings(keyOf(kind), settings, actorId, before);
+        },
+    };
+}
+/** Anexos dos pedidos à IA lidos do armazenamento de arquivos do editor (DOCX/ODT entram pelo PDF convertido). */
+export function landingAiFileReader(files) {
+    return async (id) => {
+        const record = await files.find(id);
+        if (!record || record.finalidade !== "anexo")
+            return null;
+        const key = record.chavePdf ?? record.chave;
+        const file = await files.get(key);
+        return { nome: record.nome, tipo: record.chavePdf ? "application/pdf" : record.tipo, data: new Uint8Array(file.body) };
+    };
 }

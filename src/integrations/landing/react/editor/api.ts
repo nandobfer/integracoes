@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ApiResponse } from "../../../../core/api-types"
 import { integrationsApi, unwrapApi } from "../../../../react/runtime"
-import type { LandingDocument } from "../../document/model"
+import type { LandingDocument } from "../../document/definition"
 import type { LandingAiConversationMessage, LandingAiProposalDto, LandingLockDto, LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract"
 import type { LandingVersionDto } from "../../index"
 

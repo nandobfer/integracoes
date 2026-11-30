@@ -1,7 +1,7 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Code2, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Code2, Sparkles, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2 } from "lucide-react";
 import { blockAsSlot, renderedBlockHtml, SlotCodeDialog } from "./SlotCodeDialog.js";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../../../react/ui/alert-dialog.js";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../react/ui/dropdown-menu.js";
@@ -9,7 +9,7 @@ import { duplicateLandingBlock } from "../../document/factory.js";
 import { blockAllowedIn, countSessionBlocks, findBlock, findSection, LANDING_NO_SESSION_WARNING, sectionLabel, sectionMovable, sectionRemovable } from "../../document/rules.js";
 import { useLandingEditor } from "./controller.js";
 import { blockHasContent, firstTextField, targetLabel } from "./fields.js";
-export function ElementMenu({ target, onClose }) {
+export function ElementMenu({ target, onClose, onAskAi }) {
     const editor = useLandingEditor();
     const [confirm, setConfirm] = useState(null);
     const [code, setCode] = useState(null);
@@ -32,6 +32,8 @@ export function ElementMenu({ target, onClose }) {
                 if (text && !type?.somenteLeitura)
                     editor.startEditing(block.block.id, text);
             }, children: [_jsx(Pencil, { "aria-hidden": true }), "Editar"] }, "editar"));
+        if (onAskAi && editor.abilities.ia && !type?.somenteLeitura && target)
+            items.push(_jsxs(DropdownMenuItem, { onSelect: () => onAskAi(block.block.id, target.point), children: [_jsx(Sparkles, { "aria-hidden": true }), "Pedir para a IA alterar este elemento"] }, "ia"));
         if (block.block.tipo === "slot")
             items.push(_jsxs(DropdownMenuItem, { onSelect: () => setCode(block.block.id), children: [_jsx(Code2, { "aria-hidden": true }), "Editar c\u00F3digo"] }, "codigo"));
         else if (!type?.somenteLeitura && !type?.sessao && blockAllowedIn(editor.model, block.section.tipo, "slot"))

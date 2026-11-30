@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { DndContext, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core"
-import type { LandingBlock } from "../../document/model"
+import type { LandingBlock } from "../../document/definition"
 import { findBlock } from "../../document/rules"
 import { BlockLibrary, type LibraryTarget } from "./BlockLibrary"
 import { parseDropId, StructureLayer } from "./StructureLayer"

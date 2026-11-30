@@ -28,6 +28,12 @@ export const landingEditorApi = {
         form.append("finalidade", finalidade);
         return unwrapApi((await integrationsApi().post(`${BASE}/files`, form)).data);
     },
+    ai: async () => unwrapApi((await integrationsApi().get(`${BASE}/ai`)).data),
+    aiBlock: async (input) => unwrapApi((await integrationsApi().post(`${BASE}/ai/block`, input)).data),
+    aiPage: async (input) => unwrapApi((await integrationsApi().post(`${BASE}/ai/page`, input)).data),
+    aiApply: async (id, input) => unwrapApi((await integrationsApi().post(`${BASE}/ai/proposals/${id}/apply`, input)).data),
+    aiDiscard: async (id, motivo = "descartada") => unwrapApi((await integrationsApi().post(`${BASE}/ai/proposals/${id}/discard?motivo=${motivo}`, {})).data),
+    aiUndo: async (id, clientId) => unwrapApi((await integrationsApi().post(`${BASE}/ai/proposals/${id}/undo`, { clientId })).data),
     version: async (versao) => unwrapApi((await integrationsApi().get(`${BASE}/versions`, { params: { versao } })).data),
 };
 export function useLandingEditorState() {

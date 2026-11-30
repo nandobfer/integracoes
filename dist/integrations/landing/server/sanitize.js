@@ -1,5 +1,5 @@
 import sanitizeHtml from "sanitize-html";
-import { LANDING_SLOT_TYPE } from "../document/model.js";
+import { LANDING_SLOT_TYPE } from "../document/definition.js";
 /**
  * Sanitizador dos slots de código (SOMENTE servidor). A MESMA regra vale ao salvar no rascunho, ao publicar e ao
  * renderizar a página pública, para o HTML digitado pela pessoa e para o gerado pela IA:

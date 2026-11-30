@@ -1,4 +1,4 @@
-import { type LandingDocument } from "../document/model";
+import { type LandingDocument } from "../document/definition";
 /** Itens proibidos encontrados no código (para a mensagem de recusa). */
 export declare function forbiddenSlotContent(html: string): string[];
 export interface SlotSanitizeResult {

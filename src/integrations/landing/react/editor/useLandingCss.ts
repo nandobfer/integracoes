@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { landingDocumentClasses } from "../../document/classes"
-import type { LandingDocument } from "../../document/model"
+import type { LandingDocument } from "../../document/definition"
 import { landingEditorApi } from "./api"
 
 /** CSS compilado no servidor para um documento: recompila com espera (400 ms) só quando a lista de classes muda. */

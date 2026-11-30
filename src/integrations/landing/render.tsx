@@ -2,7 +2,7 @@
 
 import { Component, createContext, Fragment, useContext, useLayoutEffect, useRef, type ComponentType, type ElementType, type ErrorInfo, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
 import { blockTextClasses, blockWrapperClasses, sectionLayoutClasses, sectionPaddingClasses } from "./document/classes"
-import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./document/model"
+import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./document/definition"
 import { cn } from "../../react/lib/utils"
 
 /**

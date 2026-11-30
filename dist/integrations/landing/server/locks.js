@@ -30,6 +30,9 @@ export async function acquireLandingLock(deps, input, actor, doc) {
     if (doc && !findBlock(doc, input.blocoId))
         throw new DomainError(404, "O elemento não existe mais.", "NOT_FOUND");
     const now = new Date();
+    const aiLock = (await activeLocks(deps, now)).find((lock) => lock.blocoId === input.blocoId && lock.motivo === "ia");
+    if (aiLock && (input.motivo ?? "pessoa") !== "ia")
+        throw new DomainError(409, "A IA está trabalhando neste elemento. Aplique ou descarte a proposta primeiro.", "LOCKED");
     const ok = await store.acquire({ blocoId: input.blocoId, dono: actor.id, clientId: input.clientId, motivo: input.motivo ?? "pessoa", sinalEm: now, interacaoEm: now, propostaId: input.propostaId ?? null }, lockExpiry(now));
     if (!ok) {
         const holder = (await activeLocks(deps, now)).find((lock) => lock.blocoId === input.blocoId);
@@ -52,9 +55,15 @@ export async function heartbeatLandingLocks(deps, input) {
 export async function releaseExpiredLandingLocks(deps, now = new Date()) {
     if (!deps.editor.locks)
         return [];
+    // Trava da IA vencida = quem pediu perdeu a conexão: a proposta dela é descartada junto.
+    const proposals = (await deps.editor.locks.list()).filter((lock) => lock.propostaId && isLockExpired(lock, now)).map((lock) => lock.propostaId);
     const released = await deps.editor.locks.releaseExpired(lockExpiry(now));
     if (released.length)
         await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.locks, { blocos: released });
+    if (proposals.length) {
+        const { discardProposalsOf } = await import("./ai.js");
+        await discardProposalsOf(deps, proposals);
+    }
     return released;
 }
 /**

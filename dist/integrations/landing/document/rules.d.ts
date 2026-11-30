@@ -1,4 +1,4 @@
-import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./model";
+import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./definition";
 /**
  * Regras da página que o schema de cada bloco não enxerga sozinho (módulo PURO): ids únicos, seções obrigatórias,
  * posição fixa do topo e do rodapé, seções únicas, blocos aceitos em cada seção e o nome no menu. As mesmas regras

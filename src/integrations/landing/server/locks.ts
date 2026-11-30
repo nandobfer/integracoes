@@ -1,6 +1,6 @@
 import type { IntegrationsActor } from "../../../server/runtime"
 import { DomainError } from "../../../server/services"
-import type { LandingDocument } from "../document/model"
+import type { LandingDocument } from "../document/definition"
 import { landingOpTargets, type LandingOp } from "../document/ops"
 import { findBlock } from "../document/rules"
 import { LANDING_EDITOR_EVENTS, LANDING_LOCK_IDLE_MS, LANDING_LOCK_SIGNAL_MS, type LandingLockDto, type LandingLockReason } from "../editor-contract"

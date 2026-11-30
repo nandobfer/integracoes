@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.0
+
+- **Editor por blocos da Landing Page (MON-2)**, ver `docs/landing-editor.md`. Novo modo `editor` no `landingClient`
+  e no `landingServer`: documento por seções e blocos (`schemaVersion: 2`, só tokens), kit do app
+  (`defineLandingModel`, `defineLandingView`, `landingLibraryBlocks`), rascunho no servidor alterado por operações
+  (`applyLandingOps`, compare-and-set, histórico), prévia num iframe com zoom, Desktop/Celular e tela cheia, edição no
+  próprio lugar, estilo de texto, puxadores de espaçamento com guias e atração pelo zoom, biblioteca de blocos, mover
+  arrastando, slots de HTML sanitizado (`sanitize-html`), imagens e anexos (`landing_files`), CSS do Tailwind compilado
+  no servidor com cache por hash e gravado por versão, publicação do rascunho gravado (409 com revisão diferente) com
+  resumo (`diffLandingDocuments`), descartar e restaurar no rascunho.
+- **Edição simultânea**: travas por elemento (30 s sem sinal ou 5 min sem interação; `releaseExpiredLandingEditorLocks`
+  para o agendador), canal de presença `presence-integration-landing-editor`, avatares, seleção e cursores por client
+  events (`RealtimeChannelHandle.trigger`/`members`), desfazer/refazer por sessão com conflito.
+- **Agentes**: Designer de bloco e Designer da página (propostas, espera por elementos ocupados, delegação, aceite por
+  elemento, desfazer proposta), abas para o hub "Agentes" (`landingAiAgentTabs`, `landingAiSettingsRoutes`).
+- `/ia/server`: `streamAi` aceita `files` (imagens e PDF). `/gotenberg/server`: `convertOfficeDocument` (DOCX/ODT →
+  PDF pelo LibreOffice).
+- Sem quebra: o modo antigo (`Fields`/`Preview` + `POST /landing/versions`) continua igual.
+
 ## 0.11.0
 
 - **Tema derivado e modo Claro/Escuro no `/tema`** (extraídos do Zaturno, ZC-3/#186), ver `docs/tema-derivado.md`.

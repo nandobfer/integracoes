@@ -11,7 +11,7 @@ import { htmlClassNames } from "../../document/classes"
 import { LANDING_SLOT_HTML_MAX } from "../../document/library"
 import { emptyResponsive, emptyTextStyle } from "../../document/tokens"
 import { findBlock } from "../../document/rules"
-import type { LandingBlock } from "../../document/model"
+import type { LandingBlock } from "../../document/definition"
 import { useLandingEditor } from "./controller"
 
 /**

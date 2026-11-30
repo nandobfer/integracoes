@@ -1,4 +1,4 @@
-import type { LandingBlock, LandingDocument, LandingFieldDef, LandingKitModel } from "../../document/model";
+import type { LandingBlock, LandingDocument, LandingFieldDef, LandingKitModel } from "../../document/definition";
 /** Campos de um bloco a partir do caminho (`titulo`, `itens.#id.texto`) e os rótulos do contorno. Módulo PURO. */
 export declare function fieldDefFor(model: LandingKitModel, tipo: string, path: string): LandingFieldDef | null;
 /** O campo pode ficar vazio? (os de texto obrigatório voltam ao anterior). */

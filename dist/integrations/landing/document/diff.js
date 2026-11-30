@@ -1,4 +1,4 @@
-import { LANDING_SLOT_TYPE } from "./model.js";
+import { LANDING_SLOT_TYPE } from "./definition.js";
 /** JSON com as chaves em ordem: a ordem das chaves (schema × criação) não conta como mudança. */
 export function stableStringify(value) {
     if (Array.isArray(value))

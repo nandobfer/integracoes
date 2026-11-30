@@ -1,4 +1,4 @@
-import { LANDING_SLOT_TYPE } from "./model.js";
+import { LANDING_SLOT_TYPE } from "./definition.js";
 /** Blocos que uma seção aceita. */
 export function blockAllowedIn(model, sectionType, blockType) {
     const section = model.secoes[sectionType];

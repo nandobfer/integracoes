@@ -1,5 +1,5 @@
 import { type ComponentType, type ElementType, type HTMLAttributes, type ReactNode } from "react";
-import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./document/model";
+import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./document/definition";
 /**
  * Renderizador do documento por blocos (`/landing/render`): o MESMO na página pública (HTML do servidor, indexável) e
  * na prévia do editor. O visual vem do kit do app (`LandingKitView`): a página, cada tipo de seção e cada tipo de

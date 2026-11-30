@@ -1,5 +1,5 @@
 import { z, type ZodType } from "zod";
-import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./model";
+import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./definition";
 import { type LandingResponsive } from "./tokens";
 export declare function responsiveSchema<S extends ZodType>(value: S): z.ZodObject<{
     base: z.ZodNullable<S>;

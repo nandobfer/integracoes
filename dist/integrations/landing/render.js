@@ -2,7 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { Component, createContext, Fragment, useContext, useLayoutEffect, useRef } from "react";
 import { blockTextClasses, blockWrapperClasses, sectionLayoutClasses, sectionPaddingClasses } from "./document/classes.js";
-import { LANDING_SLOT_TYPE } from "./document/model.js";
+import { LANDING_SLOT_TYPE } from "./document/definition.js";
 import { cn } from "../../react/lib/utils.js";
 export function defineLandingView(view) {
     return view;

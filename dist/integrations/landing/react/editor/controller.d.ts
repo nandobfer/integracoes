@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import type { LandingDocument, LandingKitModel } from "../../document/model";
+import type { LandingDocument, LandingKitModel } from "../../document/definition";
 import { type LandingOp } from "../../document/ops";
 import type { LandingDevice } from "../../document/tokens";
 import { type LandingAbilities, type LandingEditorStateDto } from "../../editor-contract";
@@ -33,7 +33,7 @@ export interface LandingEditing {
     field: string;
     original: string;
 }
-export type LandingPanelTab = "elemento" | "estilo" | "pagina" | "historico";
+export type LandingPanelTab = "elemento" | "estilo" | "pagina" | "historico" | "ia";
 export interface LandingApplyOptions {
     label: string;
     /** Agrupa digitação no mesmo campo (um passo no desfazer, um salvamento). */

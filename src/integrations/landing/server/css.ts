@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import path from "node:path"
 import { landingDocumentClasses } from "../document/classes"
-import type { LandingDocument, LandingKitModel } from "../document/model"
+import type { LandingDocument, LandingKitModel } from "../document/definition"
 
 /**
  * CSS compilado no servidor (SOMENTE servidor): o Tailwind 4 do app, com os tokens do tema dele (arquivo de entrada

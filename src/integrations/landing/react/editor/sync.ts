@@ -1,5 +1,5 @@
 import { applyLandingOps, type LandingOp } from "../../document/ops"
-import type { LandingDocument, LandingKitModel } from "../../document/model"
+import type { LandingDocument, LandingKitModel } from "../../document/definition"
 import { firstIssueMessage, landingDocumentSchemas } from "../../document/schema"
 import type { LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult } from "../../editor-contract"
 

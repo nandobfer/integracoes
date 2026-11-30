@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { LandingDiff } from "./document/diff"
-import type { LandingBlock, LandingDocument } from "./document/model"
+import type { LandingBlock, LandingDocument } from "./document/definition"
 import { landingOpsSchema } from "./document/ops"
 
 /**

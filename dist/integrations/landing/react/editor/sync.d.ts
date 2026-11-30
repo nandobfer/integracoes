@@ -1,5 +1,5 @@
 import { type LandingOp } from "../../document/ops";
-import type { LandingDocument, LandingKitModel } from "../../document/model";
+import type { LandingDocument, LandingKitModel } from "../../document/definition";
 import type { LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult } from "../../editor-contract";
 /**
  * Sincronização do rascunho (módulo de cliente sem React): o documento do servidor + as operações locais ainda não

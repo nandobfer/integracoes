@@ -10,7 +10,11 @@ export interface ElementMenuTarget {
         y: number;
     };
 }
-export declare function ElementMenu({ target, onClose }: {
+export declare function ElementMenu({ target, onClose, onAskAi }: {
     target: ElementMenuTarget | null;
     onClose(): void;
+    onAskAi?(blockId: string, point: {
+        x: number;
+        y: number;
+    }): void;
 }): import("react").JSX.Element;

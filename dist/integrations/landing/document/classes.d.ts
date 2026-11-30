@@ -1,4 +1,4 @@
-import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./model";
+import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./definition";
 /**
  * Classes que o documento gera (módulo PURO). O renderizador usa estas funções e o compilador de CSS usa
  * `landingDocumentClasses`: as duas listas são, por construção, as mesmas.

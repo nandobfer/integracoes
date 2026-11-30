@@ -2,7 +2,7 @@ import { hasRuntime, runtime } from "../../../server/runtime.js";
 import { DomainError, recordAudit } from "../../../server/services.js";
 import { moduleLogger } from "../../shared/module-log.js";
 import { diffLandingDocuments, formatLandingDiff, hasLandingChanges } from "../document/diff.js";
-import { LANDING_SLOT_TYPE } from "../document/model.js";
+import { LANDING_SLOT_TYPE } from "../document/definition.js";
 import { applyLandingOps, isStructuralOp, LandingOpError, readLandingPath } from "../document/ops.js";
 import { findBlock, landingDocumentWarnings } from "../document/rules.js";
 import { firstIssueMessage, landingDocumentSchemas } from "../document/schema.js";

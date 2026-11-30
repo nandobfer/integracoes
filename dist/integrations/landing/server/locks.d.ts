@@ -1,5 +1,5 @@
 import type { IntegrationsActor } from "../../../server/runtime";
-import type { LandingDocument } from "../document/model";
+import type { LandingDocument } from "../document/definition";
 import { type LandingOp } from "../document/ops";
 import { type LandingLockDto, type LandingLockReason } from "../editor-contract";
 import { type LandingEditorDeps } from "./editor";
@@ -27,7 +27,8 @@ export interface LandingLockStore {
     }): Promise<boolean>;
     /** Renova as travas da sessão (`interacao` também renova a interação). */
     heartbeat(clientId: string, now: Date, interacao: boolean): Promise<void>;
-    release(blocoId: string, clientId: string): Promise<boolean>;
+    /** Solta a trava da sessão (as da IA só com `includeAi`: desmarcar o elemento não cancela a IA). */
+    release(blocoId: string, clientId: string, includeAi?: boolean): Promise<boolean>;
     /** Remove as travas vencidas e devolve os blocos liberados. */
     releaseExpired(expiredBefore: {
         sinal: Date;

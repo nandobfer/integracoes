@@ -5,6 +5,9 @@ import { DndContext, MeasuringStrategy, PointerSensor, useSensor, useSensors } f
 import { findBlock } from "../../document/rules.js";
 import { BlockLibrary } from "./BlockLibrary.js";
 import { parseDropId, StructureLayer } from "./StructureLayer.js";
+import { BlockAiPopover, LandingAiContext } from "./ai/BlockAiPopover.js";
+import { ProposalBar } from "./ai/ProposalBar.js";
+import { previewProposal, useLandingAi } from "./ai/useLandingAi.js";
 import { ErrorState } from "../../../../react/feedback/ErrorState.js";
 import { apiErrorMessage } from "../../../../react/runtime.js";
 import { Skeleton } from "../../../../react/ui/skeleton.js";
@@ -178,6 +181,21 @@ function EditorLayout() {
         return () => window.removeEventListener("keydown", listener);
     }, []);
     const [library, setLibrary] = useState(null);
+    const ai = useLandingAi(editor.canEdit && editor.abilities.ia, editor.collab.clientId);
+    const [aiTarget, setAiTarget] = useState(null);
+    const [aiChosen, setAiChosen] = useState(new Set());
+    const pageProposal = ai.pageProposal;
+    // Ao chegar uma proposta da página pronta, marca o que entra no "Aceitar tudo" (os que exigem aceite ficam de fora).
+    const readyKey = pageProposal?.status === "pronta" ? pageProposal.id : null;
+    useEffect(() => {
+        if (!readyKey || !pageProposal)
+            return;
+        setAiChosen(new Set(pageProposal.itens.filter((item) => item.status === "pronto" && !item.exigeAceite).map((item) => item.blocoId)));
+        // Só quando muda a proposta pronta.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [readyKey]);
+    /** A prévia mostra a proposta pronta (bloco ou página, só os itens marcados); nada é gravado até aplicar. */
+    const shownDoc = ai.blockProposal?.status === "pronta" ? previewProposal(editor.doc, ai.blockProposal) : pageProposal?.status === "pronta" ? previewProposal(editor.doc, pageProposal, aiChosen) : editor.doc;
     const [dragging, setDragging] = useState(null);
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
     const onDragStart = (event) => setDragging(findBlock(editor.doc, String(event.active.id))?.block ?? null);
@@ -195,7 +213,7 @@ function EditorLayout() {
     };
     const openMenu = useCallback((target, point) => setMenu({ ...target, point }), []);
     const others = editor.collab.members.filter((member) => member.id !== editor.collab.me).map((member) => member.nome);
-    return (_jsxs("div", { className: cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border"), "data-testid": "landing-editor", children: [_jsx(Toolbar, { scale: scale, fullscreen: fullscreen, onFullscreen: () => setFullscreen((value) => !value), onPublish: () => setPublishing(true), onDiscard: () => setDiscarding(true), presence: _jsx(PresenceAvatars, {}) }), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col lg:flex-row", children: [_jsxs("div", { className: "relative min-h-0 min-w-0 flex-1", children: [_jsxs(PreviewFrame, { device: editor.device, zoom: editor.zoom, css: editor.css, bodyClassName: editor.options.previewClassName, onDocument: setFrameDoc, onScale: setScale, editableMode: editor.canEdit, label: editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente", children: [_jsx(LandingEditorBridgeContext.Provider, { value: editor.bridge, children: _jsx(LandingDocumentView, { model: editor.model, view: editor.options.view, document: editor.doc, context: editor.previewContext }) }), _jsxs(DndContext, { sensors: sensors, measuring: { droppable: { strategy: MeasuringStrategy.Always } }, onDragStart: onDragStart, onDragEnd: onDragEnd, onDragCancel: () => setDragging(null), children: [_jsx(EditorOverlay, { rects: rects, hover: hover, scale: scale, onOpenMenu: openMenu }), !dragging && _jsx(SpacingHandles, { rects: rects, scale: scale }), _jsx(StructureLayer, { rects: rects, scale: scale, dragging: dragging, onAdd: setLibrary })] }), _jsx(RemoteLayer, { rects: rects, scale: scale })] }), !frameDoc && (_jsx("div", { className: "absolute inset-0 bg-background", children: _jsx(LandingPreviewSkeleton, {}) }))] }), _jsx("div", { className: "h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96", children: _jsx(SidePanel, {}) })] }), _jsx(ElementMenu, { target: menu, onClose: () => setMenu(null) }), _jsx(BlockLibrary, { target: library, onClose: () => setLibrary(null) }), editor.canEdit && _jsx(PublishDialog, { open: publishing, onOpenChange: setPublishing, others: others }), editor.canEdit && _jsx(DiscardDialog, { open: discarding, onOpenChange: setDiscarding, others: others })] }));
+    return (_jsx(LandingAiContext.Provider, { value: ai, children: _jsxs("div", { className: cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border"), "data-testid": "landing-editor", children: [_jsx(Toolbar, { scale: scale, fullscreen: fullscreen, onFullscreen: () => setFullscreen((value) => !value), onPublish: () => setPublishing(true), onDiscard: () => setDiscarding(true), presence: _jsx(PresenceAvatars, {}) }), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col lg:flex-row", children: [_jsxs("div", { className: "relative min-h-0 min-w-0 flex-1", children: [_jsxs(PreviewFrame, { device: editor.device, zoom: editor.zoom, css: editor.css, bodyClassName: editor.options.previewClassName, onDocument: setFrameDoc, onScale: setScale, editableMode: editor.canEdit, label: editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente", children: [_jsx(LandingEditorBridgeContext.Provider, { value: editor.bridge, children: _jsx(LandingDocumentView, { model: editor.model, view: editor.options.view, document: shownDoc, context: editor.previewContext }) }), _jsxs(DndContext, { sensors: sensors, measuring: { droppable: { strategy: MeasuringStrategy.Always } }, onDragStart: onDragStart, onDragEnd: onDragEnd, onDragCancel: () => setDragging(null), children: [_jsx(EditorOverlay, { rects: rects, hover: hover, scale: scale, onOpenMenu: openMenu }), !dragging && _jsx(SpacingHandles, { rects: rects, scale: scale }), _jsx(StructureLayer, { rects: rects, scale: scale, dragging: dragging, onAdd: setLibrary })] }), _jsx(RemoteLayer, { rects: rects, scale: scale })] }), _jsx(ProposalBar, {}), !frameDoc && (_jsx("div", { className: "absolute inset-0 bg-background", children: _jsx(LandingPreviewSkeleton, {}) }))] }), _jsx("div", { className: "h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96", children: _jsx(SidePanel, { aiChosen: aiChosen, onAiChosen: setAiChosen }) })] }), _jsx(ElementMenu, { target: menu, onClose: () => setMenu(null), onAskAi: (blockId, point) => setAiTarget({ blockId, point }) }), _jsx(BlockAiPopover, { target: aiTarget, onClose: () => setAiTarget(null) }), _jsx(BlockLibrary, { target: library, onClose: () => setLibrary(null) }), editor.canEdit && _jsx(PublishDialog, { open: publishing, onOpenChange: setPublishing, others: others }), editor.canEdit && _jsx(DiscardDialog, { open: discarding, onOpenChange: setDiscarding, others: others })] }) }));
 }
 /** Tela do editor (estado do servidor → provider → layout), com carregando, erro e "Tentar novamente". */
 export function LandingEditorScreen({ options }) {

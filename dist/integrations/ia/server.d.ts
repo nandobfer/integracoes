@@ -16,5 +16,5 @@ export interface AiServerOptions {
 /** Adaptadores de servidor dos dois hubs, dos provedores fixos e dos customizados. */
 export declare function aiServerAdapters(options?: AiServerOptions): IntegrationServerAdapter[];
 export declare function aiCostServerAdapters(): IntegrationServerAdapter[];
-export { streamAi, prepareModel, samplingOptions, describeAiError, type AiStreamRequest, type AiUsage, type AiStreamEvent, type PreparedModel } from "./ai/stream";
+export { streamAi, prepareModel, samplingOptions, describeAiError, type AiStreamFile, type AiStreamRequest, type AiUsage, type AiStreamEvent, type PreparedModel } from "./ai/stream";
 export { configureIaServer, type IaServerHooks } from "./server-config";

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { DomainError } from "../../../server/services"
-import type { LandingBlock, LandingDocument, LandingKitModel } from "../document/model"
+import type { LandingBlock, LandingDocument, LandingKitModel } from "../document/definition"
 import { findBlock, sectionLabel } from "../document/rules"
 import { LANDING_FONT_WEIGHTS, LANDING_LINE_HEIGHTS, LANDING_TEXT_ALIGNS, LANDING_TEXT_SIZES } from "../document/tokens"
 import type { LandingAiAgentSettings } from "../editor-contract"

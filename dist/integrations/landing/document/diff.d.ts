@@ -1,4 +1,4 @@
-import { type LandingDocument } from "./model";
+import { type LandingDocument } from "./definition";
 /**
  * Resumo do que muda do documento vigente para o rascunho (módulo PURO): base da confirmação de publicar
  * ("3 seções alteradas, 1 elemento novo, 2 slots") e da auditoria.

@@ -200,3 +200,4 @@ export function landingClient(options) {
     }
     return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: ({ readOnly }) => _jsx(LandingCard, { readOnly: readOnly, options: options }) });
 }
+export { landingAiAgentTabs } from "./react/agents.js";

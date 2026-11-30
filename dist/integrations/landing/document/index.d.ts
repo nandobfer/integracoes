@@ -1,5 +1,5 @@
 export * from "./tokens";
-export * from "./model";
+export * from "./definition";
 export * from "./ids";
 export * from "./library";
 export * from "./rules";

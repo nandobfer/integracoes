@@ -1,4 +1,4 @@
-import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingSection } from "./model"
+import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingSection } from "./definition"
 
 /**
  * Resumo do que muda do documento vigente para o rascunho (módulo PURO): base da confirmação de publicar

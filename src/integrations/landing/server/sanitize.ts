@@ -1,5 +1,5 @@
 import sanitizeHtml from "sanitize-html"
-import { LANDING_SLOT_TYPE, type LandingDocument } from "../document/model"
+import { LANDING_SLOT_TYPE, type LandingDocument } from "../document/definition"
 
 /**
  * Sanitizador dos slots de código (SOMENTE servidor). A MESMA regra vale ao salvar no rascunho, ao publicar e ao

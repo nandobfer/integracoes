@@ -1,4 +1,4 @@
-import type { LandingBlock, LandingDocument, LandingFieldDef, LandingKitModel } from "../../document/model"
+import type { LandingBlock, LandingDocument, LandingFieldDef, LandingKitModel } from "../../document/definition"
 import { readLandingPath } from "../../document/ops"
 import { findBlock, sectionLabel } from "../../document/rules"
 

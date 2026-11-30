@@ -1,5 +1,5 @@
 import { newLandingId } from "./ids"
-import type { LandingBlock, LandingBlockOrigin, LandingBlockSpacing, LandingDocument, LandingKitModel, LandingSection, LandingSectionSpacing } from "./model"
+import type { LandingBlock, LandingBlockOrigin, LandingBlockSpacing, LandingDocument, LandingKitModel, LandingSection, LandingSectionSpacing } from "./definition"
 import { findBlock, findSection } from "./rules"
 import { emptyResponsive, emptyTextStyle } from "./tokens"
 

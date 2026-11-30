@@ -1,4 +1,4 @@
-import { LANDING_SLOT_TYPE } from "./model.js";
+import { LANDING_SLOT_TYPE } from "./definition.js";
 import { columnSpanClasses, gridColumnClasses, spacingClasses, textStyleClasses } from "./tokens.js";
 /**
  * Classes que o documento gera (módulo PURO). O renderizador usa estas funções e o compilador de CSS usa

@@ -1,11 +1,12 @@
 import type { IntegrationsActor } from "../../../server/runtime";
 import { type ModuleFallbackLogger } from "../../shared/module-log";
-import { type LandingDocument, type LandingKitModel } from "../document/model";
+import { type LandingDocument, type LandingKitModel } from "../document/definition";
 import { type LandingOp } from "../document/ops";
 import { type LandingAbilities, type LandingDraftDto, type LandingDraftPatchInput, type LandingDraftPatchResult, type LandingDraftSummaryDto, type LandingHistoryAction } from "../editor-contract";
 import type { LandingCssCompiler } from "./css";
 import type { LandingLockStore } from "./locks";
 import type { LandingFileStore } from "./files";
+import type { LandingAiOptions } from "./ai";
 /**
  * Rascunho único da Landing Page no servidor (SOMENTE servidor): criado na primeira leitura a partir da vigente (ou do
  * conteúdo de fábrica), alterado por operações validadas (permissão, regras da página, schema estrito e sanitizador
@@ -42,6 +43,8 @@ export interface LandingEditorServerOptions {
     css?: LandingCssCompiler;
     /** Arquivos (imagens dos blocos e anexos da IA). */
     files?: LandingFileStore;
+    /** Agentes de IA (Designer de bloco e Designer da página). */
+    ai?: LandingAiOptions;
     /** Travas dos elementos (edição simultânea). Sem elas, não há trava. */
     locks?: LandingLockStore;
     /** Entidade da auditoria do rascunho (padrão `LandingRascunho`). */

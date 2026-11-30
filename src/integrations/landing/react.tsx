@@ -421,3 +421,4 @@ export function landingClient<V extends FieldValues = FieldValues, X = unknown>(
     }
     return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: ({ readOnly }: IntegrationEditorFormProps) => <LandingCard readOnly={readOnly} options={options as unknown as LandingClientOptions} /> })
 }
+export { landingAiAgentTabs } from "./react/agents"

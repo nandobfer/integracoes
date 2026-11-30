@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LANDING_ID_PATTERN, newLandingId } from "./ids.js";
-import { LANDING_SLOT_TYPE } from "./model.js";
+import { LANDING_SLOT_TYPE } from "./definition.js";
 /**
  * Blocos genéricos da biblioteca do editor (título, texto, imagem, lista, cartões, depoimento, separador, destaque,
  * botão, botão de sessão e slot de código), com schemas estritos (sem `.default()`) e os campos do painel. O app só

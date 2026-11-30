@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { LANDING_ID_PATTERN } from "./ids"
-import type { LandingBlock, LandingDocument, LandingSection } from "./model"
+import type { LandingBlock, LandingDocument, LandingSection } from "./definition"
 import { findBlock, findSection } from "./rules"
 
 /**

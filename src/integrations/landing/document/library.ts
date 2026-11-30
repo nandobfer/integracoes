@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { LANDING_ID_PATTERN, newLandingId } from "./ids"
-import { LANDING_SLOT_TYPE, type LandingBlockTypeModel, type LandingFieldDef } from "./model"
+import { LANDING_SLOT_TYPE, type LandingBlockTypeModel, type LandingFieldDef } from "./definition"
 
 /**
  * Blocos genéricos da biblioteca do editor (título, texto, imagem, lista, cartões, depoimento, separador, destaque,

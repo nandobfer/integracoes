@@ -103,3 +103,4 @@ export interface LandingEditorModeOptions<X = unknown> {
  * (as capacidades vêm do servidor); sem ele, o rascunho em formulário de sempre.
  */
 export declare function landingClient<V extends FieldValues = FieldValues, X = unknown>(options: LandingClientOptions<V> | LandingEditorModeOptions<X>): IntegrationClientAdapter;
+export { landingAiAgentTabs } from "./react/agents";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { LandingDocument } from "./model";
+import type { LandingDocument } from "./definition";
 export declare const LANDING_STYLE_FIELDS: readonly ["fonte", "cor", "peso", "tamanho", "alturaLinha", "alinhamento"];
 export declare const LANDING_SECTION_FIELDS: readonly ["visivel", "rotuloMenu", "layout.modo", "layout.colunas", "espacamento.topo", "espacamento.base", "espacamento.gap"];
 export declare const landingOpSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{

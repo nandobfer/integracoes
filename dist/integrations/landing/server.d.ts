@@ -3,9 +3,11 @@ import { type IntegrationRoute, type IntegrationServerAdapter } from "../../serv
 import { type IntegrationsActor } from "../../server/runtime";
 import type { IntegrationTester } from "../../server/tester";
 import { type ModuleFallbackLogger } from "../shared/module-log";
-import type { LandingDocument, LandingKitModel } from "./document/model";
-import { type LandingOverviewDto, type LandingVersionDto } from "./index";
+import type { LandingDocument, LandingKitModel } from "./document/definition";
+import { LANDING_AI_AGENTS, type LandingAiAgentKind, type LandingOverviewDto, type LandingVersionDto } from "./index";
 import { type LandingEditorDeps, type LandingEditorServerOptions } from "./server/editor";
+import { type LandingFileStore } from "./server/files";
+import { type LandingAiOptions } from "./server/ai";
 export * from "./server/editor";
 export * from "./server/css";
 export * from "./server/sanitize";
@@ -13,6 +15,8 @@ export * from "./server/history";
 export * from "./server/stores";
 export * from "./server/locks";
 export * from "./server/files";
+export * from "./server/ai";
+export { assertModelReadsFiles, parseJsonAnswer, type LandingAiFile, type LandingAiGenerate, type LandingAiGenerateInput } from "./server/ai-generate";
 /**
  * Servidor da Landing Page: publicação de versões imutáveis (400 com o conteúdo igual ao da vigente, ou ao de fábrica
  * sem publicação; 409 quando outra publicação ganhou a corrida), leitura da vigente e do histórico e o conteúdo da
@@ -116,8 +120,57 @@ export declare function getLandingImage(id: string): Promise<{
     body: Buffer;
     contentType: string;
 } | null>;
+/** Configuração dos agentes da landing (abas em Integrações › Agentes, servidas pelo app). */
+export declare function getLandingAiSettings(kind: LandingAiAgentKind): Promise<{
+    settings: {
+        enabled: boolean;
+        provider: string | null;
+        model: string | null;
+        agent: string | null;
+        variant: string | null;
+        temperature: number | null;
+        maxOutputTokens: number | null;
+        fallbacks: {
+            model: string;
+            variant: string | null;
+        }[];
+        instrucoes: string;
+    };
+    isDefault: boolean;
+    disponivel: boolean;
+    motivo: string | null;
+}>;
+export declare function updateLandingAiSettings(kind: LandingAiAgentKind, input: unknown, actor: IntegrationsActor): Promise<{
+    settings: {
+        enabled: boolean;
+        provider: string | null;
+        model: string | null;
+        agent: string | null;
+        variant: string | null;
+        temperature: number | null;
+        maxOutputTokens: number | null;
+        fallbacks: {
+            model: string;
+            variant: string | null;
+        }[];
+        instrucoes: string;
+    };
+    isDefault: boolean;
+    disponivel: boolean;
+    motivo: string | null;
+}>;
+export { LANDING_AI_AGENTS };
+/**
+ * Rotas da configuração dos agentes da landing (`/api/integrations/landing-agents/:tipo`), para o app pendurar no hub
+ * "Agentes" (`aiServerAdapters({ hub: { routes } })`): ver com a permissão de ver, gravar com a de editar o hub.
+ */
+export declare function landingAiSettingsRoutes(): IntegrationRoute[];
 /** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
 export declare function releaseExpiredLandingEditorLocks(): Promise<string[]>;
 /** Rotas da integração (`/api/integrations/landing/versions`). Ver exige `view`; publicar, `edit`. */
 export declare function landingRoutes(): IntegrationRoute[];
 export declare function landingServer<C>(extension: Omit<IntegrationServerAdapter, "id" | "kind"> & LandingServerOptions<C>): IntegrationServerAdapter;
+/** Configuração dos agentes pelo core de IA da biblioteca (`ai_feature_settings`, auditada como `FeatureIA`). */
+export declare function landingAiCoreSettings(): Pick<LandingAiOptions, "loadSettings" | "saveSettings">;
+/** Anexos dos pedidos à IA lidos do armazenamento de arquivos do editor (DOCX/ODT entram pelo PDF convertido). */
+export declare function landingAiFileReader(files: LandingFileStore): NonNullable<LandingAiOptions["readFile"]>;

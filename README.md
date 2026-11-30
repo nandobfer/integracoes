@@ -21,11 +21,11 @@ O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é ver
 **tag imutável** `vX.Y.Z`:
 
 ```bash
-pnpm add github:nandobfer/integracoes#v0.10.0
+pnpm add github:nandobfer/integracoes#v0.12.0
 ```
 
 ```json
-{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.10.0" } }
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.12.0" } }
 ```
 
 A versão estável atual é a última entrada do `CHANGELOG.md` (e a tag mais recente do repositório); a cada release, os
@@ -149,7 +149,7 @@ do app entra pelas opções do `xxxServer({ ... })` e do `xxxClient({ ... })`, e
 | `/termos` | armazenamento das versões (`legalStore`) e `slots.renderMarkdown` |
 | `/tema` | armazenamento do tema, ativos e `onThemeChanged`; o app aplica a paleta derivada (`deriveTheme` + `themeCss` + `THEME_BRIDGE_CSS`) e o modo Claro/Escuro (ver `docs/tema-derivado.md`) |
 | `/planos` | armazenamento da lista (`PlansStore`, com a conversão e a conciliação do app), schema de um plano e dos extras (`plansUpdateSchemaFor`), `onChanged`, formulário do plano, resumo da linha, extras e rodapé do card |
-| `/landing` | armazenamento das versões (`LandingStore`), schema e conteúdo de fábrica, resumo da auditoria, campos do rascunho (`Fields`) e prévia (`Preview`) |
+| `/landing` | armazenamento das versões (`LandingStore`), schema e conteúdo de fábrica, resumo da auditoria, campos do rascunho (`Fields`) e prévia (`Preview`); no editor por blocos, o kit (`defineLandingModel`/`defineLandingView`), rascunho, CSS, travas, arquivos, agentes e permissões (`docs/landing-editor.md`) |
 | `/guias` | armazenamento dos guias, versões e "já viu" (`GuidesStore`), catálogo de telas e elementos (`guideSchemasFor` + `catalog`), guias de fábrica, `onOpened`, campos de cada passo, prévia do conteúdo e a abertura na tela real |
 | `/pagamentos` | gateway (adapter AbacatePay incluso), eventos (`onPaymentEvent`) e o retrato de cobrança do app; o webhook roda na própria requisição e responde 500 na falha |
 | `/engramind` | app, identidade, estado e trava, passos da configuração automática, pendências, regra de leitura e rótulos dos canais; `@engramind/client` e `@xyflow/react` são dependências de par opcionais, só deste módulo |

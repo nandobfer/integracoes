@@ -1,4 +1,4 @@
-import type { LandingBlock, LandingFieldDef } from "../../document/model";
+import type { LandingBlock, LandingFieldDef } from "../../document/definition";
 export declare function FieldEditor({ block, def, base, disabled }: {
     block: LandingBlock;
     def: LandingFieldDef;

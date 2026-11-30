@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type LandingBlockTypeModel } from "./model";
+import { type LandingBlockTypeModel } from "./definition";
 /**
  * Blocos genéricos da biblioteca do editor (título, texto, imagem, lista, cartões, depoimento, separador, destaque,
  * botão, botão de sessão e slot de código), com schemas estritos (sem `.default()`) e os campos do painel. O app só

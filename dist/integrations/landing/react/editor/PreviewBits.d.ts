@@ -1,4 +1,4 @@
-import type { LandingBlock, LandingSection } from "../../document/model";
+import type { LandingBlock, LandingSection } from "../../document/definition";
 /** Marcações da prévia que só existem no editor (o visitante nunca as vê). */
 /** Seção escondida: uma faixa no lugar dela, com "Mostrar". */
 export declare function HiddenSectionBar({ section }: {

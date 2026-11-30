@@ -53,7 +53,7 @@ export function StructureLayer({ rects, scale, dragging, onAdd }) {
             const hasLibrary = Object.values(editor.model.blocos).some((type) => type.novo && blockAllowedIn(editor.model, focus.section.tipo, type.tipo));
             if (hasLibrary)
                 for (const point of insertionPoints(focus.section, rect, rects))
-                    buttons.push({ key: `b-${point.index}`, label: "Adicionar elemento aqui", x: rect.left + rect.width / 2, y: point.y, target: { kind: "block", sectionId: focus.section.id, index: point.index } });
+                    buttons.push({ key: `b-${point.index}`, label: "Adicionar elemento aqui", x: rect.left + rect.width - 28 / scale, y: point.y, target: { kind: "block", sectionId: focus.section.id, index: point.index } });
             const first = doc.secoes[0];
             const last = doc.secoes[doc.secoes.length - 1];
             const fixedFirst = editor.model.secoes[first.tipo]?.posicao === "primeira";

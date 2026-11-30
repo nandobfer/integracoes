@@ -1,5 +1,5 @@
-import type { LandingDocument } from "../../document/model";
-import type { LandingLockDto, LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract";
+import type { LandingDocument } from "../../document/definition";
+import type { LandingAiConversationMessage, LandingAiProposalDto, LandingLockDto, LandingCssDto, LandingDraftDto, LandingDraftPatchInput, LandingDraftPatchResult, LandingDraftSummaryDto, LandingEditorStateDto } from "../../editor-contract";
 import type { LandingVersionDto } from "../../index";
 export declare const landingEditorKeys: {
     all: readonly ["landing", "editor"];
@@ -45,6 +45,26 @@ export declare const landingEditorApi: {
         tamanho: number;
         url: string | null;
     }>;
+    ai: () => Promise<LandingAiStateDto>;
+    aiBlock: (input: {
+        blocoId: string;
+        pedido: string;
+        anexos: string[];
+        clientId: string;
+    }) => Promise<LandingAiProposalDto>;
+    aiPage: (input: {
+        pedido: string;
+        anexos: string[];
+        clientId: string;
+    }) => Promise<LandingAiProposalDto>;
+    aiApply: (id: string, input: {
+        itens: string[] | null;
+        clientId: string;
+    }) => Promise<LandingAiProposalDto>;
+    aiDiscard: (id: string, motivo?: "descartada" | "cancelada") => Promise<{
+        ok: boolean;
+    }>;
+    aiUndo: (id: string, clientId: string) => Promise<LandingAiProposalDto>;
     version: (versao: number) => Promise<LandingVersionDto<LandingDocument>>;
 };
 export declare function useLandingEditorState(): import("@tanstack/react-query").UseQueryResult<LandingEditorStateDto, Error>;
@@ -52,3 +72,15 @@ export declare function useLandingDraftSummary(revisao: number, enabled: boolean
 export declare function useLandingVersionDocument(versao: number | null): import("@tanstack/react-query").UseQueryResult<LandingVersionDto<LandingDocument>, Error>;
 export declare function useInvalidateLandingEditor(): () => Promise<void>;
 export declare function useLandingEditorMutation<I, O>(fn: (input: I) => Promise<O>): import("@tanstack/react-query").UseMutationResult<O, Error, I, unknown>;
+export interface LandingAiStateDto {
+    bloco: {
+        disponivel: boolean;
+        motivo: string | null;
+    };
+    pagina: {
+        disponivel: boolean;
+        motivo: string | null;
+    };
+    propostas: LandingAiProposalDto[];
+    conversa: LandingAiConversationMessage[];
+}

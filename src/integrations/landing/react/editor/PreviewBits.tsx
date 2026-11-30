@@ -1,7 +1,7 @@
 "use client"
 
 import { Code2, EyeOff } from "lucide-react"
-import type { LandingBlock, LandingSection } from "../../document/model"
+import type { LandingBlock, LandingSection } from "../../document/definition"
 import { sectionLabel } from "../../document/rules"
 import { useLandingEditor } from "./controller"
 

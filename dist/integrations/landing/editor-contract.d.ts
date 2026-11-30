@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { LandingDiff } from "./document/diff";
-import type { LandingDocument } from "./document/model";
+import type { LandingBlock, LandingDocument } from "./document/definition";
 /**
  * Contrato do editor da Landing Page (módulo PURO): capacidades, rascunho no servidor, eventos de tempo real e os
  * corpos das rotas. Os schemas de escrita são estritos e sem `.default()`.
@@ -224,3 +224,108 @@ export declare const landingSelectionEventSchema: z.ZodObject<{
 }, z.core.$strict>;
 /** No máximo 10 client events por segundo (cursor e seleção). */
 export declare const LANDING_CLIENT_EVENT_INTERVAL_MS = 100;
+/** Chaves das configurações dos agentes (`ai_feature_settings`), abas em Integrações › Agentes. */
+export declare const LANDING_AI_AGENTS: {
+    readonly bloco: {
+        readonly key: "landing-block-designer";
+        readonly label: "Designer de bloco";
+        readonly role: "Altera um elemento da página de apresentação a partir de um pedido, sem sair das regras do editor";
+    };
+    readonly pagina: {
+        readonly key: "landing-page-designer";
+        readonly label: "Designer da página";
+        readonly role: "Conversa sobre a página inteira, planeja as mudanças e delega cada elemento ao Designer de bloco";
+    };
+};
+export type LandingAiAgentKind = keyof typeof LANDING_AI_AGENTS;
+/** Configuração de um agente da landing (escrita: estrita e sem defaults). */
+export declare const landingAiAgentSettingsSchema: z.ZodObject<{
+    enabled: z.ZodBoolean;
+    provider: z.ZodNullable<z.ZodString>;
+    model: z.ZodNullable<z.ZodString>;
+    agent: z.ZodNullable<z.ZodString>;
+    variant: z.ZodNullable<z.ZodString>;
+    temperature: z.ZodNullable<z.ZodNumber>;
+    maxOutputTokens: z.ZodNullable<z.ZodNumber>;
+    fallbacks: z.ZodArray<z.ZodObject<{
+        model: z.ZodString;
+        variant: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>>;
+    instrucoes: z.ZodString;
+}, z.core.$strict>;
+export type LandingAiAgentSettings = z.infer<typeof landingAiAgentSettingsSchema>;
+export declare const LANDING_AI_AGENT_DEFAULTS: LandingAiAgentSettings;
+export interface LandingAiAgentSettingsDto {
+    settings: LandingAiAgentSettings;
+    isDefault: boolean;
+    disponivel: boolean;
+    motivo: string | null;
+}
+export declare const LANDING_AI_MAX_ATTACHMENTS = 5;
+export declare const LANDING_AI_REQUEST_MAX = 2000;
+export declare const landingAiBlockRequestSchema: z.ZodObject<{
+    blocoId: z.ZodString;
+    pedido: z.ZodString;
+    anexos: z.ZodArray<z.ZodString>;
+    clientId: z.ZodString;
+}, z.core.$strict>;
+export declare const landingAiPageRequestSchema: z.ZodObject<{
+    pedido: z.ZodString;
+    anexos: z.ZodArray<z.ZodString>;
+    clientId: z.ZodString;
+}, z.core.$strict>;
+export declare const landingAiApplySchema: z.ZodObject<{
+    itens: z.ZodNullable<z.ZodArray<z.ZodString>>;
+    clientId: z.ZodString;
+}, z.core.$strict>;
+export type LandingAiProposalStatus = "planejando" | "aguardando" | "gerando" | "pronta" | "erro" | "aplicada" | "descartada" | "cancelada" | "desfeita";
+export type LandingAiItemStatus = "pendente" | "gerando" | "pronto" | "erro" | "recusado" | "aplicado" | "pulado" | "desfeito";
+export interface LandingAiProposalItem {
+    /** Bloco alterado, criado ou removido. */
+    blocoId: string;
+    rotulo: string;
+    acao: "alterar" | "criar" | "remover";
+    status: LandingAiItemStatus;
+    /** Bloco proposto (`null` ao remover ou sem resposta). */
+    depois: LandingBlock | null;
+    /** Onde entra o bloco novo. */
+    destino: {
+        secaoId: string;
+        indice: number;
+    } | null;
+    instrucao: string;
+    /** A IA recusou (motivo) e sugeriu outra coisa. */
+    recusa: string | null;
+    alternativa: string | null;
+    erro: string | null;
+    /** Bloco gerado pela IA antes: só entra com aceite individual. */
+    exigeAceite: boolean;
+}
+export interface LandingAiProposalDto {
+    id: string;
+    tipo: LandingAiAgentKind;
+    status: LandingAiProposalStatus;
+    pedido: string;
+    por: string;
+    porNome: string | null;
+    clientId: string;
+    /** Resposta do Designer da página, recusa ou erro (texto para a pessoa). */
+    mensagem: string | null;
+    /** Elementos ocupados por outras pessoas (espera antes de travar). */
+    aguardando: {
+        blocoId: string;
+        rotulo: string;
+        nome: string | null;
+    }[];
+    itens: LandingAiProposalItem[];
+    criadoEm: string;
+    atualizadoEm: string;
+    /** Avisos ao aplicar ou desfazer (ex.: elemento alterado depois, pulado). */
+    avisos: string[];
+}
+export interface LandingAiConversationMessage {
+    papel: "pessoa" | "ia";
+    texto: string;
+    em: string;
+    propostaId: string | null;
+}

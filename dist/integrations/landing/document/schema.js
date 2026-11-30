@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LANDING_ID_PATTERN } from "./ids.js";
-import { LANDING_BLOCK_ORIGINS, LANDING_SCHEMA_VERSION } from "./model.js";
+import { LANDING_BLOCK_ORIGINS, LANDING_SCHEMA_VERSION } from "./definition.js";
 import { landingDocumentProblems } from "./rules.js";
 import { LANDING_COLUMNS, LANDING_FONT_WEIGHTS, LANDING_LAYOUT_MODES, LANDING_LINE_HEIGHTS, LANDING_TEXT_ALIGNS, LANDING_TEXT_SIZES } from "./tokens.js";
 /**

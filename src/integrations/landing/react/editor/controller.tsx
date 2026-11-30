@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from "sonner"
 import { useQueryClient } from "@tanstack/react-query"
 import { acquireChannel, isRealtimeAvailable, releaseChannel } from "../../../../react/runtime"
-import type { LandingDocument, LandingKitModel } from "../../document/model"
+import type { LandingDocument, LandingKitModel } from "../../document/definition"
 import { applyWithInverse, landingOpTargets, type LandingOp } from "../../document/ops"
 import { findBlock } from "../../document/rules"
 import type { LandingDevice } from "../../document/tokens"

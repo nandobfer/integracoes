@@ -4,7 +4,7 @@ import type { ComponentType } from "react"
 import { AlertTriangle, Code2, Heading, Image, LayoutGrid, LayoutTemplate, Link2, List, LogIn, Menu, Minus, MousePointerClick, Quote, Sparkles, SunMoon, Type, Highlighter } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../../../react/ui/dialog"
 import { addableSectionTypes, createLandingBlock, createLandingSection } from "../../document/factory"
-import type { LandingLibraryIcon } from "../../document/model"
+import type { LandingLibraryIcon } from "../../document/definition"
 import { blockAllowedIn, findSection, sectionLabel } from "../../document/rules"
 import { useLandingEditor } from "./controller"
 

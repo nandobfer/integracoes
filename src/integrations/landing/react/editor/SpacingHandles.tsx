@@ -55,6 +55,9 @@ interface ColumnDrag {
 
 const px = (value: string) => Number.parseFloat(value) || 0
 
+/** Largura da área de arrastar (px da tela), no centro da borda: o resto da linha fica livre para os botões "Adicionar". */
+const GRIP = 72
+
 function elementOf(doc: Document | null, attribute: string, id: string): HTMLElement | null {
     return (doc?.querySelector(`[${attribute}="${CSS.escape(id)}"]`) as HTMLElement | null) ?? null
 }
@@ -171,7 +174,7 @@ export function SpacingHandles({ rects, scale }: { rects: FrameRects; scale: num
                             tabIndex={-1}
                             title={`${handle.label}: ${Math.round(handle.px)} — arraste para mudar`}
                             className="group absolute flex cursor-row-resize items-center justify-center"
-                            style={{ left: handle.left, top: handle.y - thickness, width: handle.width, height: thickness * 2, pointerEvents: "auto", touchAction: "none" }}
+                            style={{ left: handle.left + handle.width / 2 - GRIP / scale / 2, top: handle.y - thickness, width: GRIP / scale, height: thickness * 2, pointerEvents: "auto", touchAction: "none" }}
                             onPointerDown={start(handle)}
                             onPointerMove={move}
                             onPointerUp={end}

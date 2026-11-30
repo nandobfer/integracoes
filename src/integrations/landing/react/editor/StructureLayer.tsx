@@ -2,13 +2,16 @@
 
 import { useDroppable } from "@dnd-kit/core"
 import { Plus } from "lucide-react"
-import type { LandingBlock, LandingSection } from "../../document/model"
+import type { LandingBlock, LandingSection } from "../../document/definition"
 import { blockAllowedIn, findBlock, findSection } from "../../document/rules"
 import { useLandingEditor } from "./controller"
 import type { FrameRects, PageRect } from "./frame-geometry"
 import type { LibraryTarget } from "./BlockLibrary"
 
 /**
+ * Os botões ficam nas pontas (elementos à direita, seções à esquerda) para não cobrir os puxadores de espaçamento, que
+ * ficam no centro das bordas.
+ *
  * Estrutura na prévia (dentro do iframe): botões "Adicionar" entre os blocos da seção em foco e entre as seções, e,
  * durante o arraste de um bloco, as faixas onde ele pode cair (só nas seções que o aceitam), com o indicador.
  */
@@ -88,7 +91,7 @@ export function StructureLayer({ rects, scale, dragging, onAdd }: { rects: Frame
         if (rect) {
             const hasLibrary = Object.values(editor.model.blocos).some((type) => type.novo && blockAllowedIn(editor.model, focus.section.tipo, type.tipo))
             if (hasLibrary)
-                for (const point of insertionPoints(focus.section, rect, rects)) buttons.push({ key: `b-${point.index}`, label: "Adicionar elemento aqui", x: rect.left + rect.width / 2, y: point.y, target: { kind: "block", sectionId: focus.section.id, index: point.index } })
+                for (const point of insertionPoints(focus.section, rect, rects)) buttons.push({ key: `b-${point.index}`, label: "Adicionar elemento aqui", x: rect.left + rect.width - 28 / scale, y: point.y, target: { kind: "block", sectionId: focus.section.id, index: point.index } })
             const first = doc.secoes[0]
             const last = doc.secoes[doc.secoes.length - 1]
             const fixedFirst = editor.model.secoes[first.tipo]?.posicao === "primeira"

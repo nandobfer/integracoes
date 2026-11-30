@@ -1,5 +1,5 @@
 export * from "./tokens.js";
-export * from "./model.js";
+export * from "./definition.js";
 export * from "./ids.js";
 export * from "./library.js";
 export * from "./rules.js";

@@ -17,8 +17,8 @@ export declare function updateCustomProvider(slug: string, raw: unknown, actorId
  * - o cadastro sai primeiro; se isso falhar, nada mudou;
  * - depois sai a configuração (chaves cifradas); se isso falhar, o cadastro é reinserido igual (compensação) e o
  *   provedor volta à lista com as chaves, pronto para excluir de novo;
- * - se até a compensação falhar, a configuração continua guardada e volta a aparecer ao recriar o provedor com o mesmo
- *   nome (a criação reaproveita a configuração existente do slug).
+ * - se até a compensação falhar, a configuração fica guardada (as chaves não se perdem) e o slug fica reservado: um
+ *   provedor novo com o mesmo nome ganha outro slug e nunca adota essas chaves (podem ser de outro endpoint).
  */
 export declare function deleteCustomProvider(slug: string, actorId: string): Promise<void>;
 /** Modelos do provedor: os do endpoint mais os manuais (o manual vence pelo rótulo). */

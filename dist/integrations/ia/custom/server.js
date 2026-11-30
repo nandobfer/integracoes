@@ -76,13 +76,27 @@ async function changed(slug, action) {
 const SLUG_ATTEMPTS = 5;
 const isDuplicateKey = (error) => Boolean(error && typeof error === "object" && error.code === 11000);
 /**
+ * Próximo slug livre: sem cadastro **e sem configuração** com o id dele. Uma configuração sem cadastro (órfã de uma
+ * exclusão que falhou duas vezes) guarda as chaves de outro endpoint: um cadastro novo nunca a adota pela coincidência
+ * do slug e fica com o próximo sufixo.
+ */
+async function freeSlug(name, taken) {
+    const store = await persistence();
+    for (;;) {
+        const slug = uniqueCustomSlug(slugifyCustomProviderName(name), taken);
+        if (!(await store.configs.exists(customAiIntegrationId(slug))))
+            return slug;
+        taken.add(slug);
+    }
+}
+/**
  * Insere o cadastro com o próximo slug livre. Duas criações simultâneas com o mesmo nome calculam o mesmo slug: o
  * índice único recusa a segunda (E11000), que relê os slugs e tenta o próximo sufixo, até `SLUG_ATTEMPTS` vezes.
  */
 async function insertWithFreeSlug(data, actorId) {
     for (let attempt = 1;; attempt++) {
         const taken = new Set((await iaModels().AiCustomProvider.find({}, { slug: 1 }).lean()).map((doc) => doc.slug));
-        const slug = uniqueCustomSlug(slugifyCustomProviderName(data.name), taken);
+        const slug = await freeSlug(data.name, taken);
         try {
             return await iaModels().AiCustomProvider.create({ slug, name: data.name, baseUrl: data.baseUrl, manualModels: data.manualModels, createdBy: actorId, updatedBy: actorId });
         }
@@ -103,9 +117,12 @@ export async function createCustomProvider(raw, actorId) {
     const slug = doc.slug;
     const integrationId = customAiIntegrationId(slug);
     const store = await persistence();
-    if (!(await store.configs.exists(integrationId))) {
-        await store.configs.create(integrationId, actorId);
+    if (await store.configs.exists(integrationId)) {
+        // Uma configuração apareceu para o slug entre a escolha e a gravação: não é deste cadastro, então não é adotada.
+        await iaModels().AiCustomProvider.deleteOne({ slug });
+        throw new DomainError(409, "Não foi possível reservar um identificador para o provedor. Tente de novo.", "AI_CUSTOM_PROVIDER_SLUG_CONFLICT");
     }
+    await store.configs.create(integrationId, actorId);
     const dto = toDto(doc.toObject());
     await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.CRIAR, depois: auditView(dto) });
     log.info({ slug }, "[ai] provedor customizado criado");
@@ -133,8 +150,8 @@ export async function updateCustomProvider(slug, raw, actorId) {
  * - o cadastro sai primeiro; se isso falhar, nada mudou;
  * - depois sai a configuração (chaves cifradas); se isso falhar, o cadastro é reinserido igual (compensação) e o
  *   provedor volta à lista com as chaves, pronto para excluir de novo;
- * - se até a compensação falhar, a configuração continua guardada e volta a aparecer ao recriar o provedor com o mesmo
- *   nome (a criação reaproveita a configuração existente do slug).
+ * - se até a compensação falhar, a configuração fica guardada (as chaves não se perdem) e o slug fica reservado: um
+ *   provedor novo com o mesmo nome ganha outro slug e nunca adota essas chaves (podem ser de outro endpoint).
  */
 export async function deleteCustomProvider(slug, actorId) {
     await dbConnect();
@@ -151,7 +168,7 @@ export async function deleteCustomProvider(slug, actorId) {
             invalidateCustomProviders();
         }
         catch (restoreError) {
-            log.error({ slug, err: restoreError }, "[ai] provedor customizado: falha ao restaurar o cadastro; a configuração foi mantida e volta ao recriar o provedor com o mesmo nome");
+            log.error({ slug, err: restoreError }, "[ai] provedor customizado: falha ao restaurar o cadastro; a configuração foi mantida e o slug fica reservado");
         }
         throw error;
     }

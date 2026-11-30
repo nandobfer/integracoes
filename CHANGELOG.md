@@ -1,10 +1,17 @@
 # Changelog
 
+## 0.8.2
+
+- Provedor customizado: a criação nunca adota uma configuração órfã (sem cadastro) só porque o slug coincide. Um slug
+  com configuração existente conta como ocupado e o provedor novo ganha o próximo sufixo; as chaves antigas (que podem ser
+  de outro endpoint) não são enviadas à URL nova. Sem quebra.
+
 ## 0.8.1
 
 - Provedor customizado: nenhuma falha na exclusão perde as chaves nem deixa segredo sem tela. O cadastro sai primeiro
   (se falhar, nada muda); se a remoção da configuração falhar, o cadastro é reinserido igual e o provedor volta à lista
-  com as chaves; se até isso falhar, a configuração fica guardada e volta ao recriar o provedor com o mesmo nome.
+  com as chaves; se até isso falhar, a configuração fica guardada (na 0.8.2: com o slug reservado, sem ser adotada por
+  um provedor novo).
 - Provedor customizado: criações simultâneas com o mesmo nome ganham slugs diferentes (conflito no índice único relê
   os slugs e tenta o próximo sufixo, até 5 vezes; depois, 409 `AI_CUSTOM_PROVIDER_SLUG_CONFLICT`).
 - Confirmação da exclusão do customizado: enquanto os usos carregam ou quando a consulta falha, **Excluir** fica

@@ -405,14 +405,14 @@ function editorRoutes(): IntegrationRoute[] {
         }),
         route("GET", "landing/ai", async ({ request, actor }) => {
             const deps = landingEditorDeps()
-            await requireAbility(deps, request, actor, "editar")
-            const [bloco, pagina, propostas, conversa] = await Promise.all([landingAiAvailability(deps, "bloco"), landingAiAvailability(deps, "pagina"), listOpenProposals(deps), landingConversation(deps, actor.id)])
+            await requireAbility(deps, request, actor, "ia")
+            const [bloco, pagina, propostas, conversa] = await Promise.all([landingAiAvailability(deps, "bloco"), landingAiAvailability(deps, "pagina"), listOpenProposals(deps, actor.id), landingConversation(deps, actor.id)])
             return okResponse({ bloco: { disponivel: bloco.disponivel, motivo: bloco.motivo }, pagina: { disponivel: pagina.disponivel, motivo: pagina.motivo }, propostas, conversa })
         }),
         route("GET", "landing/ai/proposals/:id", async ({ request, actor, params }) => {
             const deps = landingEditorDeps()
-            await requireAbility(deps, request, actor, "editar")
-            return okResponse(await getProposal(deps, params.id!))
+            await requireAbility(deps, request, actor, "ia")
+            return okResponse(await getProposal(deps, params.id!, actor.id))
         }),
         route("POST", "landing/ai/block", async ({ request, actor }) => {
             const deps = landingEditorDeps()

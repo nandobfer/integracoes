@@ -31,6 +31,8 @@ export interface LandingLockStore {
     heartbeat(clientId: string, now: Date, interacao: boolean): Promise<void>
     /** Solta a trava da sessão (as da IA só com `includeAi`: desmarcar o elemento não cancela a IA). */
     release(blocoId: string, clientId: string, includeAi?: boolean): Promise<boolean>
+    /** Renova o sinal das travas de uma proposta de IA (o servidor ainda está gerando). */
+    heartbeatProposal(propostaId: string, now: Date): Promise<void>
     /** Remove as travas vencidas e devolve os blocos liberados. */
     releaseExpired(expiredBefore: { sinal: Date; interacao: Date }): Promise<string[]>
 }

@@ -40,20 +40,30 @@ let proposals: Map<string, StoredLandingAiProposal>
 let conversation: { papel: string; texto: string }[]
 let settings: LandingAiAgentSettings
 let answers: ((input: LandingAiGenerateInput) => string | Promise<string>)[]
+let abilities = { ver: true, editar: true, ia: true, publicar: true }
 const prompts: LandingAiGenerateInput[] = []
 
 const enabled: LandingAiAgentSettings = { enabled: true, provider: 'anthropic', model: 'claude', agent: null, variant: null, temperature: null, maxOutputTokens: null, fallbacks: [], instrucoes: '' }
 
 const expired = (lock: StoredLandingLock, before: { sinal: Date; interacao: Date }) => lock.sinalEm < before.sinal || (lock.motivo !== 'ia' && lock.interacaoEm < before.interacao)
+/** Corrida simulada: outra sessão pega o elemento logo antes da trava da IA (uma vez por bloco). */
+let stealBefore = new Set<string>()
 const lockStore: LandingLockStore = {
   list: async () => locks.map((lock) => ({ ...lock })),
   acquire: async (lock, before) => {
+    if (lock.motivo === 'ia' && stealBefore.delete(lock.blocoId)) {
+      const now = new Date()
+      locks = [...locks.filter((item) => item.blocoId !== lock.blocoId), { blocoId: lock.blocoId, dono: 'u2', clientId: 'sessao-b1', motivo: 'pessoa', sinalEm: now, interacaoEm: now, propostaId: null }]
+    }
     const current = locks.find((item) => item.blocoId === lock.blocoId)
     if (current && current.clientId !== lock.clientId && !expired(current, before)) return false
     locks = [...locks.filter((item) => item.blocoId !== lock.blocoId), lock]
     return true
   },
   heartbeat: async () => undefined,
+  heartbeatProposal: async (propostaId, now) => {
+    for (const lock of locks) if (lock.propostaId === propostaId) lock.sinalEm = now
+  },
   release: async (blocoId, clientId, includeAi) => {
     const before = locks.length
     locks = locks.filter((item) => !(item.blocoId === blocoId && item.clientId === clientId && (includeAi || item.motivo !== 'ia')))
@@ -95,7 +105,7 @@ const adapter = () =>
           return true
         },
       },
-      abilities: async () => ({ ver: true, editar: true, ia: true, publicar: true }),
+      abilities: async () => abilities,
       locks: lockStore,
       ai: {
         store: aiStore,
@@ -108,16 +118,17 @@ const adapter = () =>
         },
         readFile: async (id) => (id === 'a'.repeat(32) ? { nome: 'foto.png', tipo: 'image/png', data: new Uint8Array([1]) } : id === 'b'.repeat(32) ? { nome: 'notas.txt', tipo: 'text/plain', data: new TextEncoder().encode('Público: RH') } : null),
         waitMs: 5,
+        lockHeartbeatMs: 5,
       },
     },
   })
 
-const call = async (method: string, routePath: string, body?: unknown, params: Record<string, string> = {}) => {
+const call = async (method: string, routePath: string, body?: unknown, params: Record<string, string> = {}, actorId = 'u1') => {
   const pattern = routePath.split('?')[0].replace(/[a-f0-9]{32}/, ':id')
   const found = adapter().routes!.find((item) => item.method === method && item.path === pattern)
   if (!found) throw new Error(`rota ${method} ${pattern} não existe`)
   const request = new Request(`http://app/api/integrations/${routePath}`, { method, ...(body ? { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : {}) })
-  const response = await found.handler({ request, params: { id: /[a-f0-9]{32}/.exec(routePath)?.[0] ?? '', ...params }, actor: { id: 'u1' } })
+  const response = await found.handler({ request, params: { id: /[a-f0-9]{32}/.exec(routePath)?.[0] ?? '', ...params }, actor: { id: actorId } })
   return { status: response.status, body: await response.json() }
 }
 
@@ -132,6 +143,8 @@ beforeEach(async () => {
   settings = enabled
   answers = []
   prompts.length = 0
+  stealBefore = new Set()
+  abilities = { ver: true, editar: true, ia: true, publicar: true }
   await call('GET', 'landing/draft')
 })
 
@@ -298,5 +311,72 @@ describe('Designer da página', () => {
     expect(undone.status).toBe(200)
     expect(draft!.documento.secoes[1].blocos.map((block) => block.conteudo.texto)).toEqual(['Olá', 'Alterado depois'])
     expect(undone.body.data.avisos).toEqual([expect.stringContaining('foi alterado depois')])
+  })
+})
+
+describe('revisão: permissões, corrida das travas e sinal durante a geração', () => {
+  it('sem landing.ai.use: o estado da IA e as propostas não são lidos (403)', async () => {
+    answers.push(() => titleBlock('Novo'))
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    abilities = { ver: true, editar: true, ia: false, publicar: false }
+    expect((await call('GET', 'landing/ai')).status).toBe(403)
+    expect((await call('GET', `landing/ai/proposals/${started.body.data.id}`)).status).toBe(403)
+  })
+
+  it('propostas e conversa só de quem pediu: outra pessoa não vê o pedido nem o conteúdo (404 na leitura direta)', async () => {
+    answers.push(() => titleBlock('Segredo do u1'))
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    expect((await call('GET', 'landing/ai')).body.data.propostas.map((p: { id: string }) => p.id)).toEqual([started.body.data.id])
+    const other = await call('GET', 'landing/ai', undefined, {}, 'u2')
+    expect(other.body.data.propostas).toEqual([])
+    expect(JSON.stringify(other.body.data)).not.toContain('Segredo do u1')
+    expect((await call('GET', `landing/ai/proposals/${started.body.data.id}`, undefined, {}, 'u2')).status).toBe(404)
+    expect((await call('GET', `landing/ai/proposals/${started.body.data.id}`)).status).toBe(200)
+  })
+
+  it('Designer de bloco: outra pessoa pega o elemento logo antes da trava da IA → 409, nada gerado, a trava dela fica', async () => {
+    stealBefore = new Set(['inicio-titulo'])
+    answers.push(() => titleBlock('Não deveria'))
+    const result = await blockRequest()
+    expect(result).toMatchObject({ status: 409, body: { code: 'LOCKED' } })
+    expect(prompts).toHaveLength(0)
+    expect(locks).toMatchObject([{ blocoId: 'inicio-titulo', clientId: 'sessao-b1', motivo: 'pessoa' }])
+  })
+
+  it('Designer da página: corrida na aquisição parcial solta o que pegou e volta a esperar; só gera com todos travados', async () => {
+    // O segundo elemento é tomado por outra pessoa no instante da trava da IA (o primeiro já tinha sido pego).
+    stealBefore = new Set(['inicio-texto'])
+    answers.push(() => JSON.stringify({ resposta: 'Ok', alterar: [{ blocoId: 'inicio-titulo', instrucao: 'a' }, { blocoId: 'inicio-texto', instrucao: 'b' }], criar: [], remover: [] }))
+    answers.push(() => titleBlock('Acolhedor'))
+    answers.push(() => JSON.stringify({ bloco: { ...factory().secoes[1].blocos[1], conteudo: { texto: 'Curto' } } }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Mude o início', anexos: [], clientId: 'sessao-a1' })
+    const id = started.body.data.id
+    await vi.waitFor(() => expect(proposals.get(id)!.status).toBe('aguardando'))
+    await vi.waitFor(() => expect(proposals.get(id)!.aguardando.map((busy) => busy.blocoId)).toEqual(['inicio-texto']))
+    // Enquanto espera: nenhuma trava da IA (a do primeiro elemento foi solta) e nada gerado além do plano.
+    expect(locks.filter((lock) => lock.motivo === 'ia')).toEqual([])
+    expect(prompts).toHaveLength(1)
+    await call('POST', 'landing/locks/release', { blocoId: 'inicio-texto', clientId: 'sessao-b1' })
+    await waitLandingAiIdle(id)
+    expect(proposals.get(id)!.status).toBe('pronta')
+    expect(locks.filter((lock) => lock.motivo === 'ia').map((lock) => lock.blocoId).sort()).toEqual(['inicio-texto', 'inicio-titulo'])
+  })
+
+  it('geração mais longa que o prazo das travas: o servidor renova o sinal e a proposta não é descartada', async () => {
+    let finish: () => void = () => undefined
+    answers.push(() => new Promise<string>((resolve) => (finish = () => resolve(titleBlock('Demorado')))))
+    const started = await blockRequest()
+    await vi.waitFor(() => expect(prompts).toHaveLength(1))
+    // Simula 31 s sem sinal; o sinal do servidor (a cada 5 ms aqui) renova antes do agendador passar.
+    locks[0].sinalEm = new Date(Date.now() - 31_000)
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    expect(await releaseExpiredLandingEditorLocks()).toEqual([])
+    expect(proposals.get(started.body.data.id)!.status).toBe('gerando')
+    finish()
+    await waitLandingAiIdle(started.body.data.id)
+    expect(proposals.get(started.body.data.id)!.status).toBe('pronta')
+    expect(locks).toMatchObject([{ blocoId: 'inicio-titulo', motivo: 'ia' }])
   })
 })

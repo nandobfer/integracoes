@@ -53,6 +53,8 @@ export interface LandingAiOptions {
     readFile?(id: string): Promise<LandingAiFile | null>;
     /** Espera entre conferências das travas (padrão 2 s). */
     waitMs?: number;
+    /** Intervalo do sinal das travas da IA enquanto o servidor trabalha (padrão 10 s). */
+    lockHeartbeatMs?: number;
 }
 export declare function toProposalDto(deps: LandingEditorDeps, proposal: StoredLandingAiProposal): Promise<LandingAiProposalDto>;
 export declare function landingAiAvailability(deps: LandingEditorDeps, kind: LandingAiAgentKind): Promise<{
@@ -102,6 +104,8 @@ export declare function discardLandingProposal(deps: LandingEditorDeps, id: stri
 export declare function undoLandingProposal(deps: LandingEditorDeps, id: string, clientId: string, actor: IntegrationsActor): Promise<LandingAiProposalDto>;
 /** Travas da IA vencidas (quem pediu perdeu a conexão): as propostas delas são descartadas. */
 export declare function discardProposalsOf(deps: LandingEditorDeps, proposalIds: string[]): Promise<void>;
-export declare function listOpenProposals(deps: LandingEditorDeps): Promise<LandingAiProposalDto[]>;
-export declare function getProposal(deps: LandingEditorDeps, id: string): Promise<LandingAiProposalDto>;
+/** Propostas abertas de QUEM PEDIU (pedido e conteúdo proposto não aparecem para as outras pessoas). */
+export declare function listOpenProposals(deps: LandingEditorDeps, actorId: string): Promise<LandingAiProposalDto[]>;
+/** Uma proposta, só para quem pediu (para as outras pessoas, 404: nem a existência vaza). */
+export declare function getProposal(deps: LandingEditorDeps, id: string, actorId: string): Promise<LandingAiProposalDto>;
 export declare function landingConversation(deps: LandingEditorDeps, actorId: string): Promise<LandingAiConversationMessage[]>;

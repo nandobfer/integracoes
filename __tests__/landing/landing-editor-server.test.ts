@@ -69,6 +69,9 @@ const lockStore: LandingLockStore = {
     locks = [...locks.filter((item) => item.blocoId !== lock.blocoId), lock]
     return true
   },
+  heartbeatProposal: async (propostaId, now) => {
+    for (const lock of locks) if (lock.propostaId === propostaId) lock.sinalEm = now
+  },
   heartbeat: async (clientId, now, interacao) => {
     for (const lock of locks) if (lock.clientId === clientId) Object.assign(lock, interacao ? { sinalEm: now, interacaoEm: now } : { sinalEm: now })
   },

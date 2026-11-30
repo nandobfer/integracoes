@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0
+
+- **Landing Page, agentes de IA (revisão da MON-2):**
+  - `GET landing/ai` e `GET landing/ai/proposals/:id` exigem a capacidade `ia` e só mostram as propostas de quem pediu
+    (de outra pessoa: 404). `listOpenProposals` e `getProposal` recebem o id de quem lê.
+  - A trava da IA só substitui trava vencida (mesmo prazo das pessoas) e é tudo ou nada: se outra sessão pegou um
+    elemento entre a conferência e a trava, as já pegas são soltas e o Designer da página volta a esperar; o Designer
+    de bloco responde 409 sem gerar.
+  - Enquanto planeja, espera ou gera, o servidor renova o sinal das travas da proposta
+    (`LandingLockStore.heartbeatProposal`, `LandingAiOptions.lockHeartbeatMs`); pronta, o navegador de quem pediu
+    mantém o sinal. **Quebra para stores próprios:** `LandingLockStore` ganhou `heartbeatProposal`.
+
 ## 0.12.0
 
 - **Editor por blocos da Landing Page (MON-2)**, ver `docs/landing-editor.md`. Novo modo `editor` no `landingClient`

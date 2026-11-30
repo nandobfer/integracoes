@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.3
+
+- **Landing Page, travas da IA:** no desfazer da aquisição parcial, a trava própria guardada é conferida de novo no
+  instante do desfazer; se venceu enquanto a aquisição dos outros elementos demorava, não volta (a trava da IA é solta).
+
 ## 0.13.2
 
 - **Landing Page, travas da IA:** no desfazer da aquisição parcial só volta a trava própria que ainda estava ativa, e

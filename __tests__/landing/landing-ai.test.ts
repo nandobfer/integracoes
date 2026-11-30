@@ -48,9 +48,13 @@ const enabled: LandingAiAgentSettings = { enabled: true, provider: 'anthropic', 
 const expired = (lock: StoredLandingLock, before: { sinal: Date; interacao: Date }) => lock.sinalEm < before.sinal || (lock.motivo !== 'ia' && lock.interacaoEm < before.interacao)
 /** Corrida simulada: outra sessão pega o elemento logo antes da trava da IA (uma vez por bloco). */
 let stealBefore = new Set<string>()
+/** Aquisição lenta (ex.: banco demorando) de um elemento, em ms. */
+let slowAcquire = new Map<string, number>()
 const lockStore: LandingLockStore = {
   list: async () => locks.map((lock) => ({ ...lock })),
   acquire: async (lock, before) => {
+    const delay = lock.motivo === 'ia' ? slowAcquire.get(lock.blocoId) : undefined
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
     if (lock.motivo === 'ia' && stealBefore.delete(lock.blocoId)) {
       const now = new Date()
       locks = [...locks.filter((item) => item.blocoId !== lock.blocoId), { blocoId: lock.blocoId, dono: 'u2', clientId: 'sessao-b1', motivo: 'pessoa', sinalEm: now, interacaoEm: now, propostaId: null }]
@@ -144,6 +148,7 @@ beforeEach(async () => {
   answers = []
   prompts.length = 0
   stealBefore = new Set()
+  slowAcquire = new Map()
   abilities = { ver: true, editar: true, ia: true, publicar: true }
   await call('GET', 'landing/draft')
 })
@@ -409,6 +414,21 @@ describe('revisão: permissões, corrida das travas e sinal durante a geração'
     const started = await call('POST', 'landing/ai/page', { pedido: 'Mude o início', anexos: [], clientId: 'sessao-a1' })
     await vi.waitFor(() => expect(proposals.get(started.body.data.id)!.aguardando.map((busy) => busy.blocoId)).toEqual(['inicio-texto']))
     expect(locks.find((lock) => lock.blocoId === 'inicio-titulo')).toBeUndefined()
+    await call('POST', `landing/ai/proposals/${started.body.data.id}/discard?motivo=cancelada`, {})
+    await waitLandingAiIdle(started.body.data.id)
+  })
+
+  it('trava própria ativa no retrato, mas vencida durante a aquisição demorada do outro elemento, não volta', async () => {
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-a1' })).status).toBe(200)
+    // Ativa por pouco (falta ~60 ms para os 30 s); a trava do segundo elemento demora 150 ms e é tomada por outra pessoa.
+    locks.find((lock) => lock.blocoId === 'inicio-titulo')!.sinalEm = new Date(Date.now() - 30_000 + 60)
+    slowAcquire = new Map([['inicio-texto', 150]])
+    stealBefore = new Set(['inicio-texto'])
+    answers.push(() => JSON.stringify({ resposta: 'Ok', alterar: [{ blocoId: 'inicio-titulo', instrucao: 'a' }, { blocoId: 'inicio-texto', instrucao: 'b' }], criar: [], remover: [] }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Mude o início', anexos: [], clientId: 'sessao-a1' })
+    await vi.waitFor(() => expect(proposals.get(started.body.data.id)!.aguardando.map((busy) => busy.blocoId)).toEqual(['inicio-texto']))
+    expect(locks.find((lock) => lock.blocoId === 'inicio-titulo')).toBeUndefined()
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-c1' })).status).toBe(200)
     await call('POST', `landing/ai/proposals/${started.body.data.id}/discard?motivo=cancelada`, {})
     await waitLandingAiIdle(started.body.data.id)
   })

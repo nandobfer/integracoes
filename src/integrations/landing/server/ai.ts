@@ -175,7 +175,7 @@ async function designBlock(deps: LandingEditorDeps, input: { doc: LandingDocumen
  * Trava todos os elementos para a IA, ou nenhum: só substitui trava VENCIDA (mesmo prazo das pessoas). Se outra sessão
  * pegou algum elemento entre a conferência e a trava, desfaz as que já pegou e devolve `false` (volta a esperar): a
  * trava ATIVA que a própria sessão já tinha num desses elementos volta (com o sinal renovado), e as demais são soltas
- * (uma trava própria já vencida não volta).
+ * (uma trava própria já vencida, antes ou durante a aquisição, não volta).
  */
 async function lockForAi(deps: LandingEditorDeps, blockIds: string[], proposal: StoredLandingAiProposal): Promise<boolean> {
     const store = deps.editor.locks
@@ -191,7 +191,8 @@ async function lockForAi(deps: LandingEditorDeps, blockIds: string[], proposal: 
                 const before = previous.get(done)
                 // Volta com os mesmos dados e o sinal renovado agora (ativa, não uma proteção já vencida).
                 const at = new Date()
-                if (before) await store.acquire({ ...before, sinalEm: at, interacaoEm: at }, lockExpiry(at))
+                // Confere de novo agora: a trava pode ter vencido enquanto a aquisição dos outros elementos demorava.
+                if (before && !isLockExpired(before, at)) await store.acquire({ ...before, sinalEm: at, interacaoEm: at }, lockExpiry(at))
                 else await store.release(done, proposal.clientId, true)
             }
             if (taken.length) await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.locks, { blocos: taken })

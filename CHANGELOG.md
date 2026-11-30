@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.4
+
+- **Landing Page, abas dos agentes em Integrações › Agentes (MON-4, nandobfer/monnalisa#7):**
+  - Clicar num provedor conectado o seleciona: a aba passa `onProviderChange` ao `ProviderModelCard` (que não grava o
+    campo sozinho) e a troca limpa modelo, variante, agente do OpenCode e reservas.
+  - Salvar grava: a aba não tem mais `<form>` próprio. Aninhado no `<form>` do hub, o Chromium não entregava o
+    `submit` à raiz do React e fazia o envio nativo (GET com `?instrucoes=`), recarregando a página sem gravar. Salvar
+    é `type="button"` e chama o `handleSubmit`.
+  - Falha de validação aparece em toast (primeira mensagem) e o "Máximo de tokens" mostra o erro no campo ("Use entre
+    256 e 64000 tokens"); falha da API continua em toast.
+- **Contrato documentado:** abas do hub `AiHubTab` não podem ter `<form>` próprio; `ProviderModelCard` sem
+  `onProviderChange` não grava o provedor.
+
 ## 0.13.3
 
 - **Landing Page, travas da IA:** no desfazer da aquisição parcial, a trava própria guardada é conferida de novo no

@@ -77,6 +77,11 @@ export interface LandingEditorController {
     setZoom(zoom: LandingZoom): void
     showEditables: boolean
     setShowEditables(value: boolean): void
+    /** Animações da página na prévia (ligadas por padrão, como no ar); pausadas, tudo fica no lugar. */
+    animations: boolean
+    setAnimations(value: boolean): void
+    /** Muda a cada vez que as animações são ligadas: a prévia remonta a página e as entradas tocam de novo. */
+    animationsRun: number
     selection: LandingSelection
     select(selection: LandingSelection): void
     editing: LandingEditing | null
@@ -173,6 +178,12 @@ export function LandingEditorProvider({ options, state, children }: { options: L
     const [device, setDevice] = useState<LandingDevice>("desktop")
     const [zoom, setZoom] = useState<LandingZoom>("ajustar")
     const [showEditables, setShowEditables] = useState(true)
+    const [animations, setAnimationsState] = useState(true)
+    const [animationsRun, setAnimationsRun] = useState(0)
+    const setAnimations = useCallback((value: boolean) => {
+        setAnimationsState(value)
+        if (value) setAnimationsRun((run) => run + 1)
+    }, [])
     const [selection, setSelection] = useState<LandingSelection>(null)
     const [editing, setEditing] = useState<LandingEditing | null>(null)
     const editingRef = useRef<LandingEditing | null>(null)
@@ -393,6 +404,9 @@ export function LandingEditorProvider({ options, state, children }: { options: L
         setZoom,
         showEditables: canEdit && showEditables,
         setShowEditables,
+        animations,
+        setAnimations,
+        animationsRun,
         selection,
         select: setSelection,
         editing,

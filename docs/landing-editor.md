@@ -81,3 +81,20 @@ atração corrigida pelo zoom, biblioteca, mover arrastando, slots, travas, pres
 `landingAiAgentTabs()` dá as abas dos dois agentes para `aiClientAdapters({ tabs })`.
 
 > Nós da prévia pertencem à janela do iframe: `instanceof Element` do documento de fora dá `false`; use `nodeType`.
+
+### Animações na prévia (desde a 0.16.0)
+
+- A prévia mostra o movimento da página como no ar (entradas, filetes, laços). Antes da 0.16.0 o editor deixava todo
+  `[data-landing-motion]` parado.
+- Switch **"Animações"** na barra, ao lado de "Mostrar editáveis" (também para quem só pode ver), ligado a cada
+  abertura do editor (`editor.animations` / `setAnimations`, sem gravar). Pausado, a prévia injeta
+  `<style data-landing-motion-off>` (`MOTION_OFF_CSS`). Ao religar, a página da prévia é remontada
+  (`editor.animationsRun`) e as entradas tocam de novo; religar no meio de uma edição de texto tira o foco do campo.
+- Contrato com o kit do app:
+  - `data-landing-motion`: elemento animado (entrada, filete, transição). Pausado: estado final, sem transição nem
+    animação CSS (`opacity:1; transform:none; transition:none; animation:none`).
+  - `data-landing-motion="loop"`: o que anima em laço contínuo. Pausado: escondido (`display:none`).
+- A página da prévia não herda a presença do Framer Motion de fora (o portal zera o `PresenceContext`): um
+  `AnimatePresence initial={false}` acima do editor não pula as entradas.
+- A prévia de uma versão (Histórico) sempre anima. `PreviewFrame` aceita `motion` (padrão `true`).
+- O movimento reduzido do sistema continua por conta do kit (regra CSS do app sobre `[data-landing-motion]`).

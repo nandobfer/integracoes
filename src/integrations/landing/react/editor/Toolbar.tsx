@@ -10,7 +10,10 @@ import { Switch } from "../../../../react/ui/switch"
 import { useLandingEditor } from "./controller"
 import { LANDING_ZOOM_LEVELS, type LandingZoom } from "./PreviewFrame"
 
-/** Barra do editor: desfazer/refazer, Desktop/Celular, zoom, "Mostrar editáveis", salvamento, presença e publicação. */
+/**
+ * Barra do editor: desfazer/refazer, Desktop/Celular, zoom, "Mostrar editáveis", "Animações" (ligar ou pausar o
+ * movimento da página na prévia), salvamento, presença e publicação.
+ */
 
 const ZOOM_OPTIONS: { value: string; label: string }[] = [{ value: "ajustar", label: "Ajustar à largura" }, ...LANDING_ZOOM_LEVELS.map((level) => ({ value: String(level), label: `${Math.round(level * 100)}%` }))]
 
@@ -42,6 +45,7 @@ export function SaveIndicator() {
 export function Toolbar({ scale, fullscreen, onFullscreen, onPublish, onDiscard, presence }: { scale: number; fullscreen: boolean; onFullscreen(): void; onPublish(): void; onDiscard(): void; presence?: ReactNode }) {
     const editor = useLandingEditor()
     const editablesId = useId()
+    const animationsId = useId()
     const publishInfoId = useId()
     const canPublish = editor.abilities.publicar
     return (
@@ -94,6 +98,12 @@ export function Toolbar({ scale, fullscreen, onFullscreen, onPublish, onDiscard,
                     </Label>
                 </div>
             )}
+            <div className="flex items-center gap-2">
+                <Switch id={animationsId} checked={editor.animations} onCheckedChange={editor.setAnimations} />
+                <Label htmlFor={animationsId} className="text-sm">
+                    Animações
+                </Label>
+            </div>
             <SaveIndicator />
             {editor.cssFailed && (
                 <span className="inline-flex items-center gap-1 text-xs text-warning" role="status">

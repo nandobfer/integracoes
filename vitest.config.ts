@@ -48,6 +48,9 @@ export default defineConfig({
                 // não calcula leiaute. Requer `pnpm exec playwright install chromium`.
                 extends: true,
                 plugins: [tailwindcss()],
+                // Pré-otimizadas na partida: descobertas no meio da execução, o Vite recarrega o teste e uma segunda cópia do
+                // React quebra os seguintes ("Cannot read properties of null (reading 'useContext')").
+                optimizeDeps: { include: ["next/navigation", "next/navigation.js", "next/link", "next/link.js", "framer-motion", "react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"] },
                 test: {
                     name: "browser",
                     include: ["__tests__/**/*.browser.test.{ts,tsx}"],

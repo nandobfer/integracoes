@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
+import { PresenceContext } from "framer-motion"
 import type { LandingDevice } from "../../document/tokens"
 
 /**
@@ -18,13 +19,24 @@ export type LandingZoom = "ajustar" | (typeof LANDING_ZOOM_LEVELS)[number]
 
 const FRAME_DOC = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'
 
-/** Estilo do editor dentro da prévia: entradas animadas já no lugar e marcação da edição no próprio lugar. */
-const EDITOR_CSS = `
+/**
+ * Estilo do editor dentro da prévia: marcação da edição no próprio lugar. As animações da página rodam como no ar
+ * (MON-5, 30/11/2026: o dono pediu o mesmo movimento na prévia, com um switch para pausar).
+ */
+export const EDITOR_CSS = `
 html{scroll-behavior:auto!important}
 body{margin:0}
-[data-landing-motion]{opacity:1!important;transform:none!important;transition:none!important}
 [data-landing-editing]{outline:2px solid var(--primary);outline-offset:3px;border-radius:2px;cursor:text;min-width:1ch;white-space:pre-wrap}
 [data-landing-editable-mode] [data-landing-field]{cursor:text}
+`
+
+/**
+ * Animações pausadas (switch "Animações" desligado): o que o kit marca com `data-landing-motion` fica no estado final,
+ * sem transição nem animação CSS, e o que anima em laço (`data-landing-motion="loop"`) some.
+ */
+export const MOTION_OFF_CSS = `
+[data-landing-motion]{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}
+[data-landing-motion="loop"]{display:none!important}
 `
 
 const PADDING = 24
@@ -92,11 +104,13 @@ export interface PreviewFrameProps {
     /** Escala vigente (camadas fora do quadro). */
     onScale?(scale: number): void
     editableMode: boolean
+    /** Animações da página ligadas (padrão) ou pausadas (`MOTION_OFF_CSS`). */
+    motion?: boolean
     label: string
     children: ReactNode
 }
 
-export function PreviewFrame({ device, zoom, css, bodyClassName, onDocument, onScale, editableMode, label, children }: PreviewFrameProps) {
+export function PreviewFrame({ device, zoom, css, bodyClassName, onDocument, onScale, editableMode, motion = true, label, children }: PreviewFrameProps) {
     const containerRef = useRef<HTMLDivElement>(null)
     const iframeRef = useRef<HTMLIFrameElement>(null)
     const [size, setSize] = useState({ width: 0, height: 0 })
@@ -152,6 +166,15 @@ export function PreviewFrame({ device, zoom, css, bodyClassName, onDocument, onS
     }, [doc, css])
 
     useEffect(() => {
+        if (!doc || motion) return
+        const style = doc.createElement("style")
+        style.setAttribute("data-landing-motion-off", "")
+        style.textContent = MOTION_OFF_CSS
+        doc.head.appendChild(style)
+        return () => style.remove()
+    }, [doc, motion])
+
+    useEffect(() => {
         if (!doc) return
         doc.body.className = bodyClassName ?? ""
         if (editableMode) doc.body.setAttribute("data-landing-editable-mode", "")
@@ -179,7 +202,11 @@ export function PreviewFrame({ device, zoom, css, bodyClassName, onDocument, onS
                     style={{ width, height: frameHeight, transform: `scale(${scale})` }}
                 />
             </div>
-            {doc && createPortal(children, doc.body)}
+            {/*
+              * A página da prévia não herda a presença de fora: um `AnimatePresence initial={false}` acima do editor (ex.: as
+              * abas da central) faria o Framer pular o estado inicial de tudo o que monta dentro, e as entradas não tocariam.
+              */}
+            {doc && createPortal(<PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>, doc.body)}
         </div>
     )
 }

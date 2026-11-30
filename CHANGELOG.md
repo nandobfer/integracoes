@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0
+
+- **Landing Page, prévia do editor (MON-5):** as animações da página rodam na prévia como no ar (antes, tudo marcado
+  com `data-landing-motion` ficava parado). Switch **"Animações"** na barra, ao lado de "Mostrar editáveis", para
+  pausar: pausado, o marcado com `data-landing-motion` fica no estado final e o `data-landing-motion="loop"` some
+  (`MOTION_OFF_CSS`); religar remonta a página da prévia para as entradas tocarem de novo. `PreviewFrame` ganhou
+  `motion` (padrão `true`); o controller, `animations`, `setAnimations` e `animationsRun`. Detalhes em
+  `docs/landing-editor.md`.
+- A página da prévia não herda a presença do Framer Motion de fora (`PresenceContext` zerado no portal): dentro das
+  abas da central (`AnimatePresence initial={false}`), o Framer pulava o estado inicial e as entradas não tocavam.
+- **Testes de navegador:** dependências pré-otimizadas no projeto `browser` (`optimizeDeps.include`); descobertas no
+  meio da execução, o Vite recarregava o teste e quebrava os seguintes com uma segunda cópia do React.
+
 ## 0.15.0
 
 - **Tema, modo padrão do app (MON-8, nandobfer/monnalisa#13):** card "Modo padrão" com Claro, Escuro e Padrão do

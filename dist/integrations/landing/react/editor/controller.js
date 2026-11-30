@@ -78,6 +78,13 @@ export function LandingEditorProvider({ options, state, children }) {
     const [device, setDevice] = useState("desktop");
     const [zoom, setZoom] = useState("ajustar");
     const [showEditables, setShowEditables] = useState(true);
+    const [animations, setAnimationsState] = useState(true);
+    const [animationsRun, setAnimationsRun] = useState(0);
+    const setAnimations = useCallback((value) => {
+        setAnimationsState(value);
+        if (value)
+            setAnimationsRun((run) => run + 1);
+    }, []);
     const [selection, setSelection] = useState(null);
     const [editing, setEditing] = useState(null);
     const editingRef = useRef(null);
@@ -293,6 +300,9 @@ export function LandingEditorProvider({ options, state, children }) {
         setZoom,
         showEditables: canEdit && showEditables,
         setShowEditables,
+        animations,
+        setAnimations,
+        animationsRun,
         selection,
         select: setSelection,
         editing,

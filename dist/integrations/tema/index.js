@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineLibraryIntegration } from "../../core/definition.js";
+import { THEME_MODE_PREFERENCES } from "./mode.js";
 /**
  * Integração "Tema" (subpath `/tema`) — parte PURA: a definição, o schema da cor (o mesmo na tela e na API), os DTOs e
  * os arquivos de marca aceitos. O documento do tema, o storage dos arquivos e o aviso em tempo real são do app
@@ -21,6 +22,13 @@ export const themeColorSchema = z
         .regex(/^#[0-9a-fA-F]{6}$/, "Informe a cor no formato #RRGGBB")
         .transform((value) => value.toUpperCase())
         .nullable(),
+    version: z.number().int().min(0),
+})
+    .strict();
+/** Modo padrão do app (Claro, Escuro ou o do sistema), com a versão própria. */
+export const themeDefaultModeSchema = z
+    .object({
+    modoPadrao: z.enum(THEME_MODE_PREFERENCES, { error: "Escolha Claro, Escuro ou Padrão do sistema" }),
     version: z.number().int().min(0),
 })
     .strict();

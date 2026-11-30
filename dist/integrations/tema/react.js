@@ -1,6 +1,6 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,10 +19,11 @@ import { Button } from "../../react/ui/button.js";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../react/ui/card.js";
 import { Input } from "../../react/ui/input.js";
 import { Label } from "../../react/ui/label.js";
+import { OptionTabs } from "../../react/ui/option-tabs.js";
 import { Skeleton } from "../../react/ui/skeleton.js";
 import { deriveTheme, themeContrast } from "./derive.js";
-import { applyThemeMode, DEFAULT_THEME_MODE, resolveThemeMode, storeThemeMode, THEME_MODE_STORAGE_KEY } from "./mode.js";
-import { TEMA_INTEGRATION_ID, THEME_ASSET_MAX_BYTES, THEME_ASSET_TYPES, themeColorSchema } from "./index.js";
+import { applyThemeMode, DEFAULT_THEME_MODE, readStoredThemeMode, resolveInitialThemeMode, resolveThemeMode, storeThemeMode, SYSTEM_DARK_QUERY, THEME_MODE_STORAGE_KEY, } from "./mode.js";
+import { TEMA_INTEGRATION_ID, THEME_ASSET_MAX_BYTES, THEME_ASSET_TYPES, themeColorSchema, } from "./index.js";
 export const themeKeys = { all: ["platform-theme"], settings: () => ["platform-theme", "settings"] };
 const BASE = "/integrations/tema";
 export function useThemeSettings() {
@@ -48,6 +49,14 @@ function useSaveThemeColor(onSaved) {
         mutationFn: async (input) => unwrapApi((await integrationsApi().patch(`${BASE}/settings`, input)).data),
         onSuccess: () => after.success("Cor da plataforma atualizada"),
         onError: (error) => after.failure(error, "Não foi possível salvar a cor"),
+    });
+}
+function useSaveThemeDefaultMode(onSaved) {
+    const after = useAfterSave(onSaved);
+    return useMutation({
+        mutationFn: async (input) => unwrapApi((await integrationsApi().patch(`${BASE}/mode`, input)).data),
+        onSuccess: () => after.success("Modo padrão atualizado"),
+        onError: (error) => after.failure(error, "Não foi possível salvar o modo padrão"),
     });
 }
 function useThemeAsset(asset, onSaved) {
@@ -103,6 +112,21 @@ export function ThemeColorForm({ settings, readOnly, options }) {
     const persist = () => void save.mutateAsync({ primaria: preview === fallback ? null : preview, version: settings.version }).catch(() => undefined);
     return (_jsxs("div", { role: "group", "aria-label": "Cor da plataforma", className: "flex flex-col gap-5", children: [_jsxs("fieldset", { disabled: readOnly || save.isPending, className: "flex flex-col gap-2", children: [_jsx(Label, { htmlFor: "tema-primaria", children: "Cor prim\u00E1ria" }), _jsxs("div", { className: "flex items-start gap-2", children: [_jsx("input", { type: "color", "aria-label": "Escolher a cor prim\u00E1ria", value: preview.toLowerCase(), onChange: (event) => form.setValue("primaria", event.target.value.toUpperCase(), changed), className: "h-9 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-transparent" }), _jsxs("div", { className: "min-w-0 flex-1 space-y-1", children: [_jsx(Input, { id: "tema-primaria", "aria-invalid": Boolean(error) || undefined, ...form.register("primaria"), onKeyDown: onHexKeyDown }), error ? _jsx("p", { className: "text-xs text-destructive", children: error }) : _jsx("p", { className: "text-xs text-muted-foreground", children: options.primaryHelper ?? `De fábrica: ${fallback}.` })] })] })] }), _jsx(AnimatePresence, { initial: false, children: adjusted && (_jsxs(motion.div, { ...noticeMotion, role: "status", className: "flex gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm", children: [_jsx(Info, { className: "mt-0.5 h-4 w-4 shrink-0 text-primary", "aria-hidden": true }), _jsxs("div", { children: [_jsx("p", { className: "font-medium", children: "Cor ajustada para leitura" }), _jsx("p", { className: "text-muted-foreground", children: "O destaque do modo Escuro ficou mais claro que a cor escolhida para o texto sobre ele ter contraste de 4,5:1." })] })] }, "ajustada")) }), Preview ? _jsx(Preview, { primaria: preview }) : _jsx(ThemePreview, { primaria: preview, defaultPrimary: fallback, hueShift: options.hueShift }), !readOnly && (_jsxs("div", { className: "flex flex-wrap justify-end gap-2", children: [_jsx(Button, { type: "button", variant: "outline", onClick: () => form.setValue("primaria", fallback, changed), disabled: preview === fallback || save.isPending, children: "Voltar ao padr\u00E3o" }), _jsx(Button, { type: "button", variant: "outline", onClick: () => form.reset({ primaria: saved }), disabled: !dirty || save.isPending, children: "Desfazer" }), _jsx(Button, { type: "button", disabled: !dirty || Boolean(error) || save.isPending, onClick: () => void requestSave(), children: save.isPending ? "Salvando…" : "Salvar" })] })), _jsx(Confirm, { open: confirming, onOpenChange: setConfirming, title: "Aplicar a nova cor?", description: "A cor vale na hora para todos. As telas abertas se atualizam sozinhas.", confirmLabel: "Aplicar cor", onConfirm: persist })] }));
 }
+export const THEME_DEFAULT_MODE_OPTIONS = [
+    { value: "light", label: "Claro" },
+    { value: "dark", label: "Escuro" },
+    { value: "system", label: "Padrão do sistema" },
+];
+/** Modo padrão do app: Claro, Escuro ou o do sistema, com "Desfazer" e "Salvar" (confirmado; vale na hora). */
+export function ThemeDefaultModeForm({ settings, readOnly, options }) {
+    const saved = settings.modoPadrao;
+    const [value, setValue] = useState(saved);
+    const [confirming, setConfirming] = useState(false);
+    const save = useSaveThemeDefaultMode(options.onSaved);
+    const dirty = value !== saved;
+    const persist = () => void save.mutateAsync({ modoPadrao: value, version: settings.modoVersion ?? 0 }).catch(() => undefined);
+    return (_jsxs("div", { role: "group", "aria-label": "Modo padr\u00E3o", className: "flex flex-col gap-3", children: [_jsx(OptionTabs, { options: THEME_DEFAULT_MODE_OPTIONS, value: value, onChange: setValue, "aria-label": "Modo padr\u00E3o do app", disabled: readOnly || save.isPending, size: "md" }), _jsxs("p", { className: "text-xs text-muted-foreground", children: [value === "system" ? "Acompanha o claro ou escuro do sistema operacional de cada pessoa. " : "", "Quem j\u00E1 escolheu Claro ou Escuro no pr\u00F3prio navegador continua no modo escolhido."] }), !readOnly && (_jsxs("div", { className: "flex flex-wrap justify-end gap-2", children: [_jsx(Button, { type: "button", variant: "outline", onClick: () => setValue(saved), disabled: !dirty || save.isPending, children: "Desfazer" }), _jsx(Button, { type: "button", disabled: !dirty || save.isPending, onClick: () => setConfirming(true), children: save.isPending ? "Salvando…" : "Salvar" })] })), _jsx(Confirm, { open: confirming, onOpenChange: setConfirming, title: "Aplicar o novo modo padr\u00E3o?", description: "Vale na hora para quem ainda n\u00E3o escolheu Claro ou Escuro no pr\u00F3prio navegador; as telas abertas se atualizam sozinhas. Quem j\u00E1 escolheu continua no modo escolhido.", confirmLabel: "Aplicar modo", onConfirm: persist })] }));
+}
 const ACCEPT = Object.keys(THEME_ASSET_TYPES).join(",");
 /** Um arquivo de marca: a imagem atual (enviada ou de fábrica), arrastar/escolher para trocar e "Restaurar padrão". */
 export function ThemeAssetField({ asset, value, options, readOnly }) {
@@ -142,8 +166,10 @@ export function ThemeSettingsCard({ readOnly = false, options }) {
     const query = useThemeSettings();
     const colorTarget = useTargetProps("tema.cor");
     const assetsTarget = useTargetProps("tema.arquivos");
+    const modeTarget = useTargetProps("tema.modo");
+    const modoPadrao = query.data?.modoPadrao;
     const body = (content, height) => (_jsx(AnimatePresence, { mode: "wait", initial: false, children: query.isLoading ? (_jsx(motion.div, { children: _jsx(Skeleton, { className: cn("w-full", height) }) }, "loading")) : query.isError || !query.data ? (_jsx(motion.div, { children: _jsx(ErrorState, { title: "N\u00E3o foi poss\u00EDvel carregar o tema", description: apiErrorMessage(query.error, "Tente novamente."), onRetry: () => void query.refetch() }) }, "error")) : (_jsx(motion.div, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.18 }, children: content(query.data) }, `ok-${query.data.version}`)) }));
-    return (_jsxs(_Fragment, { children: [_jsx(Section, { title: "Cor da plataforma", description: options.colorDescription ?? "Uma cor só: as demais cores saem dela.", delay: 0.05, target: colorTarget, children: body((data) => _jsx(ThemeColorForm, { settings: data, readOnly: readOnly, options: options }, data.version), "h-64") }), _jsx(Section, { title: "Logos e \u00EDcones", description: "Arquivos da marca da plataforma. Sem envio, valem os de f\u00E1brica.", delay: 0.1, target: assetsTarget, children: body((data) => (_jsx("div", { className: "grid gap-5 sm:grid-cols-2", children: options.assets.map((asset) => (data.assets[asset.id] ? _jsx(ThemeAssetField, { asset: asset, value: data.assets[asset.id], options: options, readOnly: readOnly }, asset.id) : null)) })), "h-48") })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(Section, { title: "Cor da plataforma", description: options.colorDescription ?? "Uma cor só: as demais cores saem dela.", delay: 0.05, target: colorTarget, children: body((data) => _jsx(ThemeColorForm, { settings: data, readOnly: readOnly, options: options }, data.version), "h-64") }), modoPadrao && query.data && (_jsx(Section, { title: "Modo padr\u00E3o", description: "Como o app abre para quem ainda n\u00E3o escolheu Claro ou Escuro.", delay: 0.075, target: modeTarget, children: _jsx(ThemeDefaultModeForm, { settings: { ...query.data, modoPadrao }, readOnly: readOnly, options: options }, query.data.modoVersion ?? 0) })), _jsx(Section, { title: "Logos e \u00EDcones", description: "Arquivos da marca da plataforma. Sem envio, valem os de f\u00E1brica.", delay: 0.1, target: assetsTarget, children: body((data) => (_jsx("div", { className: "grid gap-5 sm:grid-cols-2", children: options.assets.map((asset) => (data.assets[asset.id] ? _jsx(ThemeAssetField, { asset: asset, value: data.assets[asset.id], options: options, readOnly: readOnly }, asset.id) : null)) })), "h-48") })] }));
 }
 /** Adaptador de cliente: os cards do Tema no editor padrão. */
 export function temaClient(options) {
@@ -182,6 +208,32 @@ export function useThemeMode(storageKey = THEME_MODE_STORAGE_KEY) {
     }, [storageKey]);
     const toggle = useCallback(() => setMode(readMode() === "dark" ? "light" : "dark"), [setMode]);
     return { mode, setMode, toggle };
+}
+/**
+ * Aplica o modo padrão do app a quem ainda não escolheu neste navegador (monte uma vez no layout, com o padrão vindo
+ * do servidor). Com `"system"`, acompanha a troca do sistema operacional até a pessoa escolher no `ThemeModeToggle`.
+ * Reaplica quando o padrão muda (aviso em tempo real → layout recarregado), antes de pintar.
+ */
+export function ThemeModeDefaultSync({ defaultMode, storageKey = THEME_MODE_STORAGE_KEY }) {
+    useLayoutEffect(() => {
+        const media = typeof window.matchMedia === "function" ? window.matchMedia(SYSTEM_DARK_QUERY) : null;
+        const apply = () => {
+            const stored = readStoredThemeMode(storageKey);
+            if (stored)
+                return;
+            const next = resolveInitialThemeMode(null, defaultMode, media?.matches);
+            if (readMode() === next && document.documentElement.dataset.theme === next)
+                return;
+            applyThemeMode(next);
+            modeListeners.forEach((listener) => listener());
+        };
+        apply();
+        if (defaultMode !== "system" || !media)
+            return;
+        media.addEventListener("change", apply);
+        return () => media.removeEventListener("change", apply);
+    }, [defaultMode, storageKey]);
+    return null;
 }
 /** Botão de ícone que alterna Claro/Escuro (sol/lua, com troca animada). */
 export function ThemeModeToggle({ className, storageKey }) {

@@ -98,3 +98,49 @@ describe('teste de conexão', () => {
     expect((await getThemeSettings()).primaria).toBe('#111111')
   })
 })
+
+describe('modo padrão (opt-in pelo store)', () => {
+  const modeStore = {
+    ...store,
+    writeDefaultMode: async (modoPadrao: 'light' | 'dark' | 'system', expected: number) => {
+      if ((doc?.modoVersion ?? 0) !== expected) return false
+      doc = { primaria: doc?.primaria ?? null, version: doc?.version ?? 0, assets: doc?.assets ?? {}, modoPadrao, modoVersion: expected + 1 }
+      return true
+    },
+  }
+  const modeAdapter = () => temaServer({ store: modeStore, files, assets, assetRoute: (asset, version) => `/publico/${asset}?v=${version}`, auditEntity: 'TemaPlataforma', auditEntityId: 'global', onThemeChanged, defaultMode: 'light' })
+  const callMode = async (body: unknown) => {
+    const handler = modeAdapter().routes!.find((item) => item.method === 'PATCH' && item.path === 'tema/mode')!.handler
+    const response = await handler({ request: new Request('http://app/api/integrations/tema/mode', { method: 'PATCH', ...json(body) }), params: {}, actor: { id: 'u1' } })
+    return { status: response.status, body: await response.json() }
+  }
+
+  it('sem writeDefaultMode: sem rota e sem modoPadrao nas configurações (apps antigos não mudam)', async () => {
+    expect(adapter().routes!.some((item) => item.path === 'tema/mode')).toBe(false)
+    const settings = await getThemeSettings()
+    expect(settings).not.toHaveProperty('modoPadrao')
+    expect(settings).not.toHaveProperty('modoVersion')
+  })
+
+  it('sem nada salvo: o de fábrica do app', async () => {
+    modeAdapter()
+    expect(await getThemeSettings()).toMatchObject({ modoPadrao: 'light', modoVersion: 0 })
+  })
+
+  it('grava, audita com a entidade do app e avisa as telas; versão antiga é 409; valor inválido é 400', async () => {
+    doc = { primaria: '#112233', version: 4, assets: {} }
+    expect((await callMode({ modoPadrao: 'system', version: 0 })).body.data).toEqual({ modoPadrao: 'system', modoVersion: 1 })
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1', entidade: 'TemaPlataforma', entidadeId: 'global', antes: { modoPadrao: 'light' }, depois: { modoPadrao: 'system' } }))
+    expect(onThemeChanged).toHaveBeenCalledWith(4)
+    expect(await getThemeSettings()).toMatchObject({ modoPadrao: 'system', modoVersion: 1, primaria: '#112233', version: 4 })
+    expect(await callMode({ modoPadrao: 'dark', version: 0 })).toMatchObject({ status: 409, body: { code: 'VERSION_CONFLICT' } })
+    expect((await callMode({ modoPadrao: 'sepia', version: 1 })).status).toBe(400)
+  })
+
+  it('não mexe na versão da cor: a cor continua salvando com a versão de antes', async () => {
+    await callMode({ modoPadrao: 'dark', version: 0 })
+    const handler = modeAdapter().routes!.find((item) => item.method === 'PATCH' && item.path === 'tema/settings')!.handler
+    const response = await handler({ request: new Request('http://app/api/integrations/tema/settings', { method: 'PATCH', ...json({ primaria: '#abcdef', version: 0 }) }), params: {}, actor: { id: 'u1' } })
+    expect((await response.json()).data).toEqual({ primaria: '#ABCDEF', version: 1 })
+  })
+})

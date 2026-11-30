@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.0
+
+- **Tema, modo padrão do app (MON-8, nandobfer/monnalisa#13):** card "Modo padrão" com Claro, Escuro e Padrão do
+  sistema (`OptionTabs`, Salvar confirmado). Vale para quem ainda não escolheu no próprio navegador.
+  - Opt-in: `ThemeStore.writeDefaultMode` (e `defaultMode` no `temaServer`) liga a rota `PATCH tema/mode` e os campos
+    `modoPadrao`/`modoVersion` em `GET tema/settings`; sem ele, nada muda.
+  - Versão otimista própria (`modoVersion`), auditoria e `onThemeChanged`; a versão da cor não muda.
+  - `mode.ts`: `ThemeModePreference`, `resolveInitialThemeMode`, `readStoredThemeMode` e `themeModeScript(storageKey,
+    defaultMode?)` (sem o segundo parâmetro, o comportamento de antes).
+  - `ThemeModeDefaultSync` (`/tema/react`): aplica o padrão no navegador, reaplica quando ele muda e acompanha o
+    sistema operacional com "Padrão do sistema".
+
 ## 0.13.4
 
 - **Landing Page, abas dos agentes em Integrações › Agentes (MON-4, nandobfer/monnalisa#7):**

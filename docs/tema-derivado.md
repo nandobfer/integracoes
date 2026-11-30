@@ -42,7 +42,22 @@ Transparências: `bg-primary/15` ou `color-mix(in oklab, var(--primary) 18%, tra
 - Servidor: `resolveThemeMode(cookies().get(THEME_MODE_STORAGE_KEY)?.value)` e `<html {...themeModeAttributes(mode)}>`.
 - `<head>`: `<script dangerouslySetInnerHTML={{ __html: themeModeScript() }} />` (página vinda de cache).
 - Navegador: `useThemeMode()` (`mode`, `setMode`, `toggle`) ou `<ThemeModeToggle />` de `/tema/react`. A troca vale na
-  hora e fica no localStorage e num cookie de um ano. Sem escolha, o Escuro.
+  hora e fica no localStorage e num cookie de um ano. Sem escolha, o Escuro (ou o modo padrão do app, abaixo).
+
+## Modo padrão do app (opcional)
+
+Claro, Escuro ou **Padrão do sistema**, escolhido no card "Modo padrão" do Tema. Vale só para quem ainda não escolheu
+no próprio navegador: a escolha da pessoa (`tema-modo`) sempre prevalece.
+
+- Liga com `store.writeDefaultMode(modo, expectedVersion, actorId)` no `temaServer` (e `defaultMode`, o de fábrica).
+  Sem ele, a rota e o card não existem e `GET tema/settings` não traz `modoPadrao`/`modoVersion`.
+- `PATCH tema/mode` com `{ modoPadrao: "light" | "dark" | "system", version }` (`themeDefaultModeSchema`): versão
+  otimista própria (`modoVersion`, 409 `VERSION_CONFLICT`), sem mexer na versão da cor; auditado (`antes`/`depois:
+  { modoPadrao }`) e avisado por `onThemeChanged`.
+- Layout: o servidor usa `resolveInitialThemeMode(cookie, modoPadrao)` (com `"system"` e sem escolha, renderiza o
+  Claro); o `<head>` leva `themeModeScript(THEME_MODE_STORAGE_KEY, modoPadrao)`, que aplica o padrão (ou o do sistema)
+  antes de pintar; no `<body>`, `<ThemeModeDefaultSync defaultMode={modoPadrao} />` reaplica quando o padrão muda e,
+  com `"system"`, acompanha a troca do sistema operacional até a pessoa escolher no `ThemeModeToggle`.
 
 ## Editor
 

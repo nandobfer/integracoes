@@ -1,7 +1,8 @@
 import { type ComponentType } from "react";
 import { type IntegrationClientAdapter } from "../../react/adapter";
+import { type OptionTabsOption } from "../../react/ui/option-tabs";
 import { type ThemeHueShift } from "./derive";
-import { type ThemeMode } from "./mode";
+import { type ThemeMode, type ThemeModePreference } from "./mode";
 import { type ThemeAssetDto, type ThemeAssetInfo, type ThemeSettingsDto } from "./index";
 /** Opções do app no editor do Tema: a cor de fábrica, a prévia e o ajuste de contraste dele e os arquivos de marca. */
 export interface TemaClientOptions {
@@ -39,6 +40,15 @@ export declare function ThemeColorForm({ settings, readOnly, options }: {
     readOnly: boolean;
     options: TemaClientOptions;
 }): import("react").JSX.Element;
+export declare const THEME_DEFAULT_MODE_OPTIONS: readonly OptionTabsOption<ThemeModePreference>[];
+/** Modo padrão do app: Claro, Escuro ou o do sistema, com "Desfazer" e "Salvar" (confirmado; vale na hora). */
+export declare function ThemeDefaultModeForm({ settings, readOnly, options }: {
+    settings: ThemeSettingsDto & {
+        modoPadrao: ThemeModePreference;
+    };
+    readOnly: boolean;
+    options: TemaClientOptions;
+}): import("react").JSX.Element;
 /** Um arquivo de marca: a imagem atual (enviada ou de fábrica), arrastar/escolher para trocar e "Restaurar padrão". */
 export declare function ThemeAssetField({ asset, value, options, readOnly }: {
     asset: ThemeAssetInfo;
@@ -68,6 +78,15 @@ export declare function useThemeMode(storageKey?: string): {
     setMode: (next: ThemeMode) => void;
     toggle: () => void;
 };
+/**
+ * Aplica o modo padrão do app a quem ainda não escolheu neste navegador (monte uma vez no layout, com o padrão vindo
+ * do servidor). Com `"system"`, acompanha a troca do sistema operacional até a pessoa escolher no `ThemeModeToggle`.
+ * Reaplica quando o padrão muda (aviso em tempo real → layout recarregado), antes de pintar.
+ */
+export declare function ThemeModeDefaultSync({ defaultMode, storageKey }: {
+    defaultMode: ThemeModePreference;
+    storageKey?: string;
+}): null;
 /** Botão de ícone que alterna Claro/Escuro (sol/lua, com troca animada). */
 export declare function ThemeModeToggle({ className, storageKey }: {
     className?: string;

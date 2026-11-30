@@ -1,7 +1,19 @@
 import { defineIntegrationServer, type IntegrationRoute, type IntegrationRouteContext, type IntegrationServerAdapter } from "../../server/adapter"
 import { DomainError, failResponse, loggerFor, okResponse, parseBody, recordAudit, route } from "../../server/services"
 import { warnResult, type IntegrationTester } from "../../server/tester"
-import { TEMA_INTEGRATION_ID, THEME_ASSET_MAX_BYTES, THEME_ASSET_TYPES, themeAssetUrl, themeColorSchema, type ThemeAssetInfo, type ThemeColorValues, type ThemeSettingsDto } from "./index"
+import { DEFAULT_THEME_MODE, isThemeModePreference, type ThemeModePreference } from "./mode"
+import {
+    TEMA_INTEGRATION_ID,
+    THEME_ASSET_MAX_BYTES,
+    THEME_ASSET_TYPES,
+    themeAssetUrl,
+    themeColorSchema,
+    themeDefaultModeSchema,
+    type ThemeAssetInfo,
+    type ThemeColorValues,
+    type ThemeDefaultModeValues,
+    type ThemeSettingsDto,
+} from "./index"
 
 /**
  * Servidor do Tema: cor primária (versão otimista, 409 quando outra pessoa salvou antes) e arquivos de marca (salvos
@@ -19,6 +31,10 @@ export interface StoredTheme {
     primaria: string | null
     version: number
     assets: Partial<Record<string, StoredThemeAsset | null>>
+    /** Modo padrão salvo (`null`/ausente = o de fábrica, `defaultMode`). */
+    modoPadrao?: ThemeModePreference | null
+    /** Versão otimista do modo padrão (separada da versão da cor). */
+    modoVersion?: number
 }
 
 export interface ThemeStore {
@@ -27,6 +43,11 @@ export interface ThemeStore {
     writeColor(primaria: string | null, expectedVersion: number, actorId: string): Promise<boolean>
     /** Grava (ou limpa, com `null`) um arquivo, sem mexer na versão da cor. */
     writeAsset(asset: string, value: StoredThemeAsset | null, actorId: string): Promise<void>
+    /**
+     * Opcional (liga o modo padrão): grava o modo se `modoVersion` ainda for `expectedVersion` (cria o documento na
+     * primeira vez), sem mexer na versão da cor; devolve se gravou.
+     */
+    writeDefaultMode?(modoPadrao: ThemeModePreference, expectedVersion: number, actorId: string): Promise<boolean>
 }
 
 export interface ThemeFiles {
@@ -49,6 +70,8 @@ export interface TemaServerOptions {
     auditEntityId?: string
     /** Avisa as telas abertas (depois de gravado e auditado). Falha só vira aviso no log. */
     onThemeChanged?(version: number): Promise<void> | void
+    /** Modo padrão de fábrica, enquanto nada foi salvo (padrão `DEFAULT_THEME_MODE`). */
+    defaultMode?: ThemeModePreference
 }
 
 let configured: TemaServerOptions | null = null
@@ -62,6 +85,15 @@ const log = () => loggerFor({ integrationId: TEMA_INTEGRATION_ID })
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export const THEME_CONFLICT_MESSAGE = "O tema foi alterado por outra pessoa. Recarregue e revise antes de salvar."
+export const THEME_MODE_CONFLICT_MESSAGE = "O modo padrão foi alterado por outra pessoa. Recarregue e revise antes de salvar."
+
+/** O app oferece o modo padrão? (o store sabe gravá-lo) */
+const supportsDefaultMode = (app: TemaServerOptions) => typeof app.store.writeDefaultMode === "function"
+
+/** Modo padrão vigente: o salvo, senão o de fábrica do app. */
+function defaultModeOf(app: TemaServerOptions, doc: StoredTheme | null): ThemeModePreference {
+    return isThemeModePreference(doc?.modoPadrao) ? doc.modoPadrao : (app.defaultMode ?? DEFAULT_THEME_MODE)
+}
 
 function versionsOf(doc: StoredTheme | null): Record<string, string> {
     const versions: Record<string, string> = {}
@@ -79,7 +111,12 @@ export async function getThemeSettings(): Promise<ThemeSettingsDto> {
     const assets = Object.fromEntries(
         app.assets.map((asset) => [asset.id, { url: themeAssetUrl(asset, app.assets, versions, app.assetRoute), personalizado: Boolean(versions[asset.id]), atualizadoEm: versions[asset.id] ?? null }]),
     )
-    return { primaria: doc?.primaria ?? null, version: doc?.version ?? 0, assets }
+    const settings: ThemeSettingsDto = { primaria: doc?.primaria ?? null, version: doc?.version ?? 0, assets }
+    if (supportsDefaultMode(app)) {
+        settings.modoPadrao = defaultModeOf(app, doc)
+        settings.modoVersion = doc?.modoVersion ?? 0
+    }
+    return settings
 }
 
 /** Arquivo enviado (`null` = vale o padrão de fábrica), para a rota pública do app. */
@@ -111,6 +148,24 @@ export async function updateThemeColor(input: ThemeColorValues, actorId: string)
     log().info({ by: actorId, primaria: input.primaria }, "[tema] Cor primária alterada")
     await notify(version)
     return { primaria: input.primaria, version }
+}
+
+/**
+ * Troca o modo padrão do app (vale para quem ainda não escolheu Claro/Escuro no próprio navegador). Versão otimista
+ * própria: 409 quando outra pessoa salvou antes; a versão da cor não muda.
+ */
+export async function updateThemeDefaultMode(input: ThemeDefaultModeValues, actorId: string): Promise<{ modoPadrao: ThemeModePreference; modoVersion: number }> {
+    const app = options()
+    if (!app.store.writeDefaultMode) throw new DomainError(404, "Modo padrão indisponível neste app", "NOT_SUPPORTED")
+    const before = await app.store.read()
+    const currentVersion = before?.modoVersion ?? 0
+    if (currentVersion !== input.version) throw new DomainError(409, THEME_MODE_CONFLICT_MESSAGE, "VERSION_CONFLICT")
+    if (!(await app.store.writeDefaultMode(input.modoPadrao, input.version, actorId))) throw new DomainError(409, THEME_MODE_CONFLICT_MESSAGE, "VERSION_CONFLICT")
+    const modoVersion = currentVersion + 1
+    await audit(actorId, { modoPadrao: defaultModeOf(app, before) }, { modoPadrao: input.modoPadrao })
+    log().info({ by: actorId, modoPadrao: input.modoPadrao }, "[tema] Modo padrão alterado")
+    await notify(before?.version ?? 0)
+    return { modoPadrao: input.modoPadrao, modoVersion }
 }
 
 async function saveAsset(asset: string, value: StoredThemeAsset | null, actorId: string): Promise<ThemeSettingsDto> {
@@ -154,6 +209,7 @@ export async function resetThemeAsset(asset: string, actorId: string): Promise<T
 export const testTema: IntegrationTester = async ({ emit }) => {
     const settings = await getThemeSettings()
     emit("success", `Cor primária: ${settings.primaria ?? "a de fábrica"}`)
+    if (settings.modoPadrao) emit("success", `Modo padrão: ${THEME_MODE_LABEL[settings.modoPadrao]}`)
     const sent = Object.keys(settings.assets).filter((asset) => settings.assets[asset]!.personalizado)
     if (!sent.length) {
         emit("success", "Logos e ícones de fábrica")
@@ -174,6 +230,15 @@ export const testTema: IntegrationTester = async ({ emit }) => {
 
 const actorOf = (context: IntegrationRouteContext) => context.actor.id
 
+const THEME_MODE_LABEL: Record<ThemeModePreference, string> = { light: "Claro", dark: "Escuro", system: "Padrão do sistema" }
+
+/** Rota do modo padrão: só existe quando o store sabe gravá-lo. */
+export const TEMA_MODE_ROUTE: IntegrationRoute = route("PATCH", "tema/mode", async (context) => {
+    const body = await parseBody(context.request, themeDefaultModeSchema)
+    if (!body.ok) return body.response
+    return okResponse(await updateThemeDefaultMode(body.data, actorOf(context)))
+})
+
 export const TEMA_ROUTES: readonly IntegrationRoute[] = [
     route("GET", "tema/settings", async () => okResponse(await getThemeSettings())),
     route("PATCH", "tema/settings", async (context) => {
@@ -192,7 +257,8 @@ export const TEMA_ROUTES: readonly IntegrationRoute[] = [
 ]
 
 export function temaServer(extension: Omit<IntegrationServerAdapter, "id" | "kind"> & TemaServerOptions): IntegrationServerAdapter {
-    const { store, files, assets, assetRoute, keyPrefix, auditEntity, auditEntityId, onThemeChanged, ...rest } = extension
-    configured = { store, files, assets, assetRoute, keyPrefix, auditEntity, auditEntityId, onThemeChanged }
-    return defineIntegrationServer({ id: TEMA_INTEGRATION_ID, tester: testTema, ...rest, routes: [...TEMA_ROUTES, ...(rest.routes ?? [])] })
+    const { store, files, assets, assetRoute, keyPrefix, auditEntity, auditEntityId, onThemeChanged, defaultMode, ...rest } = extension
+    configured = { store, files, assets, assetRoute, keyPrefix, auditEntity, auditEntityId, onThemeChanged, defaultMode }
+    const modeRoutes = supportsDefaultMode(configured) ? [TEMA_MODE_ROUTE] : []
+    return defineIntegrationServer({ id: TEMA_INTEGRATION_ID, tester: testTema, ...rest, routes: [...TEMA_ROUTES, ...modeRoutes, ...(rest.routes ?? [])] })
 }

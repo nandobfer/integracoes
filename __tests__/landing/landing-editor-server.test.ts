@@ -53,6 +53,8 @@ const drafts: LandingDraftStore = {
   },
 }
 
+let cssCompile = vi.fn(async (_doc: LandingDocument) => ({ hash: 'h1', css: '.pt-400{}', classesInvalidas: [] as string[] }))
+
 const adapter = () =>
   landingServer<LandingDocument>({
     store: {
@@ -65,7 +67,7 @@ const adapter = () =>
     },
     ...landingEditorContentOptions(testModel()),
     publisherNames: async (ids) => new Map(ids.map((id) => [id, `Pessoa ${id}`])),
-    editor: { model: testModel(), drafts, abilities: async () => abilities },
+    editor: { model: testModel(), drafts, abilities: async () => abilities, css: { compile: (doc) => cssCompile(doc) } },
   })
 
 const call = async (method: string, routePath: string, body?: unknown) => {
@@ -84,6 +86,7 @@ beforeEach(() => {
   draft = null
   writes.length = 0
   abilities = { ver: true, editar: true, ia: true, publicar: true }
+  cssCompile = vi.fn(async (_doc: LandingDocument) => ({ hash: 'h1', css: '.pt-400{}', classesInvalidas: [] as string[] }))
 })
 
 describe('rascunho', () => {
@@ -273,5 +276,59 @@ describe('escopo do CSS', () => {
     expect(scoped).toContain('@layer utilities {\n:where([data-landing-slot]) {\n  .flex { display: flex; }')
     expect(scoped.trim().endsWith('}\n}')).toBe(true)
     expect(scopeUtilities('.a{}', 'x')).toBe('.a{}')
+  })
+})
+
+describe('publicação do rascunho', () => {
+  const ready = async () => {
+    await call('GET', 'landing/draft')
+    await patch([{ op: 'set-field', bloco: 'inicio-titulo', campo: 'texto', valor: 'Publicável' }])
+  }
+
+  it('publica o rascunho GRAVADO (com o CSS), registra no histórico e avisa o editor', async () => {
+    await ready()
+    const result = await call('POST', 'landing/publish', { revisao: draft!.revisao, notas: 'Primeira' })
+    expect(result).toMatchObject({ status: 201, body: { data: { versao: 1 } } })
+    expect(versions[0]).toMatchObject({ versao: 1, notas: 'Primeira', css: '.pt-400{}', cssHash: 'h1' })
+    expect((versions[0].conteudo as LandingDocument).secoes[1].blocos[0].conteudo.texto).toBe('Publicável')
+    expect(draft!.baseVersao).toBe(1)
+    expect(draft!.historico.at(-1)).toMatchObject({ acao: 'publicar' })
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ entidade: 'LandingPage', acao: 'PUBLICAR', depois: expect.objectContaining({ resumo: '1 seção alterada' }) }))
+    expect(mocks.trigger).toHaveBeenCalledWith('presence-integration-landing-editor', 'landing-draft-published', expect.objectContaining({ versao: 1 }))
+  })
+
+  it('revisão revisada diferente da gravada: 409 e nada publicado', async () => {
+    await ready()
+    const result = await call('POST', 'landing/publish', { revisao: draft!.revisao - 1, notas: '' })
+    expect(result).toMatchObject({ status: 409, body: { code: 'DRAFT_CHANGED' } })
+    expect(versions).toEqual([])
+  })
+
+  it('igual à vigente: 400; falha no CSS: 422 — nos dois, nada publicado nem auditado', async () => {
+    await call('GET', 'landing/draft')
+    expect((await call('POST', 'landing/publish', { revisao: draft!.revisao, notas: '' })).status).toBe(400)
+    await patch([{ op: 'set-field', bloco: 'inicio-titulo', campo: 'texto', valor: 'Outro' }])
+    mocks.audit.mockClear()
+    mocks.trigger.mockClear()
+    cssCompile.mockRejectedValueOnce(new Error('tailwind'))
+    expect(await call('POST', 'landing/publish', { revisao: draft!.revisao, notas: '' })).toMatchObject({ status: 422, body: { code: 'CSS_FAILED' } })
+    expect(versions).toEqual([])
+    expect(mocks.audit).not.toHaveBeenCalled()
+    expect(mocks.trigger).not.toHaveBeenCalled()
+  })
+
+  it('slot gravado com HTML proibido não chega ao ar', async () => {
+    await call('GET', 'landing/draft')
+    const doc = structuredClone(factory())
+    doc.secoes[1].blocos.push({ ...structuredClone(doc.secoes[1].blocos[1]), id: 'slot-x', tipo: 'slot', conteudo: { nome: 's', html: '<p onclick="x()">oi</p>' } })
+    draft = { ...draft!, documento: doc }
+    expect((await call('POST', 'landing/publish', { revisao: draft.revisao, notas: '' })).status).toBe(422)
+    expect(versions).toEqual([])
+  })
+
+  it('sem publicar: 403', async () => {
+    await ready()
+    abilities = { ver: true, editar: true, ia: true, publicar: false }
+    expect((await call('POST', 'landing/publish', { revisao: draft!.revisao, notas: '' })).status).toBe(403)
   })
 })

@@ -14,6 +14,7 @@ import { EditorOverlay, type LandingHover } from "./Overlay"
 import { PreviewFrame } from "./PreviewFrame"
 import { DiscardDialog, PublishDialog } from "./PublishDialog"
 import { SidePanel } from "./SidePanel"
+import { SpacingHandles } from "./SpacingHandles"
 import { Toolbar } from "./Toolbar"
 
 /**
@@ -196,6 +197,7 @@ function EditorLayout() {
                             <LandingDocumentView model={editor.model} view={editor.options.view} document={editor.doc} context={editor.previewContext} />
                         </LandingEditorBridgeContext.Provider>
                         <EditorOverlay rects={rects} hover={hover} scale={scale} onOpenMenu={openMenu} />
+                        <SpacingHandles rects={rects} scale={scale} />
                     </PreviewFrame>
                     {!frameDoc && (
                         <div className="absolute inset-0 bg-background">

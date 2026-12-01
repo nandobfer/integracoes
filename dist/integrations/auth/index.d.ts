@@ -1,6 +1,11 @@
 import { type IntegrationDefinition } from "../../core/definition";
+import { type InviteValues } from "./invite-shared";
 import { type PasswordResetValues } from "./password-reset-shared";
+import { type SignupEmailValues } from "./signup-email-shared";
+export * from "./email-layout";
+export * from "./invite-shared";
 export * from "./password-reset-shared";
+export * from "./signup-email-shared";
 /**
  * Integração "Autenticação" (subpath `/auth`) — parte PURA: a definição (métodos de entrada, credenciais OAuth do Google,
  * duração da sessão e "Esqueci minha senha"), as abas do editor e a regra dos métodos efetivos. O login (Auth.js ou
@@ -23,11 +28,17 @@ export declare const AUTH_TABS: readonly [{
 }, {
     readonly id: "recuperacao";
     readonly label: "Esqueci minha senha";
+}, {
+    readonly id: "convite";
+    readonly label: "Convite por e-mail";
+}, {
+    readonly id: "confirmacao";
+    readonly label: "Confirmação de cadastro";
 }];
 export type AuthTab = (typeof AUTH_TABS)[number]["id"];
 /** Campos (públicos e privados) de cada aba. Cada campo da definição fica em exatamente uma aba. */
 export declare const AUTH_TAB_FIELDS: Readonly<Record<AuthTab, readonly string[]>>;
-export interface AuthValues extends Partial<PasswordResetValues> {
+export interface AuthValues extends Partial<PasswordResetValues>, Partial<InviteValues>, Partial<SignupEmailValues> {
     emailPasswordEnabled: boolean;
     googleEnabled: boolean;
     clientId?: string;

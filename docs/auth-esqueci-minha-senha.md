@@ -10,6 +10,7 @@ endereço da página de nova senha; Auth.js (ou outro login) e a sessão continu
 | `geral` | **Provedores de entrada** com um interruptor por provedor (`emailPasswordEnabled`, `googleEnabled`) e o card **Sessão** (`sessionMaxAgeDays`, `sessionUpdateAgeDays`). Sem o Google utilizável, e-mail e senha fica travado ligado, com o motivo |
 | `google` | Client ID, Client secret e o **redirecionamento autorizado** (`<origem>/api/auth/callback/google`, com copiar) |
 | `recuperacao` | Cards **Recuperação**, **Limites**, **E-mail** e **Textos das telas**, e o aviso quando o fluxo fica indisponível |
+| `convite`, `confirmacao` | Convite por e-mail e Confirmação de cadastro (0.22.0): ver `auth-convite-e-confirmacao.md` |
 
 `AUTH_TABS` e `AUTH_TAB_FIELDS` (definição pura) dizem que campo fica em que aba; as chaves de sempre não mudaram. Os
 destaques dos guias do app: `auth.provedores`, `auth.sessao`, `auth.google` e `auth.recuperacao`.

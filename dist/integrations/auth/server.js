@@ -1,11 +1,23 @@
 import { defineIntegrationServer } from "../../server/adapter.js";
+import { okResponse, route } from "../../server/services.js";
 import { getIntegrationConfig } from "../../server/config.js";
 import { describeFetchError, fail, IntegrationTestError, stepSignal, warnResult } from "../../server/tester.js";
 import { getSmtpConfig } from "../smtp/mailer.js";
 import { AUTH_GOOGLE_CALLBACK_PATH, AUTH_INTEGRATION_ID, effectiveSignInMethods } from "./index.js";
+import { configureAuthEmails, currentEmailBrand, smtpConfigured as authSmtpConfigured } from "./auth-emails.js";
+import { AUTH_EMAILS_ROUTE_BASE } from "./email-layout.js";
+import { INVITE_ROUTES, configureInvite, isInviteConfigured } from "./invite.js";
+import { describeInviteValidity, inviteAvailability, INVITE_UNAVAILABLE_REASONS, resolveInviteValues } from "./invite-shared.js";
 import { PASSWORD_RESET_ROUTES, configurePasswordReset } from "./password-reset.js";
 import { describeValidity, passwordResetAvailability, PASSWORD_RESET_UNAVAILABLE_REASONS, resolvePasswordResetValues } from "./password-reset-shared.js";
+import { configureSignupEmail, isSignupEmailConfigured } from "./signup-email.js";
+import { resolveSignupEmailValues, signupEmailAvailability, SIGNUP_EMAIL_UNAVAILABLE_REASONS } from "./signup-email-shared.js";
 export * from "./password-reset.js";
+export * from "./invite.js";
+export * from "./signup-email.js";
+export { configureAuthEmails, currentEmailBrand } from "./auth-emails.js";
+export { AuthInvite, INVITE_RETENTION_SECONDS } from "./invite-model.js";
+export { mongooseInviteStore } from "./invite-store.js";
 export { AuthPasswordReset, PASSWORD_RESET_RETENTION_SECONDS } from "./password-reset-model.js";
 export { mongoosePasswordResetStore } from "./password-reset-store.js";
 /**
@@ -28,18 +40,44 @@ export const testAuth = async ({ emit, signal }) => {
     if (config.sessionUpdateAgeDays > config.sessionMaxAgeDays)
         fail("A renovação da sessão não pode ser maior que a duração da sessão");
     emit("success", "Durações da sessão válidas");
+    const smtpConfigured = await getSmtpConfig()
+        .then((smtp) => !smtp.mock)
+        .catch(() => false);
     const reset = resolvePasswordResetValues(config);
     if (!reset.passwordResetEnabled)
         emit("info", "Esqueci minha senha: desligado");
     else {
-        const smtpConfigured = await getSmtpConfig()
-            .then((smtp) => !smtp.mock)
-            .catch(() => false);
         const availability = passwordResetAvailability({ enabled: true, emailPasswordEnabled: methods.emailPassword, smtpConfigured });
         if (availability.reason)
             emit("warn", `Esqueci minha senha indisponível: ${PASSWORD_RESET_UNAVAILABLE_REASONS[availability.reason]}`);
         else
             emit("success", `Esqueci minha senha: link válido por ${describeValidity(reset.passwordResetTtlMinutes)}, enviado pelo SMTP`);
+    }
+    const invite = resolveInviteValues(config);
+    if (!isInviteConfigured()) {
+        // App sem convite: nada a conferir.
+    }
+    else if (!invite.inviteEnabled)
+        emit("info", "Convite por e-mail: desligado");
+    else {
+        const availability = inviteAvailability({ enabled: true, emailPasswordEnabled: methods.emailPassword, smtpConfigured });
+        if (availability.reason)
+            emit("warn", `Convite por e-mail indisponível: ${INVITE_UNAVAILABLE_REASONS[availability.reason]}`);
+        else
+            emit("success", `Convite por e-mail: link válido por ${describeInviteValidity(invite.inviteTtlHours)}, enviado pelo SMTP`);
+    }
+    const signup = resolveSignupEmailValues(config);
+    if (!isSignupEmailConfigured()) {
+        // App sem confirmação de cadastro: nada a conferir.
+    }
+    else if (!signup.signupEmailEnabled)
+        emit("info", "Confirmação de cadastro: desligada");
+    else {
+        const availability = signupEmailAvailability({ enabled: true, smtpConfigured });
+        if (availability.reason)
+            emit("warn", `Confirmação de cadastro indisponível: ${SIGNUP_EMAIL_UNAVAILABLE_REASONS[availability.reason]}`);
+        else
+            emit("success", "Confirmação de cadastro: enviada pelo SMTP a cada conta nova");
     }
     if (config.googleEnabled === false)
         return warnResult("Entrar com Google desligado: só e-mail e senha");
@@ -86,8 +124,20 @@ export const testAuth = async ({ emit, signal }) => {
     emit("info", `Confirme no console do Google o redirecionamento autorizado: <URL do app>${AUTH_GOOGLE_CALLBACK_PATH}`);
     return "Métodos de entrada e credenciais OAuth do Google válidos";
 };
+/** Rotas das abas de e-mail do editor (quem vê a Autenticação): SMTP, marca e o que o app ligou. */
+export const AUTH_EMAILS_ROUTES = [
+    route("GET", `${AUTH_EMAILS_ROUTE_BASE}/status`, async () => okResponse({ smtpConfigured: await authSmtpConfigured(), brand: await currentEmailBrand(), inviteConfigured: isInviteConfigured(), signupEmailConfigured: isSignupEmailConfigured() }), { action: "view" }),
+];
 export function authServer(extension = {}) {
-    const { passwordReset, ...rest } = extension;
+    const { passwordReset, invite, signupEmail, emails, ...rest } = extension;
     configurePasswordReset(passwordReset ?? null);
-    return defineIntegrationServer({ id: AUTH_INTEGRATION_ID, tester: testAuth, ...rest, routes: [...(passwordReset ? PASSWORD_RESET_ROUTES : []), ...(rest.routes ?? [])] });
+    configureInvite(invite ?? null);
+    configureSignupEmail(signupEmail ?? null);
+    configureAuthEmails(emails ?? null);
+    return defineIntegrationServer({
+        id: AUTH_INTEGRATION_ID,
+        tester: testAuth,
+        ...rest,
+        routes: [...(passwordReset ? PASSWORD_RESET_ROUTES : []), ...(invite ? INVITE_ROUTES : []), ...(invite || signupEmail ? AUTH_EMAILS_ROUTES : []), ...(rest.routes ?? [])],
+    });
 }

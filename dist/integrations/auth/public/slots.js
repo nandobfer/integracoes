@@ -31,8 +31,12 @@ const fetchApi = {
 };
 /** Chama uma rota do fluxo e normaliza a resposta (`{ success, data }`) e o erro (axios ou `fetch`). */
 export async function postPasswordReset(api, action, body) {
+    return postAuthAction(api, PASSWORD_RESET_ROUTE_BASE, action, body);
+}
+/** Chama uma rota pública da Autenticação (`/integrations/<base>/<ação>`) e normaliza a resposta e o erro. */
+export async function postAuthAction(api, base, action, body) {
     try {
-        const res = await (api ?? fetchApi).post(`/integrations/${PASSWORD_RESET_ROUTE_BASE}/${action}`, body);
+        const res = await (api ?? fetchApi).post(`/integrations/${base}/${action}`, body);
         return { ok: true, data: res.data.data };
     }
     catch (error) {

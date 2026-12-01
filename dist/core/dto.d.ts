@@ -1,8 +1,13 @@
 import type { IntegrationDefinition } from "./definition";
 import type { IntegrationSource, PublicFieldValue } from "./fields";
 import type { IntegrationLogLevel, IntegrationLogLine } from "./log-format";
-/** `warn`: acessível com restrição (ex.: fonte em manutenção programada) — não é defeito. */
-export type IntegrationHealthStatus = "ok" | "warn" | "error" | "unknown";
+/**
+ * `warn`: acessível com restrição (ex.: fonte em manutenção programada) — não é defeito. `untested`: a integração não
+ * tem teste de conexão (estado neutro, nunca falha); calculado na leitura, nunca gravado.
+ */
+export type IntegrationHealthStatus = "ok" | "warn" | "error" | "unknown" | "untested";
+/** Frase do estado sem teste de conexão (lista, detalhe e resposta do "Testar conexão"). */
+export declare const INTEGRATION_UNTESTED_MESSAGE = "Esta integra\u00E7\u00E3o n\u00E3o tem teste de conex\u00E3o";
 export interface IntegrationHealthDto {
     status: IntegrationHealthStatus;
     latencyMs?: number;
@@ -51,6 +56,8 @@ export interface IntegrationListItemDto {
     configured: boolean;
     /** Ações liberadas a quem pediu (ex.: testar e ver os logs pela lista). Ausente em respostas antigas: tudo liberado. */
     capabilities?: IntegrationCapabilities;
+    /** A integração tem teste de conexão. Ausente em respostas antigas: tem. */
+    testable?: boolean;
 }
 export type SecretSource = "db" | "env" | "none";
 export interface IntegrationSecretStateDto {
@@ -91,6 +98,8 @@ export interface IntegrationDetailDto {
     cronStates?: CronJobStateDto[];
     /** Ações liberadas a quem pediu. Ausente em respostas antigas: tudo liberado. */
     capabilities?: IntegrationCapabilities;
+    /** A integração tem teste de conexão. Ausente em respostas antigas: tem. */
+    testable?: boolean;
 }
 /** Resposta de `POST /integrations/[id]/secrets/[key]/reveal`: o valor em texto claro e de onde veio. */
 export interface RevealedSecretDto {

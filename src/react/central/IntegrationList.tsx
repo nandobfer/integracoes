@@ -3,6 +3,7 @@
 import Link from "next/link.js"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { ChevronRight, SearchX } from "lucide-react"
+import { INTEGRATION_UNTESTED_MESSAGE } from "../../core/dto"
 import { EmptyState } from "../feedback/EmptyState"
 import { CadastroHeader } from "../list/CadastroHeader"
 import { CadastroTableCard } from "../list/CadastroTableCard"
@@ -79,6 +80,11 @@ export function IntegrationList({ parentId }: { parentId?: string } = {}) {
                                             <IntegrationIcon icon={integration.icon} />
                                             {integration.name}
                                             <SourceBadge source={integration.source} />
+                                            {integration.testable === false && (
+                                                <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground" title={INTEGRATION_UNTESTED_MESSAGE}>
+                                                    Sem teste de conexão
+                                                </Badge>
+                                            )}
                                             {!integration.configured && (
                                                 <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
                                                     Não configurado
@@ -96,6 +102,7 @@ export function IntegrationList({ parentId }: { parentId?: string } = {}) {
                                     onDebug={() => dialogs.openDebug(integration.id)}
                                     canTest={integration.capabilities?.test ?? true}
                                     canLogs={integration.capabilities?.logs ?? true}
+                                    testable={integration.testable ?? true}
                                 />
                             </motion.li>
                         ))}

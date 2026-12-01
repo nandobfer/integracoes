@@ -374,6 +374,39 @@ export function landingAiSettingsRoutes(): IntegrationRoute[] {
     ]
 }
 
+/**
+ * Teste do hub "Agentes" para os agentes da landing (`aiServerAdapters({ agentsTester })`): para o Designer de bloco e o
+ * Designer da página, confere se está ligado, se o provedor e o modelo estão escolhidos, se o provedor responde agora e
+ * se o modelo, a variante e as reservas existem no catálogo dele. Verde com todos os ligados disponíveis, amarelo com
+ * parte (ou nenhum ligado), vermelho com nenhum ligado disponível. Lê a configuração na hora do teste.
+ */
+export function landingAiAgentsTester(): IntegrationTester {
+    return async (context) => {
+        const { aiAgentsTester, agentAvailability, assertAgentCatalog } = await import("../ia/agents/server")
+        const checks = async () => {
+            const ai = configured?.editor?.ai
+            if (!ai) return []
+            return Promise.all(
+                (["bloco", "pagina"] as const).map(async (kind) => {
+                    const { settings } = await ai.loadSettings(kind)
+                    const label = LANDING_AI_AGENTS[kind].label
+                    const providerSettings = { ...settings, provider: settings.provider as Parameters<typeof agentAvailability>[0]["provider"] }
+                    let availability = await agentAvailability(providerSettings, label)
+                    if (settings.enabled && availability.available) {
+                        try {
+                            await assertAgentCatalog(providerSettings, settings.fallbacks)
+                        } catch (error) {
+                            availability = { available: false, reason: error instanceof Error ? error.message : "Modelo indisponível no provedor" }
+                        }
+                    }
+                    return { label, enabled: settings.enabled, availability }
+                }),
+            )
+        }
+        return aiAgentsTester(checks)(context)
+    }
+}
+
 /** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
 export async function releaseExpiredLandingEditorLocks(): Promise<string[]> {
     if (!configured?.editor?.locks) return []

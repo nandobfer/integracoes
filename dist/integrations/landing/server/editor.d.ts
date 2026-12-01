@@ -94,4 +94,9 @@ export declare function resetLandingDraft(deps: LandingEditorDeps, input: {
 }, actor: IntegrationsActor): Promise<LandingDraftDto>;
 /** Depois de publicar: o rascunho continua o mesmo, com a nova versão como base e a publicação no histórico. */
 export declare function markDraftPublished(deps: LandingEditorDeps, versao: number, resumo: string, actor: IntegrationsActor): Promise<void>;
+/**
+ * Registra no histórico do rascunho algo que não muda o documento (ex.: o desfecho de um pedido à IA). A `revisao` não
+ * muda: quem está editando não recebe 409 por causa disso. Sem rascunho ainda, nada é registrado.
+ */
+export declare function appendLandingHistory(deps: LandingEditorDeps, entry: Omit<StoredLandingHistoryEntry, "em">): Promise<void>;
 export declare function landingDraftSummary(deps: LandingEditorDeps, actorId: string): Promise<LandingDraftSummaryDto>;

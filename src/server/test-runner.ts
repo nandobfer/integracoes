@@ -1,7 +1,7 @@
 import { persistence } from "./persistence"
 import { integrationDebugChannel, INTEGRATION_STATUS_EVENT, isActivatable } from "../core/definition"
 import type { IntegrationLogLevel } from "../core/log-format"
-import type { IntegrationHealthDto, IntegrationStatusEvent } from "../core/dto"
+import { INTEGRATION_UNTESTED_MESSAGE, type IntegrationHealthDto, type IntegrationStatusEvent } from "../core/dto"
 import { getIntegrationConfig } from "./config"
 import { integrationDebug } from "./debug"
 import { activeRegistry, getDefinition, serverAdapterFor } from "./registry-runtime"
@@ -19,6 +19,8 @@ export interface IntegrationTestResult {
     warn?: boolean
     latencyMs: number
     message: string
+    /** A integração não tem teste de conexão: nada foi testado nem gravado (estado neutro, não é falha). */
+    untested?: boolean
 }
 
 interface RunOptions {
@@ -31,13 +33,9 @@ interface RunOptions {
     testers?: Partial<Record<string, IntegrationTester>>
 }
 
-const noTester: IntegrationTester = async () => {
-    throw new Error("Integração sem teste de conexão")
-}
-
-async function testerFor(id: string): Promise<IntegrationTester> {
+async function testerFor(id: string): Promise<IntegrationTester | null> {
     const def = await getDefinition(id)
-    return (def && serverAdapterFor(def)?.tester) || noTester
+    return (def && serverAdapterFor(def)?.tester) || null
 }
 
 /**
@@ -50,6 +48,11 @@ async function testerFor(id: string): Promise<IntegrationTester> {
 export async function runIntegrationTest(id: string, options: RunOptions): Promise<IntegrationTestResult> {
     const tester = options.testers?.[id] ?? (await testerFor(id))
     const dbg = integrationDebug(id)
+    // Sem teste de conexão: não marca andamento nem grava status (a falta de teste não é falha).
+    if (!tester) {
+        options.emit?.("info", INTEGRATION_UNTESTED_MESSAGE)
+        return { ok: false, untested: true, latencyMs: 0, message: INTEGRATION_UNTESTED_MESSAGE }
+    }
     const startedAt = Date.now()
     const signal = AbortSignal.any([AbortSignal.timeout(INTEGRATION_TEST_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])])
 
@@ -150,10 +153,11 @@ async function publishStatus(event: IntegrationStatusEvent) {
     }
 }
 
-/** Integrações ativáveis (campo público `active`) desativadas ficam fora do teste periódico. */
-async function healthCheckQueue(): Promise<string[]> {
+/** Integrações ativáveis (campo público `active`) desativadas e as sem teste de conexão ficam fora do teste periódico. */
+async function healthCheckQueue(testers: RunOptions["testers"] = {}): Promise<string[]> {
     const ids: string[] = []
     for (const def of (await activeRegistry()).all()) {
+        if (!testers?.[def.id] && !serverAdapterFor(def)?.tester) continue
         if (isActivatable(def)) {
             const values = (await getIntegrationConfig(def.id).catch(() => null)) as Record<string, unknown> | null
             if (values?.active !== true) continue
@@ -168,7 +172,7 @@ async function healthCheckQueue(): Promise<string[]> {
  * falha é repetida uma vez antes de gravar o status vermelho (falha passageira não bloqueia nada).
  */
 export async function runAllIntegrationHealthChecks(concurrency = 3, options: Pick<RunOptions, "testers"> = {}): Promise<Record<string, IntegrationTestResult>> {
-    const queue = await healthCheckQueue()
+    const queue = await healthCheckQueue(options.testers)
     const results: Record<string, IntegrationTestResult> = {}
     async function worker() {
         for (let id = queue.shift(); id; id = queue.shift()) {

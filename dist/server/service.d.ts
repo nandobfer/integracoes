@@ -3,7 +3,7 @@ import { type IntegrationDefinition } from "../core/definition";
 import type { CronJobConfig } from "../core/crons";
 import type { IntegrationLogLine } from "../core/log-format";
 import type { IntegrationUpdateInput } from "../core/schemas";
-import type { CronJobStateDto, IntegrationCapabilities, IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto, RevealedSecretDto } from "../core/dto";
+import { type CronJobStateDto, type IntegrationCapabilities, type IntegrationDetailDto, type IntegrationHealthDto, type IntegrationListItemDto, type RevealedSecretDto } from "../core/dto";
 import { type IntegrationPermissionCheck } from "./runtime";
 export declare const INTEGRATION_AUDIT_ENTITY = "Integracao";
 export declare class IntegrationUpdateError extends Error {
@@ -16,6 +16,10 @@ export declare class IntegrationUpdateError extends Error {
  */
 export declare const RUNNING_STALE_MS = 75000;
 export declare function toHealth(status: StoredIntegrationStatus | null | undefined, now?: number): IntegrationHealthDto;
+/** A integração tem teste de conexão (o adaptador de servidor dela declara `tester`). */
+export declare function isIntegrationTestable(def: Pick<IntegrationDefinition, "id" | "kind">): boolean;
+/** Saúde exibida: sem teste de conexão, sempre o estado neutro (um `error` antigo gravado não vale mais). */
+export declare function healthOf(def: Pick<IntegrationDefinition, "id" | "kind">, status: StoredIntegrationStatus | null | undefined, now?: number): IntegrationHealthDto;
 /** Ações liberadas na integração (sem verificador do app, tudo liberado). */
 export declare function capabilitiesOf(def: IntegrationDefinition, check?: IntegrationPermissionCheck): IntegrationCapabilities;
 /** Lista das integrações; com o verificador do app, só as que quem pediu pode ver. */

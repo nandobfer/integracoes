@@ -19,6 +19,8 @@ export const useLandingAiContext = () => useContext(LandingAiContext)
 export interface BlockAiTarget {
     blockId: string
     point: { x: number; y: number }
+    /** Pedido já preenchido ("Tentar de novo" depois de um erro). */
+    pedido?: string
 }
 
 /**
@@ -32,6 +34,12 @@ export function BlockAiPopover({ target, onClose }: { target: BlockAiTarget | nu
     const [pedido, setPedido] = useState("")
     const [anexos, setAnexos] = useState<LandingAttachment[]>([])
     const [error, setError] = useState<string | null>(null)
+    // Novo alvo com pedido ("Tentar de novo"): o campo abre preenchido.
+    const [seen, setSeen] = useState(target)
+    if (target !== seen) {
+        setSeen(target)
+        if (target?.pedido) setPedido(target.pedido)
+    }
     const availability = ai?.data?.bloco
     const blocked = !availability?.disponivel ? (availability?.motivo ?? "Carregando os agentes…") : ai?.blockProposal && isWorking(ai.blockProposal) ? "A IA já está trabalhando em outro pedido seu. Aguarde ou descarte." : null
     const close = () => {

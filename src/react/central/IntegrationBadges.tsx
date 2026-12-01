@@ -12,7 +12,12 @@ const STATUS_STYLE = {
     warn: { dot: "bg-amber-500", ring: "bg-amber-500/40", label: "Disponível com restrição" },
     error: { dot: "bg-red-500", ring: "bg-red-500/40", label: "Falha na conexão" },
     unknown: { dot: "bg-slate-400", ring: "bg-slate-400/30", label: "Ainda não verificado" },
+    // Neutro e vazado: a falta de teste de conexão não é falha nem "ainda não verificado".
+    untested: { dot: "border-2 border-muted-foreground/60 bg-transparent", ring: "", label: "Sem teste de conexão" },
 } as const
+
+/** Estados sem pulso (nada foi verificado). */
+const STILL_STATUSES = new Set(["unknown", "untested"])
 
 export const CHECKING_LABEL = "Verificando conexão..."
 
@@ -51,7 +56,7 @@ export function IntegrationStatusDot({ health }: { health: IntegrationHealthDto 
             <Tooltip>
                 <TooltipTrigger asChild>
                     <span className="relative inline-flex h-3 w-3" aria-label={style.label} data-status={health.status} tabIndex={0}>
-                        {health.status !== "unknown" && (
+                        {!STILL_STATUSES.has(health.status) && (
                             <motion.span
                                 className={cn("absolute inline-flex h-full w-full rounded-full", style.ring)}
                                 initial={{ scale: 1, opacity: 0.7 }}

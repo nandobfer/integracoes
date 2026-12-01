@@ -20,8 +20,8 @@ import {
     type LandingAiProposalItem,
     type LandingAiProposalStatus,
 } from "../editor-contract"
-import { assertModelReadsFiles, blockAnswerSchema, blockDesignerInstructions, blockDesignerPrompt, defaultLandingAiGenerate, pageAnswerSchema, pageDesignerInstructions, pageDesignerPrompt, parseJsonAnswer, type LandingAiFile, type LandingAiGenerate } from "./ai-generate"
-import { getLandingDraft, patchLandingDraft, publishEditorEvent, type LandingEditorDeps } from "./editor"
+import { assertModelReadsFiles, blockAnswerSchema, blockDesignerInstructions, blockDesignerPrompt, blockDesignerRepairPrompt, defaultLandingAiGenerate, pageAnswerSchema, pageDesignerInstructions, pageDesignerPrompt, parseJsonAnswer, type LandingAiFile, type LandingAiGenerate } from "./ai-generate"
+import { appendLandingHistory, getLandingDraft, patchLandingDraft, publishEditorEvent, type LandingEditorDeps } from "./editor"
 import { activeLocks, isLockExpired, lockedMessage, lockExpiry } from "./locks"
 import { LANDING_LOCK_HEARTBEAT_MS } from "../editor-contract"
 import { sanitizeSlotHtml, slotRefusalMessage } from "./sanitize"
@@ -122,6 +122,8 @@ export interface LandingAiOptions {
 }
 
 const FINAL: LandingAiProposalStatus[] = ["aplicada", "descartada", "cancelada", "desfeita", "erro"]
+const WORKING: LandingAiProposalStatus[] = ["planejando", "aguardando", "gerando"]
+export const LANDING_AI_INTERRUPTED_MESSAGE = "A geração foi interrompida (o servidor reiniciou ou a conexão caiu). Tente de novo."
 const CONCURRENCY = 3
 const running = new Map<string, AbortController>()
 
@@ -236,12 +238,27 @@ async function loadFiles(deps: LandingEditorDeps, ids: readonly string[]): Promi
 
 // ── Designer de bloco ─────────────────────────────────────────────────────────
 
-/** Valida a resposta do Designer de bloco: mesmo id, tipo igual (ou slot), schema e sanitizador. */
+/** Chaves de topo que a IA pode mudar num bloco (`id` e `origem` são do editor; o resto da resposta é ignorado). */
+const DESIGNED_BLOCK_KEYS = ["tipo", "conteudo", "estilo", "espacamento", "colunas", "movimento"] as const
+
+/** Recusas da validação que valem uma rodada de correção do agente (a recusa explicada pela IA não entra). */
+const REPAIRABLE = new Set(["AI_INVALID_ANSWER", "AI_TYPE_CHANGED", "AI_NOT_ALLOWED", "AI_INVALID_BLOCK", "AI_SLOT_REFUSED"])
+
+/**
+ * Valida a resposta do Designer de bloco: mesmo id, tipo igual (ou slot), schema e sanitizador. Só as chaves de topo de
+ * um bloco são lidas da resposta: uma chave a mais (ex.: `secao`, copiada do contexto do pedido) fica de fora, com log;
+ * o conteúdo continua passando pelo schema estrito.
+ */
 export function validateDesignedBlock(deps: LandingEditorDeps, doc: LandingDocument, current: LandingBlock, answer: unknown): { block: LandingBlock } | { recusa: string; alternativa: string | null } {
     const parsed = blockAnswerSchema.safeParse(answer)
     if (!parsed.success) throw new DomainError(502, "A IA não devolveu uma resposta no formato esperado. Tente de novo.", "AI_INVALID_ANSWER")
     if ("recusa" in parsed.data) return { recusa: parsed.data.recusa, alternativa: parsed.data.alternativa ?? null }
-    const proposed = { ...current, ...parsed.data.bloco, id: current.id, origem: "ia" } as LandingBlock
+    const raw = parsed.data.bloco
+    const known = new Set<string>([...DESIGNED_BLOCK_KEYS, "id", "origem"])
+    const ignored = Object.keys(raw).filter((key) => !known.has(key))
+    if (ignored.length) log(deps).info({ bloco: current.id, ignoradas: ignored }, "[landing] Chaves fora do bloco ignoradas na resposta do Designer de bloco")
+    const picked = Object.fromEntries(DESIGNED_BLOCK_KEYS.filter((key) => key in raw).map((key) => [key, raw[key]]))
+    const proposed = { ...current, ...picked, id: current.id, origem: "ia" } as LandingBlock
     if (proposed.tipo !== current.tipo && proposed.tipo !== LANDING_SLOT_TYPE) throw new DomainError(422, "A IA tentou trocar o tipo do elemento; a proposta foi recusada. Tente reformular o pedido.", "AI_TYPE_CHANGED")
     const found = findBlock(doc, current.id)
     if (found && !blockAllowedIn(deps.editor.model, found.section.tipo, proposed.tipo) && proposed.tipo !== current.tipo) throw new DomainError(422, "O elemento proposto não cabe nesta seção.", "AI_NOT_ALLOWED")
@@ -254,19 +271,32 @@ export function validateDesignedBlock(deps: LandingEditorDeps, doc: LandingDocum
     return { block: schema.data }
 }
 
+/**
+ * Gera e valida o bloco. Se a validação recusar a resposta (formato, tipo, schema ou sanitizador), o agente recebe o
+ * motivo e a própria resposta e tem UMA rodada para corrigir; recusando de novo, o erro sobe com a frase do motivo.
+ */
 async function designBlock(deps: LandingEditorDeps, input: { doc: LandingDocument; block: LandingBlock; pedido: string; files: { binary: LandingAiFile[]; text: { nome: string; texto: string }[] }; signal: AbortSignal; subject: string }) {
     const options = ai(deps)
     const { settings } = await options.loadSettings("bloco")
-    const text = await (options.generate ?? defaultLandingAiGenerate)({
+    const generate = options.generate ?? defaultLandingAiGenerate
+    const base = {
         agentKey: LANDING_AI_AGENTS.bloco.key,
         settings,
         instructions: blockDesignerInstructions(settings.instrucoes, options.contexto ?? null),
-        prompt: blockDesignerPrompt({ model: deps.editor.model, doc: input.doc, block: input.block, pedido: input.pedido, textFiles: input.files.text }),
         files: input.files.binary,
         signal: input.signal,
         subject: input.subject,
-    })
-    return validateDesignedBlock(deps, input.doc, input.block, parseJsonAnswer(text))
+    }
+    const prompt = blockDesignerPrompt({ model: deps.editor.model, doc: input.doc, block: input.block, pedido: input.pedido, textFiles: input.files.text })
+    const text = await generate({ ...base, prompt })
+    try {
+        return validateDesignedBlock(deps, input.doc, input.block, parseJsonAnswer(text))
+    } catch (error) {
+        if (!(error instanceof DomainError) || !error.code || !REPAIRABLE.has(error.code) || input.signal.aborted) throw error
+        log(deps).info({ bloco: input.block.id, code: error.code }, "[landing] Resposta do Designer de bloco recusada; pedindo a correção")
+        const retry = await generate({ ...base, prompt: blockDesignerRepairPrompt(prompt, text, error.message) })
+        return validateDesignedBlock(deps, input.doc, input.block, parseJsonAnswer(retry))
+    }
 }
 
 /**
@@ -331,13 +361,31 @@ function start(deps: LandingEditorDeps, proposal: StoredLandingAiProposal, work:
             if (controller.signal.aborted) return
             const message = error instanceof DomainError ? error.message : "A IA não conseguiu concluir o pedido. Tente de novo."
             log(deps).warn({ err: error, proposta: proposal.id }, "[landing] Falha no agente de IA")
-            await update(deps, proposal.id, { status: "erro", mensagem: message }).catch(() => undefined)
-            await unlockAi(deps, proposal).catch(() => undefined)
+            await failProposal(deps, proposal, message, "falhou")
         })
         .finally(() => {
             if (beat) clearInterval(beat)
             running.delete(proposal.id)
         })
+}
+
+const agentLabel = (proposal: Pick<StoredLandingAiProposal, "tipo">) => LANDING_AI_AGENTS[proposal.tipo].label
+const targetOf = (proposal: Pick<StoredLandingAiProposal, "tipo" | "itens">) => (proposal.tipo === "bloco" && proposal.itens[0] ? ` em ${proposal.itens[0].rotulo}` : "")
+
+/** Pedido e desfecho no histórico do rascunho (diagnóstico); falha aqui nunca derruba o pedido. */
+async function recordOutcome(deps: LandingEditorDeps, proposal: Pick<StoredLandingAiProposal, "por" | "pedido">, descricao: string): Promise<void> {
+    await appendLandingHistory(deps, { por: proposal.por, acao: "ia", descricao: descricao.slice(0, 500), pedido: proposal.pedido }).catch((error: unknown) => log(deps).warn({ err: error }, "[landing] Falha ao registrar o desfecho da IA no histórico"))
+}
+
+/**
+ * Desfecho com erro: a proposta fica em `erro` com a frase do motivo (o editor mostra e oferece tentar de novo), as
+ * travas da IA saem e o histórico do rascunho registra o pedido e o motivo.
+ */
+async function failProposal(deps: LandingEditorDeps, proposal: StoredLandingAiProposal, message: string, verb: "falhou" | "interrompido"): Promise<void> {
+    const itens = proposal.tipo === "bloco" ? proposal.itens.map((entry) => (entry.status === "gerando" || entry.status === "pendente" ? { ...entry, status: "erro" as const, erro: message } : entry)) : undefined
+    await update(deps, proposal.id, { status: "erro", mensagem: message, ...(itens ? { itens } : {}) }).catch(() => undefined)
+    await unlockAi(deps, proposal).catch(() => undefined)
+    await recordOutcome(deps, proposal, `${agentLabel(proposal)}: ${verb === "falhou" ? "falhou" : "pedido interrompido"}${targetOf(proposal)}: ${message}`)
 }
 
 /** Espera de teste: resolve quando a proposta termina de gerar (só para testes). */
@@ -392,6 +440,7 @@ export async function requestBlockDesign(deps: LandingEditorDeps, input: { bloco
         const done: LandingAiProposalItem = "block" in result ? { ...proposal.itens[0], status: "pronto", depois: result.block } : { ...proposal.itens[0], status: "recusado", recusa: result.recusa, alternativa: result.alternativa }
         await update(deps, proposal.id, { status: "block" in result ? "pronta" : "erro", itens: [done], mensagem: "block" in result ? null : result.recusa })
         if (!("block" in result)) await unlockAi(deps, proposal)
+        await recordOutcome(deps, proposal, "block" in result ? `Designer de bloco: proposta pronta para ${done.rotulo}` : `Designer de bloco: ${done.rotulo} recusado: ${result.recusa}`)
     })
     return toProposalDto(deps, proposal)
 }
@@ -447,7 +496,10 @@ export async function requestPageDesign(deps: LandingEditorDeps, input: { pedido
         }
         const motion = planMotion(deps, doc, plan.data.movimento)
         await update(deps, proposal.id, { mensagem: plan.data.resposta, itens, status: itens.length ? "aguardando" : "pronta", movimento: motion.movimento, avisos: motion.aviso ? [motion.aviso] : [] })
-        if (!itens.length) return
+        if (!itens.length) {
+            await recordOutcome(deps, proposal, motion.movimento ? "Designer da página: proposta pronta (movimento)" : "Designer da página: nada a mudar")
+            return
+        }
 
         // Espera os elementos existentes ficarem livres (outras pessoas editando).
         const targets = itens.filter((entry) => entry.acao !== "criar").map((entry) => entry.blocoId)
@@ -491,6 +543,9 @@ export async function requestPageDesign(deps: LandingEditorDeps, input: { pedido
         await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker))
         if (signal.aborted) return
         await update(deps, proposal.id, { status: "pronta" })
+        const ready = [...results.values()].filter((entry) => entry.status === "pronto").length
+        const failed = [...results.values()].filter((entry) => entry.status === "erro" || entry.status === "recusado").length
+        await recordOutcome(deps, proposal, `Designer da página: proposta pronta (${ready} elemento(s) pronto(s)${failed ? `, ${failed} com erro ou recusa` : ""})`)
     })
     return toProposalDto(deps, proposal)
 }
@@ -561,6 +616,7 @@ export async function discardLandingProposal(deps: LandingEditorDeps, id: string
     stopKeepAlive(id)
     await update(deps, id, { status: motivo })
     await unlockAi(deps, proposal)
+    if (WORKING.includes(proposal.status)) await recordOutcome(deps, proposal, `${agentLabel(proposal)}: pedido cancelado${targetOf(proposal)}`)
 }
 
 /**
@@ -603,7 +659,19 @@ export async function undoLandingProposal(deps: LandingEditorDeps, id: string, c
 /** Travas da IA vencidas (quem pediu perdeu a conexão): as propostas delas são descartadas. */
 export async function discardProposalsOf(deps: LandingEditorDeps, proposalIds: string[]): Promise<void> {
     if (!deps.editor.ai) return
-    for (const id of new Set(proposalIds)) await discardLandingProposal(deps, id, null).catch(() => undefined)
+    for (const id of new Set(proposalIds)) {
+        try {
+            const proposal = await deps.editor.ai.store.get(id)
+            // Ainda trabalhando sem o sinal do servidor: o processo caiu ou reiniciou no meio. Vira erro visível, não some.
+            if (proposal && WORKING.includes(proposal.status)) {
+                running.get(id)?.abort()
+                stopKeepAlive(id)
+                await failProposal(deps, proposal, LANDING_AI_INTERRUPTED_MESSAGE, "interrompido")
+            } else await discardLandingProposal(deps, id, null)
+        } catch (error) {
+            log(deps).warn({ err: error, proposta: id }, "[landing] Falha ao encerrar a proposta de trava vencida")
+        }
+    }
 }
 
 /** Propostas abertas de QUEM PEDIU (pedido e conteúdo proposto não aparecem para as outras pessoas). */

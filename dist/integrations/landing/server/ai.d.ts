@@ -62,6 +62,7 @@ export interface LandingAiOptions {
     /** Intervalo do sinal das travas da IA enquanto o servidor trabalha (padrão 10 s). */
     lockHeartbeatMs?: number;
 }
+export declare const LANDING_AI_INTERRUPTED_MESSAGE = "A gera\u00E7\u00E3o foi interrompida (o servidor reiniciou ou a conex\u00E3o caiu). Tente de novo.";
 /** Pedidos de fora do navegador (MCP): o servidor mantém o sinal das travas enquanto houver interação recente. */
 export interface LandingAiRequestOptions {
     /** Renova o sinal das travas da proposta (inclusive pronta) enquanto `touchLandingProposal` for chamado dentro deste prazo. */
@@ -77,7 +78,11 @@ export declare function landingAiAvailability(deps: LandingEditorDeps, kind: Lan
     isDefault: boolean;
 }>;
 export declare function saveLandingAiSettings(deps: LandingEditorDeps, kind: LandingAiAgentKind, input: unknown, actor: IntegrationsActor): Promise<void>;
-/** Valida a resposta do Designer de bloco: mesmo id, tipo igual (ou slot), schema e sanitizador. */
+/**
+ * Valida a resposta do Designer de bloco: mesmo id, tipo igual (ou slot), schema e sanitizador. Só as chaves de topo de
+ * um bloco são lidas da resposta: uma chave a mais (ex.: `secao`, copiada do contexto do pedido) fica de fora, com log;
+ * o conteúdo continua passando pelo schema estrito.
+ */
 export declare function validateDesignedBlock(deps: LandingEditorDeps, doc: LandingDocument, current: LandingBlock, answer: unknown): {
     block: LandingBlock;
 } | {

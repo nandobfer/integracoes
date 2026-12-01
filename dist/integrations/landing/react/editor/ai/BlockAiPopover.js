@@ -25,6 +25,13 @@ export function BlockAiPopover({ target, onClose }) {
     const [pedido, setPedido] = useState("");
     const [anexos, setAnexos] = useState([]);
     const [error, setError] = useState(null);
+    // Novo alvo com pedido ("Tentar de novo"): o campo abre preenchido.
+    const [seen, setSeen] = useState(target);
+    if (target !== seen) {
+        setSeen(target);
+        if (target?.pedido)
+            setPedido(target.pedido);
+    }
     const availability = ai?.data?.bloco;
     const blocked = !availability?.disponivel ? (availability?.motivo ?? "Carregando os agentes…") : ai?.blockProposal && isWorking(ai.blockProposal) ? "A IA já está trabalhando em outro pedido seu. Aguarde ou descarte." : null;
     const close = () => {

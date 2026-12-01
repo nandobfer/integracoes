@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.19.0
+
+- **Central, integração sem teste de conexão (MON-11, nandobfer/monnalisa#20):** novo estado neutro `untested`
+  ("Sem teste de conexão", bolinha vazada sem pulso) na lista e no detalhe, calculado na leitura (um `error` antigo
+  gravado deixa de valer); `testable` no DTO da lista e do detalhe; fora da verificação periódica; "Testar conexão"
+  desabilitado com o motivo e, chamado mesmo assim, responde `untested` sem gravar status; filtro "Sem teste" na
+  situação. A falta de teste nunca aparece como falha.
+- **Landing Page, Designer de bloco:** resposta com chave a mais no bloco não derruba mais o pedido (só as chaves do
+  bloco são lidas); uma rodada de correção com o motivo quando a validação recusa; proposta com `erro` volta à lista do
+  editor com "Tentar de novo"/"Fechar" na barra; geração interrompida vira erro visível; pedido e desfecho no
+  histórico do rascunho (`appendLandingHistory`). `landingAiAgentsTester()` para o teste do hub "Agentes".
+
 ## 0.18.0
 
 - **Landing Page, recursos opcionais do kit (MON-9, nandobfer/monnalisa):** `normalizar` no kit e nos tipos de bloco

@@ -227,7 +227,8 @@ export function mongooseLandingFileStore(content: Pick<LandingFileStore, "put" |
     }
 }
 
-const OPEN_STATUSES: LandingAiProposalStatus[] = ["planejando", "aguardando", "gerando", "pronta", "aplicada"]
+/** Propostas que o editor mostra: em andamento, prontas, aplicadas (para desfazer) e com erro (até quem pediu fechar). */
+export const LANDING_AI_OPEN_STATUSES: LandingAiProposalStatus[] = ["planejando", "aguardando", "gerando", "pronta", "aplicada", "erro"]
 const CONVERSATION_MAX = 100
 
 /** Propostas e conversas dos agentes (`landing_ai_proposals`, `landing_ai_conversations`). */
@@ -253,7 +254,7 @@ export function mongooseLandingAiStore(): LandingAiStore {
         async listOpen() {
             await dbConnect()
             const since = new Date(Date.now() - 24 * 60 * 60_000)
-            const docs = await LandingAiProposalModel.find({ status: { $in: OPEN_STATUSES }, atualizadoEm: { $gte: since } }).sort({ criadoEm: -1 }).limit(50).lean<(StoredLandingAiProposal & { _id?: unknown })[]>()
+            const docs = await LandingAiProposalModel.find({ status: { $in: LANDING_AI_OPEN_STATUSES }, atualizadoEm: { $gte: since } }).sort({ criadoEm: -1 }).limit(50).lean<(StoredLandingAiProposal & { _id?: unknown })[]>()
             return docs.map((doc) => strip(doc)!)
         },
         async getConversation(por) {

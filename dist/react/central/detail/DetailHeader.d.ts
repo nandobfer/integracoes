@@ -1,5 +1,5 @@
 import type { IntegrationDef } from "../../../index";
-import type { IntegrationDetailDto } from "../../../core/dto";
+import { type IntegrationDetailDto } from "../../../core/dto";
 interface DetailHeaderProps {
     def: IntegrationDef;
     data: IntegrationDetailDto;

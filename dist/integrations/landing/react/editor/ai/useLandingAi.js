@@ -6,7 +6,7 @@ import { acquireChannel, apiErrorMessage, isRealtimeAvailable, releaseChannel } 
 import { applyLandingOps } from "../../../document/ops.js";
 import { findBlock, findSection } from "../../../document/rules.js";
 import { LANDING_EDITOR_CHANNEL, LANDING_EDITOR_EVENTS } from "../../../editor-contract.js";
-import { landingEditorApi } from "../api.js";
+import { landingEditorApi, landingEditorKeys } from "../api.js";
 /**
  * Estado dos agentes no editor: disponibilidade, propostas abertas e a conversa do Designer da página. Relido quando o
  * servidor avisa (`landing-ai-changed`) e, enquanto alguma proposta minha está gerando, a cada 2 s (sem tempo real).
@@ -23,7 +23,11 @@ export function useLandingAi(enabled, clientId) {
         enabled,
         refetchInterval: (state) => (state.state.data?.propostas.some((proposal) => proposal.clientId === clientId && isWorking(proposal)) ? 2000 : false),
     });
-    const refresh = useCallback(() => void client.invalidateQueries({ queryKey: KEY }), [client]);
+    // O desfecho de cada pedido entra no histórico do rascunho: o painel relê o estado junto.
+    const refresh = useCallback(() => {
+        void client.invalidateQueries({ queryKey: KEY });
+        void client.invalidateQueries({ queryKey: landingEditorKeys.state() });
+    }, [client]);
     useEffect(() => {
         if (!enabled || !isRealtimeAvailable())
             return;
@@ -67,8 +71,8 @@ export function useLandingAi(enabled, clientId) {
         isError: query.isError,
         refetch: query.refetch,
         busy,
-        /** Proposta de bloco minha em andamento ou pronta (a prévia mostra o bloco proposto). */
-        blockProposal: mine.find((proposal) => proposal.tipo === "bloco" && (isWorking(proposal) || proposal.status === "pronta")) ?? null,
+        /** Proposta de bloco minha em andamento, pronta (a prévia mostra o bloco proposto) ou com erro (até fechar). */
+        blockProposal: mine.find((proposal) => proposal.tipo === "bloco" && (isWorking(proposal) || proposal.status === "pronta" || proposal.status === "erro")) ?? null,
         /** Última proposta do Designer da página (aberta, aplicada ou com erro). */
         pageProposal: mine.find((proposal) => proposal.tipo === "pagina" && ["planejando", "aguardando", "gerando", "pronta", "aplicada", "erro"].includes(proposal.status)) ?? null,
         requestBlock: (blocoId, pedido, anexos) => run(() => landingEditorApi.aiBlock({ blocoId, pedido, anexos, clientId }), "Não foi possível pedir à IA."),

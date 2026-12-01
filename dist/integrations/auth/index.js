@@ -39,6 +39,7 @@ export function authIntegration(overrides = {}) {
         name: "Autenticação",
         description: "Métodos de entrada (e-mail e senha, conta Google), credenciais OAuth do Google, duração da sessão e recuperação de senha",
         streamsDebugOverPusher: true,
+        apiDocs: false,
         publicFields: [
             {
                 key: "emailPasswordEnabled",

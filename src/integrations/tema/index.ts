@@ -91,6 +91,7 @@ export function temaIntegration(overrides: Partial<Omit<IntegrationDefinition, "
         name: "Tema",
         description: "Cor e marca da plataforma",
         streamsDebugOverPusher: true,
+        apiDocs: false,
         publicFields: [],
         secretFields: [],
         ...overrides,

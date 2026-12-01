@@ -9,6 +9,7 @@ export function smtpIntegration(options = {}) {
         name: "SMTP",
         description: "Envio de e-mails transacionais",
         streamsDebugOverPusher: true,
+        apiDocs: false,
         publicFields: [
             { key: "host", label: "Host", kind: "text", required: true },
             { key: "port", label: "Porta", kind: "number", defaultValue: 587, min: 1, max: 65535, required: true },

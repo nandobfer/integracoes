@@ -73,6 +73,12 @@ export interface IntegrationDefinition {
     readonly managedSwaggerPath?: string
     /** Documentação padrão publicada pelo serviço externo: campo com a URL base + caminho (editável). */
     readonly defaultSwagger?: { readonly baseUrlField: string; readonly path: string }
+    /**
+     * Card "Documentação da API" (URL do Swagger e explorador). `false`: a integração não tem API para documentar e o
+     * card some de todos os editores; o `swaggerUrl` gravado continua intacto. Sem o campo, vale o critério de
+     * `hasApiDocs` (sem `permissions`, sempre; com `permissions`, só com `explore`).
+     */
+    readonly apiDocs?: boolean
     /** Pusher não retransmite os próprios logs de debug (recursão). */
     readonly streamsDebugOverPusher: boolean
     readonly publicFields: readonly PublicFieldDef[]

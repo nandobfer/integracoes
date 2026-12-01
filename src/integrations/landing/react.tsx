@@ -417,7 +417,8 @@ export interface LandingEditorModeOptions<X = unknown> {
 export function landingClient<V extends FieldValues = FieldValues, X = unknown>(options: LandingClientOptions<V> | LandingEditorModeOptions<X>): IntegrationClientAdapter {
     if ("editor" in options) {
         const editor = options.editor as unknown as LandingEditorClientOptions<unknown>
-        return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: () => <LandingEditorScreen options={editor} /> })
+        // O editor publica por conta própria e ocupa a área visível: sem o rodapé "Desfazer"/"Salvar" da central embaixo.
+        return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: () => <LandingEditorScreen options={editor} />, formActions: false })
     }
     return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: ({ readOnly }: IntegrationEditorFormProps) => <LandingCard readOnly={readOnly} options={options as unknown as LandingClientOptions} /> })
 }

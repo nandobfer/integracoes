@@ -196,7 +196,8 @@ export function LandingCard({ readOnly = false, options }) {
 export function landingClient(options) {
     if ("editor" in options) {
         const editor = options.editor;
-        return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: () => _jsx(LandingEditorScreen, { options: editor }) });
+        // O editor publica por conta própria e ocupa a área visível: sem o rodapé "Desfazer"/"Salvar" da central embaixo.
+        return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: () => _jsx(LandingEditorScreen, { options: editor }), formActions: false });
     }
     return defineIntegrationClient({ id: LANDING_INTEGRATION_ID, cards: ({ readOnly }) => _jsx(LandingCard, { readOnly: readOnly, options: options }) });
 }

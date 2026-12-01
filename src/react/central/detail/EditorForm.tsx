@@ -26,7 +26,8 @@ export function EditorForm(props: IntegrationEditorFormProps) {
     const { def, data, draft, setDraft, onExplore, readOnly, capabilities } = props
     // Um card com rascunho próprio (ex.: Planos) entra no mesmo rodapé "Desfazer"/"Salvar".
     const page = useSectionDraftHost(props)
-    const Cards = useClientAdapter(def)?.cards
+    const adapter = useClientAdapter(def)
+    const Cards = adapter?.cards
     const setPublic = (key: string, value: PublicFieldValue | "") =>
         setDraft((prev) => ({ ...prev, publicValues: { ...prev.publicValues, [key]: value } }))
 
@@ -73,7 +74,7 @@ export function EditorForm(props: IntegrationEditorFormProps) {
                 />
             )}
 
-            {!readOnly && <DetailActions dirty={page.dirty} pending={page.pending} onUndo={page.undoAll} />}
+            {!readOnly && adapter?.formActions !== false && <DetailActions dirty={page.dirty} pending={page.pending} onUndo={page.undoAll} />}
         </motion.form>
         </SectionDraftContext.Provider>
     )

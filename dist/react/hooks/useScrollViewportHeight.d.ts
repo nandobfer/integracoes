@@ -12,6 +12,7 @@ export declare function useScrollViewportHeight(ref: RefObject<HTMLElement | nul
  * Altura para um bloco preencher a área visível do contêiner rolável a partir do seu próprio topo.
  * A medida é estável (não muda com a rolagem) e nunca fica abaixo de `minHeight`, para o conteúdo
  * não colapsar quando o cabeçalho/filtros acima forem altos — nesse caso a própria página rola.
- * Acompanha o resize da janela e mudanças de altura do que está acima (via `ResizeObserver`).
+ * Acompanha o resize da janela e mudanças de altura do que está acima (via `ResizeObserver`). Mede antes da pintura:
+ * o bloco nunca aparece com uma altura provisória.
  */
 export declare function useFillViewportHeight(ref: RefObject<HTMLElement | null>, enabled?: boolean, minHeight?: number): number | undefined;

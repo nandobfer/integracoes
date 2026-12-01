@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.24.0
+
+- **Landing Page, altura do editor (MON-15, nandobfer/monnalisa#31):** o editor (e o carregando) ocupa exatamente a
+  área visível do contêiner que rola a página, medida a partir do próprio topo (`useFillViewportHeight`), no lugar de
+  `calc(100dvh - 11rem)`: sem rolagem sobrando nem faixa vazia abaixo da prévia, no desktop e no celular. Carregando e
+  editor montado usam a mesma caixa (sem pulo). Mínimo `LANDING_EDITOR_MIN_HEIGHT` = 560 px em `lg` e 400 px abaixo; só
+  com a área visível menor que isso a página rola.
+- **Landing Page, faixa vazia gigante:** o editor e a área rolável do painel lateral passam a ser `relative`. Antes, o
+  `<select>` escondido que o Radix põe ao lado de cada seletor (absoluto) tinha o `<main>` do app como bloco de
+  contenção, escapava do `overflow` do editor e esticava a rolagem da página até o fim do conteúdo do painel (no
+  Monnalisa, ~740 px vazios a 1440×900 e ~1240 px a 390×844).
+- **Central, `formActions` no adaptador de cliente:** `formActions: false` tira o rodapé "Desfazer"/"Salvar" do editor
+  padrão (cards que salvam por conta própria e ocupam a tela). `landingClient({ editor })` declara `false`; sem a opção,
+  nada muda.
+- **`useFillViewportHeight`:** mede antes da pintura (layout effect), arredonda para baixo (meio pixel já fazia a página
+  rolar) e remede no quadro seguinte ao `ResizeObserver`/`resize`, na janela do próprio documento do bloco.
+
 ## 0.23.0
 
 - **Termos e privacidade, Redator de termos (MON-13, nandobfer/monnalisa#26):** agente próprio que entrevista a pessoa

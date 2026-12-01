@@ -92,6 +92,70 @@ describe("prévia da Landing Page (iframe)", () => {
     })
 })
 
+/** Tamanho do contêiner controlado de fora (o editor muda de altura com a medição e com o painel lateral). */
+function SizedHarness({ width, height, device, onScale }: { width: number; height: number; device: LandingDevice; onScale(scale: number): void }) {
+    return (
+        <div style={{ width, height }}>
+            <PreviewFrame device={device} zoom="ajustar" css="" editableMode label="Prévia" onScale={onScale}>
+                <div style={{ height: 3000 }}>Página</div>
+            </PreviewFrame>
+        </div>
+    )
+}
+
+describe("altura da prévia (MON-15)", () => {
+    const parts = () => ({
+        container: document.querySelector<HTMLElement>('[data-testid="landing-preview-container"]')!,
+        frame: document.querySelector<HTMLIFrameElement>('[data-testid="landing-preview-frame"]')!,
+    })
+    /** O quadro escalado cabe no contêiner: sem rolagem vertical por fora do iframe e sem faixa vazia abaixo dele. */
+    function expectFits(scale: number) {
+        const { container, frame } = parts()
+        expect(container.scrollHeight).toBeLessThanOrEqual(container.clientHeight)
+        const box = container.getBoundingClientRect()
+        const quadro = frame.getBoundingClientRect()
+        expect(quadro.bottom).toBeLessThanOrEqual(box.bottom + 0.5)
+        // Sobra embaixo = só a metade do respiro (12 px), em pixels da tela.
+        expect(box.bottom - quadro.bottom).toBeLessThanOrEqual(12.5)
+        expect(Math.abs(quadro.height - frame.offsetHeight * scale)).toBeLessThan(1)
+    }
+
+    it("1000×700: o quadro preenche a altura do contêiner, que não rola na vertical", async () => {
+        let scale = 1
+        render(<SizedHarness width={1000} height={700} device="desktop" onScale={(value) => (scale = value)} />)
+        await waitFor(() => expect(scale).toBeLessThan(1))
+        expectFits(scale)
+    })
+
+    it("o contêiner muda de altura e de largura: escala e altura do iframe recalculam, sem sobra", async () => {
+        let scale = 1
+        const onScale = (value: number) => (scale = value)
+        const view = render(<SizedHarness width={1000} height={700} device="desktop" onScale={onScale} />)
+        await waitFor(() => expect(scale).toBeLessThan(1))
+        const first = { scale, height: parts().frame.offsetHeight }
+
+        view.rerender(<SizedHarness width={1000} height={500} device="desktop" onScale={onScale} />)
+        await waitFor(() => expect(parts().frame.offsetHeight).toBeLessThan(first.height))
+        expect(scale).toBe(first.scale)
+        expectFits(scale)
+
+        view.rerender(<SizedHarness width={600} height={700} device="desktop" onScale={onScale} />)
+        await waitFor(() => expect(scale).toBeLessThan(first.scale))
+        expectFits(scale)
+    })
+
+    it("Desktop ↔ Celular recalcula o quadro (o Celular cabe a 100%)", async () => {
+        let scale = 1
+        const onScale = (value: number) => (scale = value)
+        const view = render(<SizedHarness width={1000} height={700} device="desktop" onScale={onScale} />)
+        await waitFor(() => expect(scale).toBeLessThan(1))
+        view.rerender(<SizedHarness width={1000} height={700} device="celular" onScale={onScale} />)
+        await waitFor(() => expect(scale).toBe(1))
+        expect(Math.abs(parts().frame.offsetWidth - 390)).toBeLessThanOrEqual(2)
+        expectFits(scale)
+    })
+})
+
 /** Página com uma entrada `whileInView` longe da dobra e um filete em laço, como o kit do app marca. */
 function MotionHarness({ motionOn }: { motionOn: boolean }) {
     // Como na central: o editor fica dentro de um `AnimatePresence initial={false}` (abas da integração).

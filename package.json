@@ -1,6 +1,6 @@
 {
     "name": "@nandobfer/integracoes",
-    "version": "0.16.0",
+    "version": "0.17.0",
     "description": "Central de integrações para apps Next.js: contrato de adaptador, configuração com segredos cifrados, teste de conexão, debug em tempo real, auditoria, agendador e as integrações comuns (Pusher, SMTP, Storage S3, Gotenberg, GitHub, Crons, API interna e Inteligência Artificial).",
     "license": "MIT",
     "repository": "github:nandobfer/integracoes",
@@ -273,6 +273,11 @@
             "types": "./dist/integrations/landing/server.d.ts",
             "import": "./dist/integrations/landing/server.js",
             "default": "./dist/integrations/landing/server.js"
+        },
+        "./landing/mcp": {
+            "types": "./dist/integrations/landing/mcp.d.ts",
+            "import": "./dist/integrations/landing/mcp.js",
+            "default": "./dist/integrations/landing/mcp.js"
         },
         "./landing/react": {
             "types": "./dist/integrations/landing/react.d.ts",

@@ -75,6 +75,54 @@ const FINAL: LandingAiProposalStatus[] = ["aplicada", "descartada", "cancelada",
 const CONCURRENCY = 3
 const running = new Map<string, AbortController>()
 
+/** Pedidos de fora do navegador (MCP): o servidor mantém o sinal das travas enquanto houver interação recente. */
+export interface LandingAiRequestOptions {
+    /** Renova o sinal das travas da proposta (inclusive pronta) enquanto `touchLandingProposal` for chamado dentro deste prazo. */
+    keepAliveMs?: number
+}
+
+const keepAlives = new Map<string, { timer: ReturnType<typeof setInterval>; touchedAt: number; ttl: number }>()
+
+function stopKeepAlive(id: string): void {
+    const entry = keepAlives.get(id)
+    if (!entry) return
+    clearInterval(entry.timer)
+    keepAlives.delete(id)
+}
+
+/**
+ * Mantém o sinal das travas de uma proposta pedida por um cliente sem navegador (MCP): para ao aplicar, descartar,
+ * desfazer, num estado final ou quando passa `ttl` sem `touchLandingProposal`. Só em memória: num reinício, as travas
+ * vencem em 30 s e o agendador descarta a proposta.
+ */
+function startKeepAlive(deps: LandingEditorDeps, id: string, ttl: number): void {
+    const locks = deps.editor.locks
+    if (!locks || !(ttl > 0)) return
+    stopKeepAlive(id)
+    const entry = {
+        touchedAt: Date.now(),
+        ttl,
+        timer: setInterval(() => {
+            void (async () => {
+                if (Date.now() - entry.touchedAt > entry.ttl) return stopKeepAlive(id)
+                const proposal = await ai(deps).store.get(id).catch(() => null)
+                if (!proposal || FINAL.includes(proposal.status)) return stopKeepAlive(id)
+                await locks.heartbeatProposal(id, new Date()).catch(() => undefined)
+            })()
+        }, ai(deps).lockHeartbeatMs ?? LANDING_LOCK_HEARTBEAT_MS),
+    }
+    ;(entry.timer as { unref?: () => void }).unref?.()
+    keepAlives.set(id, entry)
+}
+
+/** Interação do cliente sem navegador com a proposta: renova o prazo do `keepAliveMs`. `false` = a proposta não é mantida. */
+export function touchLandingProposal(id: string): boolean {
+    const entry = keepAlives.get(id)
+    if (!entry) return false
+    entry.touchedAt = Date.now()
+    return true
+}
+
 const log = (deps: LandingEditorDeps) => moduleLogger({ module: "landing" }, deps.logger)
 
 function ai(deps: LandingEditorDeps): LandingAiOptions {
@@ -270,7 +318,7 @@ const item = (blocoId: string, rotulo: string, acao: LandingAiProposalItem["acao
 })
 
 /** "Pedir para a IA alterar este elemento": valida, confere a disponibilidade e as travas e começa a gerar. */
-export async function requestBlockDesign(deps: LandingEditorDeps, input: { blocoId: string; pedido: string; anexos: string[]; clientId: string }, actor: IntegrationsActor): Promise<LandingAiProposalDto> {
+export async function requestBlockDesign(deps: LandingEditorDeps, input: { blocoId: string; pedido: string; anexos: string[]; clientId: string }, actor: IntegrationsActor, options: LandingAiRequestOptions = {}): Promise<LandingAiProposalDto> {
     const availability = await landingAiAvailability(deps, "bloco")
     if (!availability.disponivel) throw new DomainError(409, availability.motivo!, "AI_UNAVAILABLE")
     const draft = await getLandingDraft(deps, actor.id)
@@ -288,6 +336,7 @@ export async function requestBlockDesign(deps: LandingEditorDeps, input: { bloco
         await update(deps, proposal.id, { status: "cancelada", mensagem: lockedMessage(holder?.nome ?? null) })
         throw new DomainError(409, lockedMessage(holder?.nome ?? null), "LOCKED")
     }
+    if (options.keepAliveMs) startKeepAlive(deps, proposal.id, options.keepAliveMs)
     start(deps, proposal, async (signal) => {
         const result = await designBlock(deps, { doc: draft.documento, block: found.block, pedido: input.pedido, files, signal, subject: input.blocoId })
         const done: LandingAiProposalItem = "block" in result ? { ...proposal.itens[0], status: "pronto", depois: result.block } : { ...proposal.itens[0], status: "recusado", recusa: result.recusa, alternativa: result.alternativa }
@@ -298,7 +347,7 @@ export async function requestBlockDesign(deps: LandingEditorDeps, input: { bloco
 }
 
 /** Designer da página: planeja, espera os elementos livres, trava e delega (no máximo 3 ao mesmo tempo). */
-export async function requestPageDesign(deps: LandingEditorDeps, input: { pedido: string; anexos: string[]; clientId: string }, actor: IntegrationsActor): Promise<LandingAiProposalDto> {
+export async function requestPageDesign(deps: LandingEditorDeps, input: { pedido: string; anexos: string[]; clientId: string }, actor: IntegrationsActor, requestOptions: LandingAiRequestOptions = {}): Promise<LandingAiProposalDto> {
     const options = ai(deps)
     const page = await landingAiAvailability(deps, "pagina")
     if (!page.disponivel) throw new DomainError(409, page.motivo!, "AI_UNAVAILABLE")
@@ -308,6 +357,7 @@ export async function requestPageDesign(deps: LandingEditorDeps, input: { pedido
     await assertModelReadsFiles(page.settings, files.binary, new AbortController().signal)
     const proposal = await newProposal(deps, { ...input, tipo: "pagina" }, actor, [], "planejando")
     await options.store.appendConversation(actor.id, [{ papel: "pessoa", texto: input.pedido, em: new Date().toISOString(), propostaId: proposal.id }])
+    if (requestOptions.keepAliveMs) startKeepAlive(deps, proposal.id, requestOptions.keepAliveMs)
     start(deps, proposal, async (signal) => {
         const model = deps.editor.model
         const draft = await getLandingDraft(deps, actor.id)
@@ -440,6 +490,7 @@ export async function applyLandingProposal(deps: LandingEditorDeps, id: string, 
     })
     const applied = new Set(snapshots.map((snapshot) => snapshot.blocoId))
     await update(deps, id, { status: "aplicada", aplicado: snapshots, itens: proposal.itens.map((entry) => (applied.has(entry.blocoId) ? { ...entry, status: "aplicado" } : entry)) })
+    stopKeepAlive(id)
     await unlockAi(deps, proposal)
     return toProposalDto(deps, (await ai(deps).store.get(id))!)
 }
@@ -449,6 +500,7 @@ export async function discardLandingProposal(deps: LandingEditorDeps, id: string
     const proposal = actor ? await requireOpen(deps, id, actor) : await ai(deps).store.get(id)
     if (!proposal || FINAL.includes(proposal.status) && proposal.status !== "erro") return
     running.get(id)?.abort()
+    stopKeepAlive(id)
     await update(deps, id, { status: motivo })
     await unlockAi(deps, proposal)
 }
@@ -474,6 +526,7 @@ export async function undoLandingProposal(deps: LandingEditorDeps, id: string, c
         else if (snapshot.antes && !snapshot.depois && snapshot.posicao && findSection(draft.documento, snapshot.posicao.secaoId)) ops.push({ op: "insert-block", secao: snapshot.posicao.secaoId, indice: snapshot.posicao.indice, bloco: snapshot.antes as unknown as Record<string, unknown> })
     }
     if (ops.length) await patchLandingDraft(deps, { revisao: draft.revisao, clientId, ops: [...ops].reverse(), confirmar: true }, actor, { historyAction: "ia", pedido: `Desfazer: ${proposal.pedido}`, auditAction: "APLICAR_IA" })
+    stopKeepAlive(id)
     await update(deps, id, { status: "desfeita", avisos })
     await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: id, acao: "DESFAZER_IA", depois: { desfeitos: ops.length, pulados: avisos.length } }).catch(() => undefined)
     return toProposalDto(deps, (await ai(deps).store.get(id))!)

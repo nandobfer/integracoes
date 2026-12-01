@@ -56,6 +56,13 @@ export interface LandingAiOptions {
     /** Intervalo do sinal das travas da IA enquanto o servidor trabalha (padrão 10 s). */
     lockHeartbeatMs?: number;
 }
+/** Pedidos de fora do navegador (MCP): o servidor mantém o sinal das travas enquanto houver interação recente. */
+export interface LandingAiRequestOptions {
+    /** Renova o sinal das travas da proposta (inclusive pronta) enquanto `touchLandingProposal` for chamado dentro deste prazo. */
+    keepAliveMs?: number;
+}
+/** Interação do cliente sem navegador com a proposta: renova o prazo do `keepAliveMs`. `false` = a proposta não é mantida. */
+export declare function touchLandingProposal(id: string): boolean;
 export declare function toProposalDto(deps: LandingEditorDeps, proposal: StoredLandingAiProposal): Promise<LandingAiProposalDto>;
 export declare function landingAiAvailability(deps: LandingEditorDeps, kind: LandingAiAgentKind): Promise<{
     settings: LandingAiAgentSettings;
@@ -79,13 +86,13 @@ export declare function requestBlockDesign(deps: LandingEditorDeps, input: {
     pedido: string;
     anexos: string[];
     clientId: string;
-}, actor: IntegrationsActor): Promise<LandingAiProposalDto>;
+}, actor: IntegrationsActor, options?: LandingAiRequestOptions): Promise<LandingAiProposalDto>;
 /** Designer da página: planeja, espera os elementos livres, trava e delega (no máximo 3 ao mesmo tempo). */
 export declare function requestPageDesign(deps: LandingEditorDeps, input: {
     pedido: string;
     anexos: string[];
     clientId: string;
-}, actor: IntegrationsActor): Promise<LandingAiProposalDto>;
+}, actor: IntegrationsActor, requestOptions?: LandingAiRequestOptions): Promise<LandingAiProposalDto>;
 /**
  * Aplica a proposta (inteira ou os itens escolhidos) sobre o rascunho ATUAL: cada bloco alterado substitui o atual,
  * os novos entram no lugar indicado e os removidos saem — tudo numa gravação do editor (regras, schema, slots e travas

@@ -186,6 +186,7 @@ export declare const landingEditorPublishSchema: z.ZodObject<{
     notas: z.ZodString;
 }, z.core.$strict>;
 export declare const LANDING_DRAFT_CHANGED_MESSAGE = "O rascunho mudou enquanto voc\u00EA revisava. Confira a pr\u00E9via e publique de novo.";
+export declare const LANDING_RESET_CHANGED_MESSAGE = "O rascunho mudou depois desta revis\u00E3o: nada foi descartado nem substitu\u00EDdo. Confira as altera\u00E7\u00F5es novas e pe\u00E7a de novo com a revis\u00E3o atual.";
 export declare const LANDING_CSS_FAILED_MESSAGE = "N\u00E3o foi poss\u00EDvel gerar o estilo da p\u00E1gina. Revise as classes dos slots e tente de novo.";
 /** Trava vence com 30 s sem sinal (sinal a cada 10 s) ou 5 min sem interação. */
 export declare const LANDING_LOCK_SIGNAL_MS = 30000;

@@ -72,6 +72,27 @@ validados ao receber. O `RealtimeChannelHandle` do app ganhou `trigger` e `membe
 - Geração pelo core de IA (`streamAi` + `runModelChain`, com reservas e consumo na origem do agente). `streamAi` aceita
   `files` (imagens e PDF como partes da mensagem). Modelo que não lê imagem/PDF é recusado antes de gerar.
 
+## Ferramentas MCP (`/landing/mcp`)
+
+Catálogo sem transporte para o app montar um servidor MCP (o app autentica e passa quem age):
+
+- `landingMcpToolList(abilities)`: descritores para `tools/list` (nome, título, descrição em pt-BR, JSON Schema da
+  entrada e anotações `readOnlyHint`/`destructiveHint`), só com as ferramentas liberadas.
+- `runLandingMcpTool(name, input, { actor, abilities, clientId })`: confere a capacidade de novo (403), valida a
+  entrada (400), chama a mesma função do editor e lança `DomainError` com a mensagem em pt-BR. `clientId` é a sessão
+  das travas do cliente MCP.
+- Ferramentas: `landing_estado`, `landing_guia_do_editor`, `landing_ler_versao` (ver); `landing_ler_rascunho`,
+  `landing_editar_rascunho`, `landing_resumo_para_publicar`, `landing_conferir_estilo`, `landing_restaurar_versao`,
+  `landing_enviar_imagem` (editar); `landing_ia_status`, `landing_enviar_anexo`, `landing_pedir_designer_de_bloco`,
+  `landing_pedir_designer_da_pagina`, `landing_ver_proposta`, `landing_aplicar_proposta`, `landing_descartar_proposta`,
+  `landing_desfazer_proposta` (ia, sempre junto de editar); `landing_publicar`, `landing_descartar_rascunho`
+  (publicar). Nenhuma cria acesso nem muda a configuração dos agentes. Publicar e descartar exigem a `revisao` lida:
+  se o rascunho mudou depois dela, nada acontece (409 `DRAFT_CHANGED`).
+- Propostas pedidas pelo MCP usam `keepAliveMs` (5 min): sem navegador, o servidor renova o sinal das travas da
+  proposta enquanto houver interação (`touchLandingProposal`). Só em memória: num reinício, as travas vencem em 30 s e
+  o agendador descarta a proposta.
+- `landingEditorState`, `restoreLandingDraft` e `discardLandingDraft` são as mesmas funções das rotas da tela.
+
 ## Cliente
 
 `landingClient({ editor: { model, view, previewContext, usePreviewContext?, previewClassName? } })`. A prévia roda num

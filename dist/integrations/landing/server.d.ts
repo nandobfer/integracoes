@@ -4,7 +4,7 @@ import { type IntegrationsActor } from "../../server/runtime";
 import type { IntegrationTester } from "../../server/tester";
 import { type ModuleFallbackLogger } from "../shared/module-log";
 import type { LandingDocument, LandingKitModel } from "./document/definition";
-import { LANDING_AI_AGENTS, type LandingAiAgentKind, type LandingOverviewDto, type LandingVersionDto } from "./index";
+import { LANDING_AI_AGENTS, type LandingAiAgentKind, type LandingAbilities, type LandingDraftDto, type LandingEditorStateDto, type LandingOverviewDto, type LandingVersionDto } from "./index";
 import { type LandingEditorDeps, type LandingEditorServerOptions } from "./server/editor";
 import { type LandingFileStore } from "./server/files";
 import { type LandingAiOptions } from "./server/ai";
@@ -101,6 +101,14 @@ export declare function publishLandingVersion(input: {
 export declare const testLanding: IntegrationTester;
 /** Dependências do editor a partir das opções registradas. */
 export declare function landingEditorDeps(): LandingEditorDeps;
+/** Estado do editor para quem já tem a capacidade de ver (tela e MCP): vigente, histórico, documento e rascunho. */
+export declare function landingEditorState(deps: LandingEditorDeps, actor: IntegrationsActor, capacidades: LandingAbilities): Promise<LandingEditorStateDto>;
+/** Restaura uma versão publicada no rascunho (`RESTAURAR`); 404 sem a versão. Quem chama confere a capacidade de editar. */
+export declare function restoreLandingDraft(deps: LandingEditorDeps, versao: number, actor: IntegrationsActor): Promise<LandingDraftDto>;
+/** Volta o rascunho à vigente (ou ao de fábrica) (`DESCARTAR`). Quem chama confere a capacidade de publicar. */
+export declare function discardLandingDraft(deps: LandingEditorDeps, actor: IntegrationsActor, options?: {
+    revisao?: number;
+}): Promise<LandingDraftDto>;
 /**
  * Publica o rascunho GRAVADO (não o que o cliente manda). Guardas antes de qualquer escrita: revisão igual à revisada,
  * regras e schema, slots, conteúdo diferente do vigente e o CSS compilado. Depois: versão, auditoria, rascunho com a

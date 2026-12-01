@@ -81,12 +81,16 @@ export interface PatchOptions {
  * slots → guarda (travas) → gravação → histórico/auditoria → evento. Nada é gravado nem publicado antes das guardas.
  */
 export declare function patchLandingDraft(deps: LandingEditorDeps, input: LandingDraftPatchInput, actor: IntegrationsActor, options?: PatchOptions): Promise<LandingDraftPatchResult>;
-/** Troca o rascunho inteiro (restaurar uma versão, descartar, depois de publicar). */
+/**
+ * Troca o rascunho inteiro (restaurar uma versão, descartar, depois de publicar). Com `revisao`, só troca se o rascunho
+ * gravado ainda estiver nessa revisão (CAS no banco): nada editado depois dela é apagado (409 `DRAFT_CHANGED`).
+ */
 export declare function resetLandingDraft(deps: LandingEditorDeps, input: {
     documento: LandingDocument;
     baseVersao?: number;
     acao: LandingHistoryAction;
     descricao: string;
+    revisao?: number;
 }, actor: IntegrationsActor): Promise<LandingDraftDto>;
 /** Depois de publicar: o rascunho continua o mesmo, com a nova versão como base e a publicação no histórico. */
 export declare function markDraftPublished(deps: LandingEditorDeps, versao: number, resumo: string, actor: IntegrationsActor): Promise<void>;

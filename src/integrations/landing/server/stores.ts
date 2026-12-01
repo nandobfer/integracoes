@@ -88,6 +88,8 @@ const ProposalSchema = new Schema<StoredLandingAiProposal>(
         avisos: { type: [String], default: [] },
         anexos: { type: [String], default: [] },
         aplicado: { type: Schema.Types.Mixed, default: [] },
+        movimento: { type: Schema.Types.Mixed, default: null },
+        movimentoAplicado: { type: Schema.Types.Mixed, default: [] },
         criadoEm: { type: Date, required: true },
         atualizadoEm: { type: Date, required: true },
     },

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { ArrowDown, ArrowUp, Code2, Sparkles, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Code2, Sparkles, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2, Wind } from "lucide-react"
 import { blockAsSlot, renderedBlockHtml, SlotCodeDialog } from "./SlotCodeDialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../../../react/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../react/ui/dropdown-menu"
@@ -103,6 +103,19 @@ export function ElementMenu({ target, onClose, onAskAi }: { target: ElementMenuT
                     Estilo do texto
                 </DropdownMenuItem>,
             )
+        if (editor.model.movimentos)
+            items.push(
+                <DropdownMenuItem
+                    key="movimento"
+                    onSelect={() => {
+                        editor.select({ kind: "block", id: block.block.id })
+                        editor.setPanelTab("movimento")
+                    }}
+                >
+                    <Wind aria-hidden />
+                    Movimento…
+                </DropdownMenuItem>,
+            )
         items.push(<DropdownMenuSeparator key="sep1" />)
         items.push(
             <DropdownMenuItem key="subir" disabled={block.blockIndex === 0} onSelect={() => run([{ op: "move-block", bloco: block.block.id, secao: block.section.id, indice: block.blockIndex - 1 }], "Mover para cima")}>
@@ -114,7 +127,7 @@ export function ElementMenu({ target, onClose, onAskAi }: { target: ElementMenuT
                 Mover para baixo
             </DropdownMenuItem>,
         )
-        if (blockAllowedIn(editor.model, block.section.tipo, block.block.tipo) && !type?.somenteLeitura)
+        if (blockAllowedIn(editor.model, block.section.tipo, block.block.tipo) && !type?.somenteLeitura && !type?.unico)
             items.push(
                 <DropdownMenuItem key="duplicar" onSelect={() => run([{ op: "insert-block", secao: block.section.id, indice: block.blockIndex + 1, bloco: duplicateLandingBlock(block.block) as unknown as Record<string, unknown> }], "Duplicar")}>
                     <Copy aria-hidden />
@@ -164,6 +177,19 @@ export function ElementMenu({ target, onClose, onAskAi }: { target: ElementMenuT
                 Editar seção
             </DropdownMenuItem>,
         )
+        if (editor.model.movimentos)
+            items.push(
+                <DropdownMenuItem
+                    key="movimento"
+                    onSelect={() => {
+                        editor.select({ kind: "section", id: section.section.id })
+                        editor.setPanelTab("movimento")
+                    }}
+                >
+                    <Wind aria-hidden />
+                    Movimento…
+                </DropdownMenuItem>,
+            )
         if (!type?.obrigatoria)
             items.push(
                 <DropdownMenuItem key="visivel" onSelect={() => run([{ op: "set-section", secao: section.section.id, campo: "visivel", valor: !section.section.visivel }], section.section.visivel ? "Esconder seção" : "Mostrar seção")}>

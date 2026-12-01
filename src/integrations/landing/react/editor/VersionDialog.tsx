@@ -21,7 +21,7 @@ export function VersionDialog({ versao, onClose, onRestore, restoring }: { versa
     const [device, setDevice] = useState<LandingDevice>("desktop")
     const data = query.data
     const options = editor.options
-    const { css } = useLandingCss(data?.conteudo)
+    const { css } = useLandingCss(data?.conteudo, editor.model)
     return (
         <Dialog open={versao !== null} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="flex h-[85vh] max-w-6xl flex-col gap-3">

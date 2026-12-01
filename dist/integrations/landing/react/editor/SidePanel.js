@@ -1,5 +1,5 @@
 "use client";
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useId, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -25,10 +25,12 @@ import { targetLabel } from "./fields.js";
 import { deviceLabel, OptionSelect, PaletteControl, SpacingControl, valueForDevice, withDeviceValue } from "./TokenControls.js";
 import { VersionDialog } from "./VersionDialog.js";
 import { PageDesignerPanel } from "./ai/PageDesignerPanel.js";
+import { BlockMotionPanel, PageMotionPanel, SectionMotionPanel } from "./MotionControls.js";
 /** Painel auxiliar ao lado da prévia: elemento selecionado, estilo de texto, página (SEO e menu), histórico e IA. */
 const TABS = [
     { value: "elemento", label: "Elemento" },
     { value: "estilo", label: "Estilo" },
+    { value: "movimento", label: "Movimento" },
     { value: "pagina", label: "Página" },
     { value: "historico", label: "Histórico" },
 ];
@@ -56,7 +58,7 @@ function SectionPanel({ section }) {
     const set = (campo, valor, label) => editor.apply([{ op: "set-section", secao: section.id, campo, valor }], { label, confirm: true });
     const fallback = factorySectionSpacing(editor.model, section.id);
     const switchId = `secao-visivel-${section.id}`;
-    return (_jsxs("div", { className: "flex flex-col gap-4", children: [_jsxs("div", { children: [_jsxs("p", { className: "text-sm font-semibold", children: ["Se\u00E7\u00E3o ", sectionLabel(editor.model, section)] }), type?.descricao && _jsx("p", { className: "text-xs text-muted-foreground", children: type.descricao })] }), _jsxs("div", { className: "flex flex-col gap-1.5", children: [_jsxs("div", { className: "flex items-center justify-between gap-3", children: [_jsx(Label, { htmlFor: switchId, children: "Aparece na p\u00E1gina" }), _jsx(Switch, { id: switchId, checked: section.visivel, disabled: !editor.canEdit || type?.obrigatoria, "aria-describedby": type?.obrigatoria ? `${switchId}-motivo` : undefined, onCheckedChange: (checked) => set("visivel", checked, checked ? "Mostrar seção" : "Esconder seção") })] }), type?.obrigatoria && (_jsx("p", { id: `${switchId}-motivo`, className: "text-xs text-muted-foreground", children: "Se\u00E7\u00E3o obrigat\u00F3ria: n\u00E3o pode ser escondida." }))] }), _jsx(OptionSelect, { label: "Arranjo dos blocos", value: section.layout.modo, options: ["pilha", "grade"].map((value) => ({ value, label: LANDING_LAYOUT_MODE_LABELS[value] })), disabled: !editor.canEdit, onChange: (next) => set("layout.modo", next ?? "pilha", "Arranjo da seção") }), section.layout.modo === "grade" && (_jsx(OptionSelect, { label: `Colunas · ${deviceLabel(editor.device)}`, value: valueForDevice(section.layout.colunas, editor.device).value, options: LANDING_COLUMNS.map((n) => ({ value: n, label: `${n}` })), disabled: !editor.canEdit, onChange: (next) => set("layout.colunas", withDeviceValue(section.layout.colunas, editor.device, next), "Colunas da seção") })), _jsxs("div", { className: "flex flex-col gap-3 border-t pt-4", children: [_jsxs("p", { className: "text-sm font-semibold", children: ["Espa\u00E7amento \u00B7 ", deviceLabel(editor.device)] }), _jsx(SpacingControl, { label: "Respiro de cima", value: section.espacamento.topo, device: editor.device, steps: editor.model.espacamentos, disabled: !editor.canEdit, onChange: (next) => set("espacamento.topo", next, "Respiro de cima"), onDefault: () => set("espacamento.topo", fallback.topo, "Respiro de cima: padrão") }), _jsx(SpacingControl, { label: "Respiro de baixo", value: section.espacamento.base, device: editor.device, steps: editor.model.espacamentos, disabled: !editor.canEdit, onChange: (next) => set("espacamento.base", next, "Respiro de baixo"), onDefault: () => set("espacamento.base", fallback.base, "Respiro de baixo: padrão") }), _jsx(SpacingControl, { label: "Espa\u00E7o entre os blocos", value: section.espacamento.gap, device: editor.device, steps: editor.model.espacamentos, disabled: !editor.canEdit, onChange: (next) => set("espacamento.gap", next, "Espaço entre os blocos"), onDefault: () => set("espacamento.gap", fallback.gap, "Espaço entre os blocos: padrão") })] })] }));
+    return (_jsxs("div", { className: "flex flex-col gap-4", children: [_jsxs("div", { children: [_jsxs("p", { className: "text-sm font-semibold", children: ["Se\u00E7\u00E3o ", sectionLabel(editor.model, section)] }), type?.descricao && _jsx("p", { className: "text-xs text-muted-foreground", children: type.descricao })] }), editor.model.menu && _jsx(SectionNameField, { section: section }), _jsxs("div", { className: "flex flex-col gap-1.5", children: [_jsxs("div", { className: "flex items-center justify-between gap-3", children: [_jsx(Label, { htmlFor: switchId, children: "Aparece na p\u00E1gina" }), _jsx(Switch, { id: switchId, checked: section.visivel, disabled: !editor.canEdit || type?.obrigatoria, "aria-describedby": type?.obrigatoria ? `${switchId}-motivo` : undefined, onCheckedChange: (checked) => set("visivel", checked, checked ? "Mostrar seção" : "Esconder seção") })] }), type?.obrigatoria && (_jsx("p", { id: `${switchId}-motivo`, className: "text-xs text-muted-foreground", children: "Se\u00E7\u00E3o obrigat\u00F3ria: n\u00E3o pode ser escondida." }))] }), _jsx(OptionSelect, { label: "Arranjo dos blocos", value: section.layout.modo, options: ["pilha", "grade"].map((value) => ({ value, label: LANDING_LAYOUT_MODE_LABELS[value] })), disabled: !editor.canEdit, onChange: (next) => set("layout.modo", next ?? "pilha", "Arranjo da seção") }), section.layout.modo === "grade" && (_jsx(OptionSelect, { label: `Colunas · ${deviceLabel(editor.device)}`, value: valueForDevice(section.layout.colunas, editor.device).value, options: LANDING_COLUMNS.map((n) => ({ value: n, label: `${n}` })), disabled: !editor.canEdit, onChange: (next) => set("layout.colunas", withDeviceValue(section.layout.colunas, editor.device, next), "Colunas da seção") })), _jsxs("div", { className: "flex flex-col gap-3 border-t pt-4", children: [_jsxs("p", { className: "text-sm font-semibold", children: ["Espa\u00E7amento \u00B7 ", deviceLabel(editor.device)] }), _jsx(SpacingControl, { label: "Respiro de cima", value: section.espacamento.topo, device: editor.device, steps: editor.model.espacamentos, disabled: !editor.canEdit, onChange: (next) => set("espacamento.topo", next, "Respiro de cima"), onDefault: () => set("espacamento.topo", fallback.topo, "Respiro de cima: padrão") }), _jsx(SpacingControl, { label: "Respiro de baixo", value: section.espacamento.base, device: editor.device, steps: editor.model.espacamentos, disabled: !editor.canEdit, onChange: (next) => set("espacamento.base", next, "Respiro de baixo"), onDefault: () => set("espacamento.base", fallback.base, "Respiro de baixo: padrão") }), _jsx(SpacingControl, { label: "Espa\u00E7o entre os blocos", value: section.espacamento.gap, device: editor.device, steps: editor.model.espacamentos, disabled: !editor.canEdit, onChange: (next) => set("espacamento.gap", next, "Espaço entre os blocos"), onDefault: () => set("espacamento.gap", fallback.gap, "Espaço entre os blocos: padrão") })] })] }));
 }
 function ElementTab() {
     const editor = useLandingEditor();
@@ -69,6 +71,34 @@ function ElementTab() {
     }
     const found = findSection(editor.doc, selection.id);
     return found ? _jsx(SectionPanel, { section: found.section }) : _jsx(Empty, { text: "A se\u00E7\u00E3o n\u00E3o existe mais." });
+}
+function MotionTab() {
+    const editor = useLandingEditor();
+    const selection = editor.selection;
+    if (!selection)
+        return _jsx(Empty, { text: "Selecione um elemento ou uma se\u00E7\u00E3o na pr\u00E9via para mudar a anima\u00E7\u00E3o de entrada, o efeito ao passar o mouse e os detalhes animados." });
+    if (selection.kind === "block") {
+        const found = findBlock(editor.doc, selection.id);
+        return found ? _jsx(BlockMotionPanel, { block: found.block }) : _jsx(Empty, { text: "O elemento n\u00E3o existe mais." });
+    }
+    const found = findSection(editor.doc, selection.id);
+    if (!found)
+        return _jsx(Empty, { text: "A se\u00E7\u00E3o n\u00E3o existe mais." });
+    return (_jsxs("div", { className: "flex flex-col gap-4", children: [_jsxs("p", { className: "text-sm font-semibold", children: ["Se\u00E7\u00E3o ", sectionLabel(editor.model, found.section)] }), _jsx(SectionMotionPanel, { section: found.section })] }));
+}
+/** "Itens do menu": a lista do bloco de menu do kit (editar, adicionar, remover e reordenar). */
+function MenuItems() {
+    const editor = useLandingEditor();
+    const menu = editor.model.menu;
+    const found = editor.doc.secoes.flatMap((section) => section.blocos).find((block) => block.tipo === menu.bloco);
+    const def = editor.model.blocos[menu.bloco]?.fields.find((field) => field.path === menu.campo);
+    const lockedBy = found ? editor.lockedBy(found.id) : null;
+    return (_jsxs("section", { className: "flex flex-col gap-3 border-t pt-4", "aria-labelledby": "landing-menu-titulo", children: [_jsx("p", { id: "landing-menu-titulo", className: "text-sm font-semibold", children: "Itens do menu" }), !found || !def ? (_jsx(Note, { children: `O menu não está na página. Adicione o elemento "${editor.model.blocos[menu.bloco]?.label ?? "Menu"}" no topo para montar os itens.` })) : (_jsxs(_Fragment, { children: [lockedBy && _jsx(Note, { tone: "warning", children: `${lockedBy} está editando o menu. Os itens voltam a ficar disponíveis quando a edição terminar.` }), _jsx(FieldEditor, { block: found, def: def, base: "", disabled: !editor.canEdit || Boolean(lockedBy) })] }))] }));
+}
+function SectionNameField({ section }) {
+    const editor = useLandingEditor();
+    const op = (value) => ({ op: "set-section", secao: section.id, campo: "rotuloMenu", valor: value.trim() ? value : null });
+    return (_jsx(SimpleText, { label: "Nome da se\u00E7\u00E3o", optional: true, max: editor.model.limites.rotuloMenu, value: section.rotuloMenu ?? "", disabled: !editor.canEdit, check: (value) => editor.check([op(value)]), commit: (value, final) => editor.apply([op(value)], { label: "Nome da seção", key: `nome:${section.id}`, confirm: final }) }));
 }
 function StyleTab() {
     const editor = useLandingEditor();
@@ -92,14 +122,14 @@ function PageTab() {
         const index = editor.doc.secoes.findIndex((item) => item.id === section.id);
         editor.apply([{ op: "move-section", secao: section.id, indice: index + delta }], { label: "Mover seção", confirm: true });
     };
-    return (_jsxs("div", { className: "flex flex-col gap-5", children: [_jsxs("section", { className: "flex flex-col gap-3", "aria-labelledby": "landing-seo-titulo", children: [_jsx("p", { id: "landing-seo-titulo", className: "text-sm font-semibold", children: "Buscadores" }), _jsx(SeoField, { field: "titulo", label: "T\u00EDtulo nos buscadores", max: editor.model.limites.seoTitulo }), _jsx(SeoField, { field: "descricao", label: "Descri\u00E7\u00E3o nos buscadores", max: editor.model.limites.seoDescricao }), _jsx(SearchPreview, { title: editor.doc.seo.titulo, description: editor.doc.seo.descricao })] }), menuSections.length > 0 && (_jsxs("section", { className: "flex flex-col gap-3 border-t pt-4", "aria-labelledby": "landing-menu-titulo", children: [_jsx("p", { id: "landing-menu-titulo", className: "text-sm font-semibold", children: "Nomes no menu" }), menuSections.map((section) => (_jsx(MenuField, { section: section }, section.id)))] })), _jsxs("section", { className: "flex flex-col gap-2 border-t pt-4", "aria-labelledby": "landing-secoes-titulo", children: [_jsx("p", { id: "landing-secoes-titulo", className: "text-sm font-semibold", children: "Se\u00E7\u00F5es da p\u00E1gina" }), _jsx("ol", { className: "flex flex-col gap-1", children: editor.doc.secoes.map((section, index) => {
+    return (_jsxs("div", { className: "flex flex-col gap-5", children: [_jsxs("section", { className: "flex flex-col gap-3", "aria-labelledby": "landing-seo-titulo", children: [_jsx("p", { id: "landing-seo-titulo", className: "text-sm font-semibold", children: "Buscadores" }), _jsx(SeoField, { field: "titulo", label: "T\u00EDtulo nos buscadores", max: editor.model.limites.seoTitulo }), _jsx(SeoField, { field: "descricao", label: "Descri\u00E7\u00E3o nos buscadores", max: editor.model.limites.seoDescricao }), _jsx(SearchPreview, { title: editor.doc.seo.titulo, description: editor.doc.seo.descricao })] }), editor.model.menu ? _jsx(MenuItems, {}) : null, !editor.model.menu && menuSections.length > 0 && (_jsxs("section", { className: "flex flex-col gap-3 border-t pt-4", "aria-labelledby": "landing-menu-titulo", children: [_jsx("p", { id: "landing-menu-titulo", className: "text-sm font-semibold", children: "Nomes no menu" }), menuSections.map((section) => (_jsx(MenuField, { section: section }, section.id)))] })), _jsxs("section", { className: "flex flex-col gap-2 border-t pt-4", "aria-labelledby": "landing-secoes-titulo", children: [_jsx("p", { id: "landing-secoes-titulo", className: "text-sm font-semibold", children: "Se\u00E7\u00F5es da p\u00E1gina" }), _jsx("ol", { className: "flex flex-col gap-1", children: editor.doc.secoes.map((section, index) => {
                             const movable = sectionMovable(editor.model, section);
                             const neighbors = (delta) => {
                                 const other = editor.doc.secoes[index + delta];
                                 return Boolean(other) && sectionMovable(editor.model, other);
                             };
                             return (_jsxs("li", { className: "flex items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-muted", children: [_jsxs("button", { type: "button", className: "flex min-w-0 items-center gap-2 text-left text-sm", onClick: () => editor.select({ kind: "section", id: section.id }), children: [section.visivel ? _jsx(Eye, { "aria-hidden": true, className: "size-3.5 shrink-0 text-muted-foreground" }) : _jsx(EyeOff, { "aria-hidden": true, className: "size-3.5 shrink-0 text-muted-foreground" }), _jsx("span", { className: "truncate", children: sectionLabel(editor.model, section) })] }), editor.canEdit && movable && (_jsxs("span", { className: "flex gap-1", children: [_jsx(Button, { type: "button", size: "icon", variant: "ghost", className: "size-6", "aria-label": `Subir a seção ${sectionLabel(editor.model, section)}`, disabled: !neighbors(-1), onClick: () => moveSection(section, -1), children: _jsx(ArrowUp, { "aria-hidden": true, className: "size-3.5" }) }), _jsx(Button, { type: "button", size: "icon", variant: "ghost", className: "size-6", "aria-label": `Descer a seção ${sectionLabel(editor.model, section)}`, disabled: !neighbors(1), onClick: () => moveSection(section, 1), children: _jsx(ArrowDown, { "aria-hidden": true, className: "size-3.5" }) })] }))] }, section.id));
-                        }) })] })] }));
+                        }) })] }), _jsx(PageMotionPanel, {})] }));
 }
 function SeoField({ field, label, max }) {
     const editor = useLandingEditor();
@@ -110,7 +140,7 @@ function MenuField({ section }) {
     const op = (value) => ({ op: "set-section", secao: section.id, campo: "rotuloMenu", valor: value });
     return (_jsx(SimpleText, { label: editor.model.secoes[section.tipo]?.label ?? "Seção", max: editor.model.limites.rotuloMenu, value: section.rotuloMenu ?? "", disabled: !editor.canEdit, check: (value) => editor.check([op(value)]), commit: (value, final) => editor.apply([op(value)], { label: "Nome no menu", key: `menu:${section.id}`, confirm: final }) }));
 }
-function SimpleText({ label, value, max, multiline, disabled, check, commit }) {
+function SimpleText({ label, value, max, multiline, optional, disabled, check, commit }) {
     const id = useId();
     const [local, setLocal] = useState(value);
     const [focused, setFocused] = useState(false);
@@ -143,7 +173,7 @@ function SimpleText({ label, value, max, multiline, disabled, check, commit }) {
             }
         },
     };
-    return (_jsxs("div", { className: "flex flex-col gap-1.5", children: [_jsx(Label, { htmlFor: id, children: label }), multiline ? _jsx(Textarea, { ...common, rows: 3, onChange: (event) => change(event.target.value) }) : _jsx(Input, { ...common, onChange: (event) => change(event.target.value) }), _jsxs("p", { id: `${id}-info`, className: cn("flex justify-between gap-2 text-xs", error ? "text-destructive" : local.trim().length > max ? "text-destructive" : "text-muted-foreground"), children: [_jsx("span", { children: error ?? "" }), _jsxs("span", { className: "tabular-nums", children: [local.trim().length, "/", max] })] })] }));
+    return (_jsxs("div", { className: "flex flex-col gap-1.5", children: [_jsxs(Label, { htmlFor: id, children: [label, optional ? _jsx("span", { className: "font-normal text-muted-foreground", children: " (opcional)" }) : null] }), multiline ? _jsx(Textarea, { ...common, rows: 3, onChange: (event) => change(event.target.value) }) : _jsx(Input, { ...common, onChange: (event) => change(event.target.value) }), _jsxs("p", { id: `${id}-info`, className: cn("flex justify-between gap-2 text-xs", error ? "text-destructive" : local.trim().length > max ? "text-destructive" : "text-muted-foreground"), children: [_jsx("span", { children: error ?? "" }), _jsxs("span", { className: "tabular-nums", children: [local.trim().length, "/", max] })] })] }));
 }
 function HistoryTab() {
     const editor = useLandingEditor();
@@ -175,6 +205,7 @@ function HistoryTab() {
 }
 export function SidePanel({ aiChosen, onAiChosen }) {
     const editor = useLandingEditor();
-    const tabs = editor.abilities.ia && editor.canEdit ? [...TABS, { value: "ia", label: "IA" }] : TABS;
-    return (_jsxs("aside", { className: "flex h-full min-h-0 w-full flex-col border-l bg-card", "aria-label": "Painel do editor", children: [_jsx("div", { className: "border-b p-2", children: _jsx(OptionTabs, { options: tabs, value: editor.panelTab, onChange: editor.setPanelTab, "aria-label": "Painel", size: "xs", className: "w-full" }) }), _jsxs("div", { className: "min-h-0 flex-1 overflow-y-auto p-4", children: [editor.panelTab === "elemento" && _jsx(ElementTab, {}), editor.panelTab === "estilo" && _jsx(StyleTab, {}), editor.panelTab === "pagina" && _jsx(PageTab, {}), editor.panelTab === "historico" && _jsx(HistoryTab, {}), editor.panelTab === "ia" && _jsx(PageDesignerPanel, { chosen: aiChosen, onChosen: onAiChosen })] })] }));
+    const base = editor.model.movimentos ? TABS : TABS.filter((tab) => tab.value !== "movimento");
+    const tabs = editor.abilities.ia && editor.canEdit ? [...base, { value: "ia", label: "IA" }] : base;
+    return (_jsxs("aside", { className: "flex h-full min-h-0 w-full flex-col border-l bg-card", "aria-label": "Painel do editor", children: [_jsx("div", { className: "border-b p-2", children: _jsx(OptionTabs, { options: tabs, value: editor.panelTab, onChange: editor.setPanelTab, "aria-label": "Painel", size: "xs", className: "w-full" }) }), _jsxs("div", { className: "min-h-0 flex-1 overflow-y-auto p-4", children: [editor.panelTab === "elemento" && _jsx(ElementTab, {}), editor.panelTab === "estilo" && _jsx(StyleTab, {}), editor.panelTab === "movimento" && _jsx(MotionTab, {}), editor.panelTab === "pagina" && _jsx(PageTab, {}), editor.panelTab === "historico" && _jsx(HistoryTab, {}), editor.panelTab === "ia" && _jsx(PageDesignerPanel, { chosen: aiChosen, onChosen: onAiChosen })] })] }));
 }

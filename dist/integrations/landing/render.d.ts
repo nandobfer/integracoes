@@ -1,5 +1,8 @@
 import { type ComponentType, type ElementType, type HTMLAttributes, type ReactNode } from "react";
-import { type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./document/definition";
+import { type LandingBlock, type LandingBlockMotion, type LandingDocument, type LandingKitModel, type LandingPageMotion, type LandingSection, type LandingSectionMotion } from "./document/definition";
+export { landingVisibleHref } from "./document/rules";
+export { landingSizeClassName } from "./document/classes";
+export { sizeClasses } from "./document/tokens";
 /**
  * Renderizador do documento por blocos (`/landing/render`): o MESMO na página pública (HTML do servidor, indexável) e
  * na prévia do editor. O visual vem do kit do app (`LandingKitView`): a página, cada tipo de seção e cada tipo de
@@ -32,9 +35,15 @@ export interface LandingSectionRenderProps<X = unknown> {
         block: LandingBlock;
         node: ReactNode;
     }[];
-    /** Âncora da seção no menu (`id`), quando ela tem nome no menu. */
+    /** Âncora da seção no menu (`id`): toda seção, com o menu do kit; senão, só as que têm nome no menu. */
     anchorId: string | null;
 }
+/** Movimento da página com os padrões (`null` = padrão do componente). */
+export declare const landingPageMotion: (document: LandingDocument) => LandingPageMotion;
+export declare const landingSectionMotion: (section: LandingSection) => LandingSectionMotion;
+export declare const landingBlockMotion: (block: LandingBlock) => LandingBlockMotion;
+/** As animações da página estão ligadas? (só `false` desliga). */
+export declare const landingMotionEnabled: (document: LandingDocument) => boolean;
 export interface LandingPageRenderProps<X = unknown> {
     document: LandingDocument;
     context: X;
@@ -75,6 +84,8 @@ export interface LandingEditorBridge {
         block: LandingBlock;
         error: string | null;
     }>;
+    /** Muda quando o editor pede "Tocar de novo" num bloco ou seção: o elemento remonta e a animação toca outra vez. */
+    replayKey?(id: string): number;
 }
 export declare const LandingEditorBridgeContext: import("react").Context<LandingEditorBridge | null>;
 export declare const useLandingEditorBridge: () => LandingEditorBridge | null;

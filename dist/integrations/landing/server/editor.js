@@ -4,7 +4,7 @@ import { moduleLogger } from "../../shared/module-log.js";
 import { diffLandingDocuments, formatLandingDiff, hasLandingChanges } from "../document/diff.js";
 import { LANDING_SLOT_TYPE } from "../document/definition.js";
 import { applyLandingOps, isStructuralOp, LandingOpError, readLandingPath } from "../document/ops.js";
-import { findBlock, landingDocumentWarnings } from "../document/rules.js";
+import { findBlock, findSection, landingDocumentWarnings } from "../document/rules.js";
 import { firstIssueMessage, landingDocumentSchemas } from "../document/schema.js";
 import { LANDING_ABILITY_MESSAGES, LANDING_EDITOR_CHANNEL, LANDING_EDITOR_EVENTS, LANDING_RESET_CHANGED_MESSAGE, } from "../editor-contract.js";
 import { describeLandingOps } from "./history.js";
@@ -91,6 +91,10 @@ function changedSlotIds(before, after, ops) {
 }
 /** Antes/depois de um campo para a auditoria (texto curto; nunca o documento inteiro). */
 function auditField(doc, op) {
+    if (op.op === "set-motion") {
+        const holder = op.alvo === "pagina" ? doc.movimento : op.alvo === "secao" ? findSection(doc, op.id ?? "")?.section.movimento : findBlock(doc, op.id ?? "")?.block.movimento;
+        return holder?.[op.campo] ?? null;
+    }
     if (op.op !== "set-field")
         return undefined;
     const found = findBlock(doc, op.bloco);
@@ -139,13 +143,14 @@ export async function patchLandingDraft(deps, input, actor, options = {}) {
         if (!(await deps.editor.drafts.replace(record.revisao, saved)))
             continue;
         if (logged) {
-            const fields = input.ops.filter((op) => op.op === "set-field");
+            const fields = input.ops.filter((op) => op.op === "set-field" || op.op === "set-motion");
+            const fieldName = (op) => (op.op === "set-motion" ? `movimento.${op.alvo}${op.id ? `.${op.id}` : ""}.${op.campo}` : op.op === "set-field" ? `${op.bloco}.${op.campo}` : "");
             await recordAudit({
                 userId: actor.id,
                 entidade: deps.editor.draftAuditEntity ?? "LandingRascunho",
                 entidadeId: "rascunho",
                 acao: options.auditAction ?? "EDITAR",
-                antes: { revisao: record.revisao, ...(fields.length === 1 ? { campo: `${fields[0].bloco}.${fields[0].campo}`, valor: auditField(before, fields[0]) } : {}) },
+                antes: { revisao: record.revisao, ...(fields.length === 1 ? { campo: fieldName(fields[0]), valor: auditField(before, fields[0]) } : {}) },
                 depois: { revisao: saved.revisao, descricao, operacoes: input.ops.map((op) => op.op), ...(fields.length === 1 ? { valor: auditField(next, fields[0]) } : {}), ...(options.pedido ? { pedido: options.pedido.slice(0, 500) } : {}) },
             });
         }
@@ -158,6 +163,8 @@ export async function patchLandingDraft(deps, input, actor, options = {}) {
                 touched.add(String(op.bloco.id));
             if ("secao" in op && typeof op.secao === "string")
                 sections.add(op.secao);
+            if (op.op === "set-motion" && op.id)
+                (op.alvo === "bloco" ? touched : sections).add(op.id);
         }
         const names = await deps.names([actor.id]);
         await publishEditorEvent(deps, LANDING_EDITOR_EVENTS.patched, { revisao: saved.revisao, clientId: input.clientId, por: actor.id, porNome: names.get(actor.id) ?? null, blocos: [...touched], secoes: [...sections] });

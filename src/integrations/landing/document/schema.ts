@@ -1,6 +1,6 @@
 import { z, type ZodType } from "zod"
 import { LANDING_ID_PATTERN } from "./ids"
-import { LANDING_BLOCK_ORIGINS, LANDING_SCHEMA_VERSION, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./definition"
+import { LANDING_BLOCK_ORIGINS, LANDING_MOTION_NONE, LANDING_SCHEMA_VERSION, LANDING_SECTION_SEQUENCES, LANDING_SECTION_TRIGGERS, type LandingBlock, type LandingBlockMotion, type LandingDocument, type LandingKitModel, type LandingPageMotion, type LandingSection, type LandingSectionMotion } from "./definition"
 import { landingDocumentProblems } from "./rules"
 import { LANDING_COLUMNS, LANDING_FONT_WEIGHTS, LANDING_LAYOUT_MODES, LANDING_LINE_HEIGHTS, LANDING_TEXT_ALIGNS, LANDING_TEXT_SIZES, type LandingResponsive } from "./tokens"
 
@@ -30,6 +30,41 @@ export interface LandingDocumentSchemas {
     seo: ZodType<LandingDocument["seo"]>
     /** Schema do conteúdo de um tipo de bloco. */
     content(tipo: string): ZodType | undefined
+    /** Movimento (só com `movimentos` no kit). */
+    motion: { page: ZodType<LandingPageMotion>; section: ZodType<LandingSectionMotion>; block: ZodType<LandingBlockMotion> } | null
+}
+
+const isV2 = (value: unknown) => Boolean(value && typeof value === "object" && (value as { schemaVersion?: unknown }).schemaVersion === LANDING_SCHEMA_VERSION)
+
+/**
+ * Completa um documento v2 gravado num formato anterior do kit: o `normalizar` de cada bloco e depois o do kit. Nunca
+ * lança (o que não dá para completar fica como está e o schema recusa); devolve uma cópia.
+ */
+export function normalizeLandingDocument(model: LandingKitModel, value: unknown): unknown {
+    if (!isV2(value)) return value
+    let doc = structuredClone(value) as LandingDocument
+    if (Array.isArray(doc.secoes)) {
+        for (const section of doc.secoes) {
+            if (!section || typeof section !== "object" || !Array.isArray(section.blocos)) continue
+            for (const block of section.blocos) {
+                const type = block && typeof block === "object" ? model.blocos[block.tipo] : undefined
+                if (!type?.normalizar || !block.conteudo || typeof block.conteudo !== "object") continue
+                try {
+                    block.conteudo = type.normalizar(block.conteudo)
+                } catch {
+                    // O schema recusa o que não deu para completar.
+                }
+            }
+        }
+    }
+    if (model.normalizar) {
+        try {
+            doc = model.normalizar(doc)
+        } catch {
+            // Idem.
+        }
+    }
+    return doc
 }
 
 const cache = new WeakMap<LandingKitModel, LandingDocumentSchemas>()
@@ -53,12 +88,34 @@ export function landingDocumentSchemas(model: LandingKitModel): LandingDocumentS
         alturaLinha: z.enum(LANDING_LINE_HEIGHTS, { error: "Altura de linha inválida" }).nullable(),
         alinhamento: z.enum(LANDING_TEXT_ALIGNS, { error: "Alinhamento inválido" }).nullable(),
     })
+    const catalog = model.movimentos
+    const tokens = (values: readonly { token: string }[], extra: string[] = []) => z.enum(nonEmptyTuple([...extra, ...values.map((value) => value.token)], LANDING_MOTION_NONE), { error: "Use um valor do catálogo de movimento" }).nullable()
+    const motion = catalog
+        ? {
+              page: z.strictObject({ ativo: z.boolean({ error: "Informe se as animações estão ligadas" }).nullable(), rolagemSuave: z.boolean({ error: "Informe a rolagem suave" }).nullable() }),
+              section: z.strictObject({
+                  gatilho: z.enum(LANDING_SECTION_TRIGGERS, { error: "Gatilho inválido" }).nullable(),
+                  sequencia: z.enum(LANDING_SECTION_SEQUENCES, { error: "Sequência inválida" }).nullable(),
+                  intervalo: tokens(catalog.intervalos),
+                  detalhes: z.boolean({ error: "Informe os detalhes" }).nullable(),
+              }),
+              block: z.strictObject({
+                  entrada: tokens(catalog.entradas, [LANDING_MOTION_NONE]),
+                  duracao: tokens(catalog.duracoes),
+                  atraso: tokens(catalog.atrasos),
+                  detalhes: z.boolean({ error: "Informe os detalhes" }).nullable(),
+                  interacao: tokens(catalog.interacoes, [LANDING_MOTION_NONE]),
+                  laco: tokens(catalog.lacos, [LANDING_MOTION_NONE]),
+              }),
+          }
+        : null
     const blockBase = {
         id,
         origem: z.enum(LANDING_BLOCK_ORIGINS, { error: "Origem inválida" }),
         estilo: textStyle,
         espacamento: z.strictObject({ antes: responsiveSpacing, depois: responsiveSpacing }),
         colunas: columns,
+        ...(motion ? { movimento: motion.block.optional() } : {}),
     }
     const blockTypes = Object.values(model.blocos)
     if (!blockTypes.length) throw new Error("O kit da Landing Page precisa de ao menos um tipo de bloco")
@@ -73,6 +130,7 @@ export function landingDocumentSchemas(model: LandingKitModel): LandingDocumentS
         layout: z.strictObject({ modo: z.enum(LANDING_LAYOUT_MODES, { error: "Arranjo inválido" }), colunas: columns }),
         espacamento: z.strictObject({ topo: responsiveSpacing, base: responsiveSpacing, gap: responsiveSpacing }),
         blocos: z.array(block),
+        ...(motion ? { movimento: motion.section.optional() } : {}),
     }) as unknown as ZodType<LandingSection>
 
     const seo = z.strictObject({
@@ -85,15 +143,12 @@ export function landingDocumentSchemas(model: LandingKitModel): LandingDocumentS
     })
 
     const document = z
-        .strictObject({ schemaVersion: z.literal(LANDING_SCHEMA_VERSION, { error: "Versão do documento inválida" }), seo, secoes: z.array(section).min(1, "A página precisa de ao menos uma seção") })
+        .strictObject({ schemaVersion: z.literal(LANDING_SCHEMA_VERSION, { error: "Versão do documento inválida" }), seo, secoes: z.array(section).min(1, "A página precisa de ao menos uma seção"), ...(motion ? { movimento: motion.page.optional() } : {}) })
         .superRefine((value, context) => {
             for (const problem of landingDocumentProblems(model, value as LandingDocument)) context.addIssue({ code: "custom", path: problem.path, message: problem.message })
         }) as unknown as ZodType<LandingDocument>
 
-    const storedDocument = z.preprocess((value) => {
-        if (value && typeof value === "object" && (value as { schemaVersion?: unknown }).schemaVersion === LANDING_SCHEMA_VERSION) return value
-        return model.migrar?.(value) ?? value
-    }, document) as unknown as ZodType<LandingDocument>
+    const storedDocument = z.preprocess((value) => normalizeLandingDocument(model, isV2(value) ? value : (model.migrar?.(value) ?? value)), document) as unknown as ZodType<LandingDocument>
 
     const schemas: LandingDocumentSchemas = {
         spacing,
@@ -106,6 +161,7 @@ export function landingDocumentSchemas(model: LandingKitModel): LandingDocumentS
         storedDocument,
         seo,
         content: (tipo) => model.blocos[tipo]?.schema,
+        motion: motion as LandingDocumentSchemas["motion"],
     }
     cache.set(model, schemas)
     return schemas

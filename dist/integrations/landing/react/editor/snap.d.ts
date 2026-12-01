@@ -1,3 +1,4 @@
+import type { LandingSizeOption } from "../../document/definition";
 import type { LandingColumns, LandingSpacingStep } from "../../document/tokens";
 /**
  * Contas do arraste de espaçamento e de largura (módulo PURO). Tudo em coordenadas da PÁGINA (dentro da prévia); a
@@ -34,6 +35,11 @@ export declare function columnsForWidth(width: number, contentWidth: number, tot
     colunas: LandingColumns;
     guide: number;
 };
+/**
+ * Passo de tamanho mais perto do arraste: `px` fixo (altura do logo) ou `fracao` da largura disponível (largura da
+ * imagem, com `available` em px). Passos sem a medida do modo são ignorados; sem nenhum, `null`.
+ */
+export declare function nearestSize(options: readonly LandingSizeOption[], value: number, available?: number): LandingSizeOption | null;
 /** Guias horizontais da página: bordas de cima e de baixo e o centro de cada elemento. */
 export declare function horizontalGuides(rects: Iterable<{
     top: number;

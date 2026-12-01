@@ -1,4 +1,4 @@
-import { LANDING_SLOT_TYPE } from "./definition.js";
+import { LANDING_MOTION_NONE, LANDING_SLOT_TYPE } from "./definition.js";
 /** Blocos que uma seção aceita. */
 export function blockAllowedIn(model, sectionType, blockType) {
     const section = model.secoes[sectionType];
@@ -45,7 +45,7 @@ export function landingDocumentProblems(model, doc) {
             problems.push({ path: ["secoes", index], message: `A seção "${type.label}" fica sempre no começo da página` });
         if (type.posicao === "ultima" && index !== doc.secoes.length - 1)
             problems.push({ path: ["secoes", index], message: `A seção "${type.label}" fica sempre no fim da página` });
-        if (type.menu && section.visivel && !section.rotuloMenu)
+        if (type.menu && !model.menu && section.visivel && !section.rotuloMenu)
             problems.push({ path: ["secoes", index, "rotuloMenu"], message: `Informe o nome da seção "${type.label}" no menu` });
         if (section.blocos.length > model.limites.blocosPorSecao)
             problems.push({ path: ["secoes", index, "blocos"], message: `Use no máximo ${model.limites.blocosPorSecao} blocos por seção` });
@@ -61,8 +61,21 @@ export function landingDocumentProblems(model, doc) {
             collectItemIds(block.conteudo, itemIds);
             if (new Set(itemIds).size !== itemIds.length)
                 problems.push({ path: ["secoes", index, "blocos", blockIndex, "conteudo"], message: "Item repetido na lista" });
+            const blockType = model.blocos[block.tipo];
+            if (blockType?.unico)
+                count.set(`bloco:${block.tipo}`, (count.get(`bloco:${block.tipo}`) ?? 0) + 1);
+            for (const problem of blockMotionProblems(model, block))
+                problems.push({ path: ["secoes", index, "blocos", blockIndex, "movimento", problem.field], message: problem.message });
         });
+        if (section.movimento?.detalhes != null && model.movimentos && !type.movimento?.detalhes)
+            problems.push({ path: ["secoes", index, "movimento", "detalhes"], message: `A seção "${type.label}" não tem detalhes animados` });
     });
+    for (const block of Object.values(model.blocos)) {
+        if (block.unico && (count.get(`bloco:${block.tipo}`) ?? 0) > 1)
+            problems.push({ path: ["secoes"], message: `O elemento "${block.label}" só pode aparecer uma vez na página` });
+    }
+    if (model.problemas)
+        problems.push(...model.problemas(doc));
     for (const type of Object.values(model.secoes)) {
         const n = count.get(type.tipo) ?? 0;
         if (type.obrigatoria && n === 0)
@@ -77,7 +90,54 @@ export function landingDocumentWarnings(model, doc) {
     const warnings = [];
     if (Object.values(model.blocos).some((block) => block.sessao) && countSessionBlocks(model, doc) === 0)
         warnings.push(LANDING_NO_SESSION_WARNING);
+    if (model.avisos)
+        warnings.push(...model.avisos(doc));
     return warnings;
+}
+/** Efeito do catálogo cabe neste tipo de bloco? */
+const effectFits = (effects, token, blockType) => {
+    const effect = effects.find((item) => item.token === token);
+    return Boolean(effect && (!effect.blocos || effect.blocos.includes(blockType)));
+};
+/** Movimento do bloco que o tipo não aceita (grupo não declarado ou efeito que não cabe nele). */
+export function blockMotionProblems(model, block) {
+    const catalog = model.movimentos;
+    const motion = block.movimento;
+    if (!catalog || !motion)
+        return [];
+    const type = model.blocos[block.tipo];
+    const label = type?.label ?? block.tipo;
+    const declared = type?.movimento ?? {};
+    const out = [];
+    const group = (field, accepts, effects, name) => {
+        const value = motion[field];
+        if (value === null || value === LANDING_MOTION_NONE)
+            return;
+        if (!accepts)
+            out.push({ field, message: `O elemento "${label}" não aceita ${name}` });
+        else if (!effectFits(effects, value, block.tipo))
+            out.push({ field, message: `O efeito escolhido não cabe no elemento "${label}"` });
+    };
+    group("entrada", declared.entrada !== false, catalog.entradas, "animação de entrada");
+    group("interacao", Boolean(declared.interacao), catalog.interacoes, "efeito ao passar o mouse");
+    group("laco", Boolean(declared.laco), catalog.lacos, "animação contínua");
+    if (motion.detalhes !== null && !declared.detalhes)
+        out.push({ field: "detalhes", message: `O elemento "${label}" não tem detalhes animados` });
+    return out;
+}
+/** Efeitos de um grupo que cabem num tipo de bloco (para o painel e os agentes). */
+export function motionEffectsFor(effects, blockType) {
+    return effects.filter((effect) => !effect.blocos || effect.blocos.includes(blockType));
+}
+/**
+ * Destino de link que aparece na página: âncora para uma seção escondida ou que não existe não aparece (seria um
+ * link morto). Endereços e a âncora vazia (`#`) sempre aparecem.
+ */
+export function landingVisibleHref(doc, href) {
+    if (!href.startsWith("#") || href.length === 1)
+        return true;
+    const section = doc.secoes.find((item) => item.id === href.slice(1));
+    return Boolean(section?.visivel);
 }
 export const LANDING_NO_SESSION_WARNING = "A página fica sem nenhum botão de sessão: quem visita não terá acesso ao login.";
 export function countSessionBlocks(model, doc) {

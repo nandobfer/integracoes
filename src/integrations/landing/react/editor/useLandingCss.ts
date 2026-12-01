@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { landingDocumentClasses } from "../../document/classes"
-import type { LandingDocument } from "../../document/definition"
+import type { LandingDocument, LandingKitModel } from "../../document/definition"
 import { landingEditorApi } from "./api"
 
 /** CSS compilado no servidor para um documento: recompila com espera (400 ms) só quando a lista de classes muda. */
-export function useLandingCss(doc: LandingDocument | null | undefined): { css: string; invalidClasses: string[]; failed: boolean } {
+export function useLandingCss(doc: LandingDocument | null | undefined, model?: Pick<LandingKitModel, "secoes" | "blocos">): { css: string; invalidClasses: string[]; failed: boolean } {
     const [state, setState] = useState({ css: "", invalidClasses: [] as string[], failed: false })
-    const classesKey = useMemo(() => (doc ? landingDocumentClasses(doc).all.join(" ") : ""), [doc])
+    const classesKey = useMemo(() => (doc ? landingDocumentClasses(doc, model).all.join(" ") : ""), [doc, model])
     const docRef = useRef(doc)
     docRef.current = doc
     useEffect(() => {

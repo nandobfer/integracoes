@@ -1,5 +1,5 @@
 import { LANDING_SLOT_TYPE } from "./definition.js";
-import { columnSpanClasses, gridColumnClasses, spacingClasses, textStyleClasses } from "./tokens.js";
+import { columnSpanClasses, gridColumnClasses, sizeClasses, spacingClasses, textStyleClasses } from "./tokens.js";
 /**
  * Classes que o documento gera (módulo PURO). O renderizador usa estas funções e o compilador de CSS usa
  * `landingDocumentClasses`: as duas listas são, por construção, as mesmas.
@@ -31,6 +31,16 @@ export function blockWrapperClasses(section, block, index, ownLayout = false) {
 export function blockTextClasses(block) {
     return textStyleClasses(block.estilo);
 }
+/** Classes dos campos de tamanho do bloco (`h-600`, `lg:w-1/2`), na ordem dos campos. */
+export function blockSizeClasses(model, block) {
+    const fields = model?.blocos[block.tipo]?.fields ?? [];
+    return fields.flatMap((field) => (field.kind === "tamanho" ? sizeClasses(field.propriedade, block.conteudo[field.path]) : []));
+}
+/** Classes de UM campo de tamanho do bloco (o visual aplica no elemento que muda de tamanho). */
+export function landingSizeClassName(model, block, path) {
+    const field = model.blocos[block.tipo]?.fields.find((item) => item.path === path);
+    return field?.kind === "tamanho" ? sizeClasses(field.propriedade, block.conteudo[path]).join(" ") : "";
+}
 const CLASS_ATTRIBUTE = /\sclass\s*=\s*("([^"]*)"|'([^']*)')/gi;
 /** Classes usadas no HTML de um slot. */
 export function htmlClassNames(html) {
@@ -54,7 +64,7 @@ export function landingDocumentClasses(doc, model) {
         for (const name of [...sectionPaddingClasses(section), ...sectionLayoutClasses(section)])
             token(name);
         section.blocos.forEach((block, index) => {
-            for (const name of [...blockWrapperClasses(section, block, index, Boolean(model?.secoes[section.tipo]?.arranjoProprio)), ...blockTextClasses(block)])
+            for (const name of [...blockWrapperClasses(section, block, index, Boolean(model?.secoes[section.tipo]?.arranjoProprio)), ...blockTextClasses(block), ...blockSizeClasses(model, block)])
                 token(name);
             if (block.tipo === LANDING_SLOT_TYPE && typeof block.conteudo.html === "string") {
                 for (const name of htmlClassNames(block.conteudo.html)) {

@@ -77,4 +77,11 @@ export declare const pageAnswerSchema: z.ZodObject<{
         instrucao: z.ZodString;
     }, z.core.$strip>>;
     remover: z.ZodArray<z.ZodString>;
+    movimento: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        pagina: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+        secoes: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            secaoId: z.ZodString;
+            movimento: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strip>>>;
+    }, z.core.$strip>>>;
 }, z.core.$strip>;

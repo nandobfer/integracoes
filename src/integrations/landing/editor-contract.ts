@@ -250,6 +250,13 @@ export interface LandingAiProposalDto {
     atualizadoEm: string
     /** Avisos ao aplicar ou desfazer (ex.: elemento alterado depois, pulado). */
     avisos: string[]
+    /** Movimento proposto pelo Designer da página para a página e as seções (só os campos que mudam). */
+    movimento?: LandingAiMotionProposal | null
+}
+
+export interface LandingAiMotionProposal {
+    pagina: Partial<Record<"ativo" | "rolagemSuave", unknown>> | null
+    secoes: { secaoId: string; rotulo: string; movimento: Partial<Record<"gatilho" | "sequencia" | "intervalo" | "detalhes", unknown>> }[]
 }
 
 export interface LandingAiConversationMessage {

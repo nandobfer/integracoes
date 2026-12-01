@@ -93,10 +93,10 @@ export declare const landingDraftPatchSchema: z.ZodObject<{
         op: z.ZodLiteral<"set-style">;
         bloco: z.ZodString;
         campo: z.ZodEnum<{
+            tamanho: "tamanho";
             fonte: "fonte";
             cor: "cor";
             peso: "peso";
-            tamanho: "tamanho";
             alturaLinha: "alturaLinha";
             alinhamento: "alinhamento";
         }>;
@@ -160,6 +160,18 @@ export declare const landingDraftPatchSchema: z.ZodObject<{
         op: z.ZodLiteral<"move-section">;
         secao: z.ZodString;
         indice: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        op: z.ZodLiteral<"set-motion">;
+        alvo: z.ZodEnum<{
+            secao: "secao";
+            bloco: "bloco";
+            pagina: "pagina";
+        }>;
+        id: z.ZodOptional<z.ZodString>;
+        campo: z.ZodEnum<{
+            [x: string]: string;
+        }>;
+        valor: z.ZodUnknown;
     }, z.core.$strict>], "op">>;
     confirmar: z.ZodBoolean;
 }, z.core.$strict>;
@@ -323,6 +335,16 @@ export interface LandingAiProposalDto {
     atualizadoEm: string;
     /** Avisos ao aplicar ou desfazer (ex.: elemento alterado depois, pulado). */
     avisos: string[];
+    /** Movimento proposto pelo Designer da página para a página e as seções (só os campos que mudam). */
+    movimento?: LandingAiMotionProposal | null;
+}
+export interface LandingAiMotionProposal {
+    pagina: Partial<Record<"ativo" | "rolagemSuave", unknown>> | null;
+    secoes: {
+        secaoId: string;
+        rotulo: string;
+        movimento: Partial<Record<"gatilho" | "sequencia" | "intervalo" | "detalhes", unknown>>;
+    }[];
 }
 export interface LandingAiConversationMessage {
     papel: "pessoa" | "ia";

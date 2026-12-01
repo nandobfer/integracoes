@@ -22,6 +22,43 @@ cores, fontes, limites, conteúdo de fábrica e `migrar` do formato antigo) e o 
 (`/landing/render`, servidor e cliente). `landingLibraryBlocks()` traz os blocos da biblioteca (título, texto, imagem,
 lista, cartões, depoimento, separador, destaque, botão, botão de sessão e slot de código).
 
+### Recursos opcionais do kit (desde a 0.18.0)
+
+Tudo abaixo só vale quando o kit declara; sem eles o editor fica como antes (Zaturno).
+
+- **`normalizar`** (kit) e **`normalizar`** (tipo de bloco): completam um documento v2 gravado num formato anterior do
+  kit, na leitura (`storedDocument`, `normalizeLandingDocument`). Idempotentes; o banco não muda.
+- **`unico`** (tipo de bloco): no máximo um na página; a biblioteca o esconde enquanto houver um e "Duplicar" some.
+- **`problemas(doc)` / `avisos(doc)`**: regras extras (impedem gravar) e avisos extras (não impedem publicar).
+- **`menu: { bloco, campo }`**: o menu é a lista desse bloco. A aba Página mostra "Itens do menu" (no lugar de "Nomes
+  no menu"), o painel da seção mostra "Nome da seção", toda seção ganha âncora (`anchorId`) e o nome no menu deixa de
+  ser obrigatório. `landingVisibleHref(doc, href)` diz se um destino aparece (âncora para seção escondida, não).
+- **Campos novos:** `tamanho` (`{ base, lg }` com tokens de `opcoes`, vira `{propriedade}-{token}`; `opcoesPorSecao`;
+  `arrastavel` mostra a alça na prévia) e `destino` (seção da página ou endereço). As classes de tamanho entram no CSS
+  compilado (`landingDocumentClasses(doc, model)`); o visual usa `landingSizeClassName(model, block, path)`.
+- **`landingLibraryBlocks({ tamanhos })`:** largura e alinhamento da imagem, tamanho dos botões e ícone dos cartões.
+  O botão usa o campo `destino`.
+- **Seções de posição fixa** (`posicao`) sem `obrigatoria` podem sair e voltar; entram no lugar (`sectionInsertIndex`).
+- **`movimentos`** (catálogo): página, seções e blocos ganham `movimento` (ver abaixo).
+
+### Movimento (desde a 0.18.0)
+
+```
+Documento.movimento? { ativo, rolagemSuave }
+Secao.movimento?     { gatilho: ao-carregar|ao-entrar-na-tela, sequencia: escalonada|juntos|nenhuma, intervalo, detalhes }
+Bloco.movimento?     { entrada, duracao, atraso, detalhes, interacao, laco }   // "nenhuma" tira o efeito
+```
+
+Todo campo `null` = padrão do componente. O kit declara o catálogo (`LandingMotionCatalog`: entradas, durações,
+atrasos, intervalos, interações e laços, com `blocos` onde cada efeito cabe, e `regras` para os agentes); cada tipo
+de bloco declara o que aceita (`movimento: { entrada?, interacao?, laco?, detalhes?: rótulo }`) e cada seção o rótulo
+dos detalhes. O schema só aceita valores do catálogo; as regras recusam efeito que não cabe no tipo. Operação
+`set-motion { alvo, id?, campo, valor }` (desfazer, histórico, travas, auditoria `movimento.<alvo>.<id>.<campo>`). O
+resumo de publicação conta o movimento (movimento todo `null` não é mudança). O visual lê `block.movimento`,
+`section.movimento` e `document.movimento` (`landingBlockMotion`, `landingSectionMotion`, `landingPageMotion`,
+`landingMotionEnabled`). No editor: aba "Movimento", "Animações da página" na aba Página, "Movimento…" no menu do
+elemento e "Tocar de novo" (`replay(id)`; a ponte expõe `replayKey(id)` e o elemento remonta).
+
 ## Servidor
 
 `landingServer({ ...landingEditorContentOptions(model), editor: { model, drafts, css, locks, files, ai, abilities } })`:
@@ -97,8 +134,14 @@ Catálogo sem transporte para o app montar um servidor MCP (o app autentica e pa
 
 `landingClient({ editor: { model, view, previewContext, usePreviewContext?, previewClassName? } })`. A prévia roda num
 iframe da mesma origem por `createPortal` (media queries reais no Celular), com zoom, Desktop/Celular, tela cheia,
-edição no próprio lugar, painel (Elemento, Estilo, Página, Histórico, IA), puxadores de espaçamento com guias e
-atração corrigida pelo zoom, biblioteca, mover arrastando, slots, travas, presença e cursores, publicação e descarte.
+edição no próprio lugar, painel (Elemento, Estilo, Movimento com o catálogo, Página, Histórico, IA), puxadores de
+espaçamento com guias e atração corrigida pelo zoom, alça de redimensionar (campos `tamanho` arrastáveis), biblioteca,
+mover arrastando, slots, travas, presença e cursores, publicação e descarte.
+
+**Arrastar (desde a 0.18.0):** um fantasma (HTML do bloco) segue o ponteiro, a origem fica esmaecida, a faixa de
+encaixe mais perto acende e o fantasma gruda nela a menos de 24 px da tela (sem ímã com movimento reduzido), com o
+rótulo "Soltar em Seção X · posição N"; Esc cancela; sensor de teclado. As contas ficam em `react/editor/drag.ts`
+(puro).
 `landingAiAgentTabs()` dá as abas dos dois agentes para `aiClientAdapters({ tabs })`.
 
 > Nós da prévia pertencem à janela do iframe: `instanceof Element` do documento de fora dá `false`; use `nodeType`.

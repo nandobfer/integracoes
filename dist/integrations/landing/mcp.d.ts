@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { IntegrationsActor } from "../../server/runtime";
-import type { LandingKitModel } from "./document/definition";
+import { type LandingKitModel } from "./document/definition";
 import { type LandingAbilities } from "./editor-contract";
 import { type LandingEditorDeps } from "./server";
 /**

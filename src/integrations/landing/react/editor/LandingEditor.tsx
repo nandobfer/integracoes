@@ -1,11 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { DndContext, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core"
+import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragMoveEvent, type DragStartEvent } from "@dnd-kit/core"
 import type { LandingBlock } from "../../document/definition"
 import { findBlock } from "../../document/rules"
 import { BlockLibrary, type LibraryTarget } from "./BlockLibrary"
-import { parseDropId, StructureLayer } from "./StructureLayer"
+import { dropCandidates, ghostTop, moveIndex, nearestDrop } from "./drag"
+import type { PageRect } from "./frame-geometry"
+import { ResizeHandles } from "./ResizeHandles"
+import { renderedBlockHtml } from "./SlotCodeDialog"
+import { StructureLayer, type LandingDragView } from "./StructureLayer"
 import { BlockAiPopover, LandingAiContext, type BlockAiTarget } from "./ai/BlockAiPopover"
 import { ProposalBar } from "./ai/ProposalBar"
 import { previewProposal, useLandingAi } from "./ai/useLandingAi"
@@ -200,19 +204,70 @@ function EditorLayout() {
     }, [readyKey])
     /** A prévia mostra a proposta pronta (bloco ou página, só os itens marcados); nada é gravado até aplicar. */
     const shownDoc = ai.blockProposal?.status === "pronta" ? previewProposal(editor.doc, ai.blockProposal) : pageProposal?.status === "pronta" ? previewProposal(editor.doc, pageProposal, aiChosen) : editor.doc
-    const [dragging, setDragging] = useState<LandingBlock | null>(null)
-    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
-    const onDragStart = (event: DragStartEvent) => setDragging(findBlock(editor.doc, String(event.active.id))?.block ?? null)
-    const onDragEnd = (event: DragEndEvent) => {
+    const [dragging, setDragging] = useState<LandingDragView | null>(null)
+    const dragTarget = useRef<LandingDragView["target"]>(null)
+    const dragStart = useRef<{ block: LandingBlock; origin: PageRect; pointer: { x: number; y: number }; scrollY: number; html: string } | null>(null)
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor))
+    const frameScrollY = () => frameDoc?.defaultView?.scrollY ?? 0
+    const reducedMotion = () => Boolean(frameDoc?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+    /** Fantasma e encaixe para um deslocamento do ponteiro (px da prévia) desde o começo do arraste. */
+    const dragView = (delta: { x: number; y: number }): LandingDragView | null => {
+        const start = dragStart.current
+        if (!start) return null
+        const scrolled = frameScrollY() - start.scrollY
+        const pointerY = start.pointer.y + delta.y + scrolled
+        const candidates = dropCandidates(editor.model, editor.doc, rects, start.block.tipo)
+        const target = nearestDrop(candidates, pointerY)
+        const follow = start.origin.top + delta.y + scrolled
+        const { top, snapped } = ghostTop(follow, target, scale, !reducedMotion())
+        return { block: start.block, candidates, target, ghost: { left: start.origin.left + delta.x, top, width: start.origin.width, html: start.html, snapped } }
+    }
+    const onDragStart = (event: DragStartEvent) => {
+        const id = String(event.active.id)
+        const found = findBlock(editor.doc, id)
+        const origin = rects.blocks.get(id)
+        if (!found || !origin) return
+        const activator = event.activatorEvent as Partial<PointerEvent> | null
+        const scrollY = frameScrollY()
+        // O ponteiro em coordenadas da página; pelo teclado, o centro do bloco.
+        const pointer = typeof activator?.clientY === "number" ? { x: (activator.clientX ?? 0) + (frameDoc?.defaultView?.scrollX ?? 0), y: activator.clientY + scrollY } : { x: origin.left + origin.width / 2, y: origin.top + origin.height / 2 }
+        dragStart.current = { block: found.block, origin, pointer, scrollY, html: renderedBlockHtml(id) }
+        const view = dragView({ x: 0, y: 0 })
+        dragTarget.current = view?.target ?? null
+        setDragging(view)
+    }
+    const onDragMove = (event: DragMoveEvent) => {
+        const view = dragView(event.delta)
+        dragTarget.current = view?.target ?? null
+        setDragging(view)
+    }
+    const endDrag = (drop: boolean) => {
+        const target = drop ? dragTarget.current : null
+        dragTarget.current = null
+        const start = dragStart.current
+        dragStart.current = null
         setDragging(null)
-        const target = event.over ? parseDropId(String(event.over.id)) : null
-        const from = findBlock(editor.doc, String(event.active.id))
-        if (!target || !from) return
-        // Na mesma seção, descer passa por cima da posição antiga (o redutor tira antes de pôr).
-        const index = from.section.id === target.sectionId && target.index > from.blockIndex ? target.index - 1 : target.index
-        if (from.section.id === target.sectionId && index === from.blockIndex) return
+        if (!target || !start) return
+        const from = findBlock(editor.doc, start.block.id)
+        if (!from) return
+        const index = moveIndex({ sectionId: from.section.id, index: from.blockIndex }, target)
+        if (index === null) return
         editor.apply([{ op: "move-block", bloco: from.block.id, secao: target.sectionId, indice: index }], { label: "Mover elemento", confirm: true })
     }
+    // O bloco de origem fica esmaecido enquanto o fantasma anda.
+    const draggingId = dragging?.block.id ?? null
+    useEffect(() => {
+        if (!draggingId || !frameDoc) return
+        const element = frameDoc.querySelector<HTMLElement>(`[data-landing-block="${CSS.escape(draggingId)}"]`)
+        if (!element) return
+        const previous = element.style.opacity
+        element.style.opacity = "0.35"
+        element.dataset.landingDragging = ""
+        return () => {
+            element.style.opacity = previous
+            delete element.dataset.landingDragging
+        }
+    }, [draggingId, frameDoc])
     const openMenu = useCallback((target: { blockId?: string; sectionId?: string }, point: { x: number; y: number }) => setMenu({ ...target, point }), [])
     const others = editor.collab.members.filter((member) => member.id !== editor.collab.me).map((member) => member.nome)
 
@@ -236,9 +291,10 @@ function EditorLayout() {
                         <LandingEditorBridgeContext.Provider value={editor.bridge}>
                             <LandingDocumentView key={editor.animationsRun} model={editor.model} view={editor.options.view} document={shownDoc} context={editor.previewContext} />
                         </LandingEditorBridgeContext.Provider>
-                        <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+                        <DndContext sensors={sensors} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={() => endDrag(true)} onDragCancel={() => endDrag(false)}>
                             <EditorOverlay rects={rects} hover={hover} scale={scale} onOpenMenu={openMenu} />
                             {!dragging && <SpacingHandles rects={rects} scale={scale} />}
+                            {!dragging && <ResizeHandles rects={rects} scale={scale} />}
                             <StructureLayer rects={rects} scale={scale} dragging={dragging} onAdd={setLibrary} />
                         </DndContext>
                         <RemoteLayer rects={rects} scale={scale} />

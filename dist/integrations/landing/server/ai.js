@@ -3,7 +3,8 @@ import { DomainError, recordAudit } from "../../../server/services.js";
 import { moduleLogger } from "../../shared/module-log.js";
 import { createLandingBlock } from "../document/factory.js";
 import { LANDING_SLOT_TYPE } from "../document/definition.js";
-import { blockAllowedIn, blockLabel, findBlock, findSection } from "../document/rules.js";
+import { applyLandingOps, invertLandingOp } from "../document/ops.js";
+import { blockAllowedIn, blockLabel, findBlock, findSection, sectionLabel } from "../document/rules.js";
 import { firstIssueMessage, landingDocumentSchemas } from "../document/schema.js";
 import { LANDING_AI_AGENT_DEFAULTS, LANDING_AI_AGENTS, LANDING_EDITOR_EVENTS, landingAiAgentSettingsSchema, } from "../editor-contract.js";
 import { assertModelReadsFiles, blockAnswerSchema, blockDesignerInstructions, blockDesignerPrompt, defaultLandingAiGenerate, pageAnswerSchema, pageDesignerInstructions, pageDesignerPrompt, parseJsonAnswer } from "./ai-generate.js";
@@ -11,6 +12,59 @@ import { getLandingDraft, patchLandingDraft, publishEditorEvent } from "./editor
 import { activeLocks, isLockExpired, lockedMessage, lockExpiry } from "./locks.js";
 import { LANDING_LOCK_HEARTBEAT_MS } from "../editor-contract.js";
 import { sanitizeSlotHtml, slotRefusalMessage } from "./sanitize.js";
+const PAGE_MOTION_KEYS = ["ativo", "rolagemSuave"];
+const SECTION_MOTION_KEYS = ["gatilho", "sequencia", "intervalo", "detalhes"];
+/** Operações do movimento proposto (só os campos conhecidos). */
+function motionOps(motion) {
+    if (!motion)
+        return [];
+    const ops = [];
+    for (const key of PAGE_MOTION_KEYS)
+        if (motion.pagina && key in motion.pagina)
+            ops.push({ op: "set-motion", alvo: "pagina", campo: key, valor: motion.pagina[key] ?? null });
+    for (const entry of motion.secoes)
+        for (const key of SECTION_MOTION_KEYS)
+            if (key in entry.movimento)
+                ops.push({ op: "set-motion", alvo: "secao", id: entry.secaoId, campo: key, valor: entry.movimento[key] ?? null });
+    return ops;
+}
+const motionValue = (doc, op) => {
+    if (op.op !== "set-motion")
+        return undefined;
+    const holder = op.alvo === "pagina" ? doc.movimento : op.alvo === "secao" ? findSection(doc, op.id ?? "")?.section.movimento : findBlock(doc, op.id ?? "")?.block.movimento;
+    return holder?.[op.campo] ?? null;
+};
+/**
+ * Movimento do plano do Designer da página: só seções que existem e campos conhecidos, conferido contra o schema (com o
+ * catálogo do kit). Fora das regras, fica de fora com o motivo.
+ */
+function planMotion(deps, doc, raw) {
+    const model = deps.editor.model;
+    if (!raw || !model.movimentos)
+        return { movimento: null, aviso: null };
+    const pick = (value, keys) => (value ? Object.fromEntries(keys.filter((key) => key in value).map((key) => [key, value[key]])) : {});
+    const pagina = pick(raw.pagina, PAGE_MOTION_KEYS);
+    const secoes = (raw.secoes ?? [])
+        .map((entry) => {
+        const found = findSection(doc, entry.secaoId);
+        return found ? { secaoId: entry.secaoId, rotulo: sectionLabelOf(deps, found.section), movimento: pick(entry.movimento, SECTION_MOTION_KEYS) } : null;
+    })
+        .filter((entry) => Boolean(entry && Object.keys(entry.movimento).length));
+    const movimento = { pagina: Object.keys(pagina).length ? pagina : null, secoes };
+    const ops = motionOps(movimento);
+    if (!ops.length)
+        return { movimento: null, aviso: null };
+    try {
+        const parsed = landingDocumentSchemas(model).document.safeParse(applyLandingOps(doc, ops));
+        if (!parsed.success)
+            return { movimento: null, aviso: `O movimento proposto ficou de fora: ${firstIssueMessage(parsed.error)}` };
+    }
+    catch {
+        return { movimento: null, aviso: "O movimento proposto ficou de fora: ele não cabe na página." };
+    }
+    return { movimento, aviso: null };
+}
+const sectionLabelOf = (deps, section) => sectionLabel(deps.editor.model, section);
 const FINAL = ["aplicada", "descartada", "cancelada", "desfeita", "erro"];
 const CONCURRENCY = 3;
 const running = new Map();
@@ -66,7 +120,7 @@ function ai(deps) {
 const hashBlock = (block) => (block ? createHash("sha256").update(JSON.stringify(block)).digest("hex") : "");
 export async function toProposalDto(deps, proposal) {
     const names = await deps.names([proposal.por]);
-    const { anexos: _anexos, aplicado: _aplicado, ...rest } = proposal;
+    const { anexos: _anexos, aplicado: _aplicado, movimentoAplicado: _movimento, ...rest } = proposal;
     return { ...rest, porNome: names.get(proposal.por) ?? null, criadoEm: proposal.criadoEm.toISOString(), atualizadoEm: proposal.atualizadoEm.toISOString() };
 }
 const CLOSED = ["aplicada", "descartada", "cancelada", "desfeita"];
@@ -348,7 +402,8 @@ export async function requestPageDesign(deps, input, actor, requestOptions = {})
                 continue;
             itens.push(item(blocoId, blockLabel(model, doc, blocoId), "remover", "Remover", { status: "pronto", exigeAceite: found.block.origem === "ia" }));
         }
-        await update(deps, proposal.id, { mensagem: plan.data.resposta, itens, status: itens.length ? "aguardando" : "pronta" });
+        const motion = planMotion(deps, doc, plan.data.movimento);
+        await update(deps, proposal.id, { mensagem: plan.data.resposta, itens, status: itens.length ? "aguardando" : "pronta", movimento: motion.movimento, avisos: motion.aviso ? [motion.aviso] : [] });
         if (!itens.length)
             return;
         // Espera os elementos existentes ficarem livres (outras pessoas editando).
@@ -421,7 +476,8 @@ export async function applyLandingProposal(deps, id, input, actor) {
     if (proposal.status !== "pronta")
         throw new DomainError(409, "A proposta ainda não está pronta (ou já foi aplicada ou descartada).", "AI_NOT_READY");
     const chosen = proposal.itens.filter((entry) => (entry.status === "pronto" && (input.itens ? input.itens.includes(entry.blocoId) : !entry.exigeAceite)));
-    if (!chosen.length)
+    const motion = motionOps(proposal.movimento);
+    if (!chosen.length && !motion.length)
         throw new DomainError(400, "Escolha ao menos um elemento para aplicar.", "AI_NOTHING_CHOSEN");
     const draft = await getLandingDraft(deps, actor.id);
     const doc = draft.documento;
@@ -442,6 +498,13 @@ export async function applyLandingProposal(deps, id, input, actor) {
             snapshots.push({ blocoId: entry.blocoId, antes: found.block, depois: null, posicao: { secaoId: found.section.id, indice: found.blockIndex } });
         }
     }
+    const motionApplied = [];
+    for (const op of motion) {
+        if (op.op === "set-motion" && op.alvo === "secao" && !findSection(doc, op.id ?? ""))
+            continue;
+        motionApplied.push({ desfazer: invertLandingOp(doc, op), depois: op.op === "set-motion" ? op.valor : null });
+        ops.push(op);
+    }
     if (!ops.length)
         throw new DomainError(409, "Os elementos da proposta não existem mais no rascunho.", "AI_STALE");
     await patchLandingDraft(deps, { revisao: draft.revisao, clientId: input.clientId, ops, confirmar: true }, actor, {
@@ -454,7 +517,7 @@ export async function applyLandingProposal(deps, id, input, actor) {
         },
     });
     const applied = new Set(snapshots.map((snapshot) => snapshot.blocoId));
-    await update(deps, id, { status: "aplicada", aplicado: snapshots, itens: proposal.itens.map((entry) => (applied.has(entry.blocoId) ? { ...entry, status: "aplicado" } : entry)) });
+    await update(deps, id, { status: "aplicada", aplicado: snapshots, movimentoAplicado: motionApplied, itens: proposal.itens.map((entry) => (applied.has(entry.blocoId) ? { ...entry, status: "aplicado" } : entry)) });
     stopKeepAlive(id);
     await unlockAi(deps, proposal);
     return toProposalDto(deps, (await ai(deps).store.get(id)));
@@ -493,8 +556,18 @@ export async function undoLandingProposal(deps, id, clientId, actor) {
         else if (snapshot.antes && !snapshot.depois && snapshot.posicao && findSection(draft.documento, snapshot.posicao.secaoId))
             ops.push({ op: "insert-block", secao: snapshot.posicao.secaoId, indice: snapshot.posicao.indice, bloco: snapshot.antes });
     }
+    const motionUndo = [];
+    for (const entry of proposal.movimentoAplicado ?? []) {
+        if (JSON.stringify(motionValue(draft.documento, entry.desfazer)) !== JSON.stringify(entry.depois ?? null)) {
+            avisos.push("Não foi possível desfazer parte do movimento: ele foi alterado depois.");
+            continue;
+        }
+        motionUndo.push(entry.desfazer);
+    }
+    ops.reverse();
+    ops.push(...motionUndo.reverse());
     if (ops.length)
-        await patchLandingDraft(deps, { revisao: draft.revisao, clientId, ops: [...ops].reverse(), confirmar: true }, actor, { historyAction: "ia", pedido: `Desfazer: ${proposal.pedido}`, auditAction: "APLICAR_IA" });
+        await patchLandingDraft(deps, { revisao: draft.revisao, clientId, ops, confirmar: true }, actor, { historyAction: "ia", pedido: `Desfazer: ${proposal.pedido}`, auditAction: "APLICAR_IA" });
     stopKeepAlive(id);
     await update(deps, id, { status: "desfeita", avisos });
     await recordAudit({ userId: actor.id, entidade: deps.editor.draftAuditEntity ?? "LandingRascunho", entidadeId: id, acao: "DESFAZER_IA", depois: { desfeitos: ops.length, pulados: avisos.length } }).catch(() => undefined);

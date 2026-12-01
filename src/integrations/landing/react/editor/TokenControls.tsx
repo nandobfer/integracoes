@@ -58,6 +58,42 @@ export function SpacingControl({ label, value, device, steps, disabled, onChange
     )
 }
 
+/** Tamanho por token (logo, imagem, ícone...), com o valor do modo ativo e o "Padrão". */
+export function SizeControl({ label, value, device, options, disabled, onChange, onDefault, hint }: { label: string; value: LandingResponsive<string>; device: LandingDevice; options: readonly { token: string; label: string }[]; disabled?: boolean; onChange(next: LandingResponsive<string>): void; onDefault(): void; hint?: string }) {
+    const id = useId()
+    const current = valueForDevice(value, device)
+    const chosen = options.find((option) => option.token === current.value)
+    return (
+        <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={id}>{`${label} · ${deviceLabel(device)}`}</Label>
+                <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" disabled={disabled || (value.base === null && value.lg === null)} onClick={onDefault}>
+                    <RotateCcw aria-hidden className="size-3" />
+                    Padrão
+                </Button>
+            </div>
+            <Select value={chosen ? chosen.token : DEFAULT} disabled={disabled} onValueChange={(next) => onChange(withDeviceValue(value, device, next === DEFAULT ? null : next))}>
+                <SelectTrigger id={id} aria-describedby={`${id}-info`}>
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value={DEFAULT}>Padrão do componente</SelectItem>
+                    {options.map((option) => (
+                        <SelectItem key={option.token} value={option.token}>
+                            {option.label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            <p id={`${id}-info`} className="text-xs text-muted-foreground">
+                {deviceLabel(device)}: {chosen ? chosen.label : "padrão"}
+                {current.inherited ? " (o mesmo do celular)" : ""}
+                {hint ? ` ${hint}` : ""}
+            </p>
+        </div>
+    )
+}
+
 export function OptionSelect<T extends string | number>({ label, value, options, disabled, onChange, hint }: { label: string; value: T | null; options: readonly { value: T; label: string }[]; disabled?: boolean; onChange(next: T | null): void; hint?: string }) {
     const id = useId()
     return (

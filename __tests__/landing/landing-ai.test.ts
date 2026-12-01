@@ -35,7 +35,9 @@ import {
   type StoredLandingDraft,
   type StoredLandingLock,
 } from '@nandobfer/integracoes/modules/integrations/landing/server'
-import { factory, testModel } from './fixtures'
+import { factory, motionModel, testModel } from './fixtures'
+
+let kit = testModel()
 
 let draft: (Omit<StoredLandingDraft, "documento"> & { documento: LandingDocument }) | null
 let locks: StoredLandingLock[]
@@ -95,10 +97,10 @@ const aiStore: LandingAiStore = {
 const adapter = () =>
   landingServer<LandingDocument>({
     store: { list: async () => [], find: async () => null, create: async () => true },
-    ...landingEditorContentOptions(testModel()),
+    ...landingEditorContentOptions(kit),
     publisherNames: async (ids) => new Map(ids.map((id) => [id, `Pessoa ${id}`])),
     editor: {
-      model: testModel(),
+      model: kit,
       drafts: {
         get: async () => (draft ? structuredClone(draft) : null),
         create: async (record) => {
@@ -143,6 +145,7 @@ const titleBlock = (texto: string, extra: Record<string, unknown> = {}) => JSON.
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  kit = testModel()
   draft = null
   locks = []
   proposals = new Map()
@@ -364,6 +367,48 @@ describe('Designer da página', () => {
     expect(undone.status).toBe(200)
     expect(draft!.documento.secoes[1].blocos.map((block) => block.conteudo.texto)).toEqual(['Olá', 'Alterado depois'])
     expect(undone.body.data.avisos).toEqual([expect.stringContaining('foi alterado depois')])
+  })
+})
+
+describe('movimento pelos agentes (kit com catálogo)', () => {
+  beforeEach(async () => {
+    kit = motionModel()
+    draft = null
+    await call('GET', 'landing/draft')
+  })
+
+  it('Designer da página propõe o movimento da página e das seções; aplicar grava; desfazer volta; o catálogo vai no pedido', async () => {
+    answers.push(() => JSON.stringify({ resposta: 'Deixo o início entrar junto e desligo a rolagem suave.', alterar: [], criar: [], remover: [], movimento: { pagina: { rolagemSuave: false }, secoes: [{ secaoId: 'inicio', movimento: { sequencia: 'juntos', inexistente: 1 } }, { secaoId: 'sumiu', movimento: { sequencia: 'juntos' } }] } }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Animações mais calmas', anexos: [], clientId: 'sessao-a1' })
+    await waitLandingAiIdle(started.body.data.id)
+    const id = started.body.data.id
+    expect(proposals.get(id)).toMatchObject({ status: 'pronta', movimento: { pagina: { rolagemSuave: false }, secoes: [{ secaoId: 'inicio', movimento: { sequencia: 'juntos' } }] } })
+    expect(prompts[0].instructions).toContain('Movimento (animações)')
+    expect(prompts[0].prompt).toContain('"sequenciasDaSecao"')
+    const applied = await call('POST', `landing/ai/proposals/${id}/apply`, { itens: null, clientId: 'sessao-a1' })
+    expect(applied.status).toBe(200)
+    expect(draft!.documento.movimento).toEqual({ ativo: null, rolagemSuave: false })
+    expect(draft!.documento.secoes[1].movimento).toMatchObject({ sequencia: 'juntos' })
+    const undone = await call('POST', `landing/ai/proposals/${id}/undo`, { clientId: 'sessao-a1' })
+    expect(undone.status).toBe(200)
+    expect(draft!.documento.movimento?.rolagemSuave ?? null).toBeNull()
+    expect(draft!.documento.secoes[1].movimento?.sequencia ?? null).toBeNull()
+  })
+
+  it('movimento fora do catálogo fica de fora com aviso; o Designer de bloco vê o que o bloco aceita', async () => {
+    answers.push(() => JSON.stringify({ resposta: 'Ok', alterar: [], criar: [], remover: [], movimento: { secoes: [{ secaoId: 'inicio', movimento: { sequencia: 'pulando' } }] } }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Anime', anexos: [], clientId: 'sessao-a1' })
+    await waitLandingAiIdle(started.body.data.id)
+    expect(proposals.get(started.body.data.id)).toMatchObject({ movimento: null, avisos: [expect.stringContaining('O movimento proposto ficou de fora')] })
+    await call('POST', `landing/ai/proposals/${started.body.data.id}/discard`, {})
+
+    answers.push((input) => JSON.stringify({ bloco: { ...draft!.documento.secoes[2].blocos[0], movimento: { entrada: 'subir', duracao: '300', atraso: null, detalhes: null, interacao: 'borda', laco: null } }, _prompt: input.prompt.length }))
+    const block = await call('POST', 'landing/ai/block', { blocoId: 'recursos-cartoes', pedido: 'Cartões com borda no hover', anexos: [], clientId: 'sessao-a1' })
+    await waitLandingAiIdle(block.body.data.id)
+    expect(JSON.parse(prompts.at(-1)!.prompt).tipo.movimento).toEqual({ entradas: ['subir'], interacoes: ['borda'], lacos: [], detalhes: 'Cartões um depois do outro' })
+    expect(proposals.get(block.body.data.id)!.status).toBe('pronta')
+    await call('POST', `landing/ai/proposals/${block.body.data.id}/apply`, { itens: null, clientId: 'sessao-a1' })
+    expect(draft!.documento.secoes[2].blocos[0].movimento).toMatchObject({ entrada: 'subir', interacao: 'borda' })
   })
 })
 

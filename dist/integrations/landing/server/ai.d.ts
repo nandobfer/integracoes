@@ -1,5 +1,6 @@
 import type { IntegrationsActor } from "../../../server/runtime";
 import { type LandingBlock, type LandingDocument } from "../document/definition";
+import { type LandingOp } from "../document/ops";
 import { type LandingAiAgentKind, type LandingAiAgentSettings, type LandingAiConversationMessage, type LandingAiProposalDto } from "../editor-contract";
 import { type LandingAiFile, type LandingAiGenerate } from "./ai-generate";
 import { type LandingEditorDeps } from "./editor";
@@ -26,6 +27,11 @@ export interface StoredLandingAiProposal extends Omit<LandingAiProposalDto, "por
             secaoId: string;
             indice: number;
         } | null;
+    }[];
+    /** Movimento aplicado (página e seções): a operação que desfaz e o valor que ficou. */
+    movimentoAplicado?: {
+        desfazer: LandingOp;
+        depois: unknown;
     }[];
 }
 export interface LandingAiStore {

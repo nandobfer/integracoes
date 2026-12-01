@@ -100,12 +100,25 @@ validados ao receber. O `RealtimeChannelHandle` do app ganhou `trigger` e `membe
 
 - **Designer de bloco** (`landing-block-designer`): recebe o tipo e o JSON Schema, o bloco, a seção, o resumo da
   página, os tokens e os anexos; devolve `{bloco}` ou `{recusa, alternativa}`. A resposta é validada (mesmo id, tipo
-  igual ou slot, schema, sanitizador). A IA trava o elemento até aplicar ou descartar.
+  igual ou slot, schema, sanitizador). Só as chaves de topo de um bloco (`tipo`, `conteudo`, `estilo`, `espacamento`,
+  `colunas`, `movimento`) são lidas da resposta: uma chave a mais (ex.: `secao`, copiada do contexto) fica de fora, com
+  log. Se a validação recusar (formato, tipo, schema ou sanitizador), o agente recebe o motivo e a própria resposta e
+  tem **uma** rodada de correção (`blockDesignerRepairPrompt`); a recusa explicada pela IA não gasta a rodada. A IA
+  trava o elemento até aplicar, descartar ou falhar.
+- **Desfecho sempre visível (0.19.0):** a proposta com `erro` (falha, recusa ou geração interrompida) continua na lista
+  do editor (`LANDING_AI_OPEN_STATUSES`) até quem pediu fechar; a barra da proposta mostra o motivo (e a sugestão) com
+  "Tentar de novo" (reabre o pedido preenchido no mesmo elemento) e "Fechar" (descarta). Trava de IA vencida com a
+  proposta ainda trabalhando (o processo caiu no meio) vira `erro` com `LANDING_AI_INTERRUPTED_MESSAGE`; a pronta
+  sem o sinal do navegador continua descartada. Cada desfecho (pronta, recusa, falha, cancelado, interrompido) entra
+  no histórico do rascunho com o pedido (`acao: "ia"`, `appendLandingHistory`, sem mudar a `revisao`).
 - **Designer da página** (`landing-page-designer`): planeja (`alterar`/`criar`/`remover`), espera os elementos
   ocupados ("Aguardando liberação"), trava e delega ao Designer de bloco (até 3 ao mesmo tempo). Blocos com
   `origem: ia` só entram se o pedido os citar e com aceite individual.
 - **Aplicar** recalcula sobre o rascunho atual e passa pela mesma gravação. **Desfazer proposta** volta cada bloco ao
   retrato de antes e pula (com aviso) o que alguém alterou depois.
+- **Teste do hub "Agentes":** `landingAiAgentsTester()` (para `aiServerAdapters({ agentsTester })`) confere os dois
+  agentes na hora: ligado, provedor e modelo, provedor respondendo (`agentAvailability`) e modelo, variante e reservas
+  no catálogo (`assertAgentCatalog`), no molde do `aiAgentsTester`.
 - Geração pelo core de IA (`streamAi` + `runModelChain`, com reservas e consumo na origem do agente). `streamAi` aceita
   `files` (imagens e PDF como partes da mensagem). Modelo que não lê imagem/PDF é recusado antes de gerar.
 

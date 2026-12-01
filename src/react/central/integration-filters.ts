@@ -9,7 +9,7 @@ import { urlFilterCodecs, type UrlFilterSchema } from "../hooks/useUrlFilters"
  */
 
 export const INTEGRATION_ORIGIN_FILTERS = ["todas", "library", "app"] as const
-export const INTEGRATION_STATUS_FILTERS = ["todas", "ok", "warn", "error", "unknown"] as const
+export const INTEGRATION_STATUS_FILTERS = ["todas", "ok", "warn", "error", "unknown", "untested"] as const
 export const INTEGRATION_CONFIG_FILTERS = ["todas", "configurada", "nao-configurada"] as const
 
 export type IntegrationOriginFilter = (typeof INTEGRATION_ORIGIN_FILTERS)[number]
@@ -44,6 +44,7 @@ export const INTEGRATION_STATUS_OPTIONS: ReadonlyArray<{ value: IntegrationStatu
     { value: "warn", label: "Disponível com restrição" },
     { value: "error", label: "Falha na conexão" },
     { value: "unknown", label: "Ainda não verificado" },
+    { value: "untested", label: "Sem teste" },
 ]
 
 export const INTEGRATION_CONFIG_OPTIONS: ReadonlyArray<{ value: IntegrationConfigFilter; label: string }> = [

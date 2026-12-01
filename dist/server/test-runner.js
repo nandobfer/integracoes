@@ -1,5 +1,6 @@
 import { persistence } from "./persistence.js";
 import { integrationDebugChannel, INTEGRATION_STATUS_EVENT, isActivatable } from "../core/definition.js";
+import { INTEGRATION_UNTESTED_MESSAGE } from "../core/dto.js";
 import { getIntegrationConfig } from "./config.js";
 import { integrationDebug } from "./debug.js";
 import { activeRegistry, getDefinition, serverAdapterFor } from "./registry-runtime.js";
@@ -8,12 +9,9 @@ import { runtime } from "./runtime.js";
 export const INTEGRATION_TEST_TIMEOUT_MS = 60_000;
 /** Espera antes de repetir um teste que falhou (`retries`), para uma falha passageira não virar status vermelho. */
 export const INTEGRATION_TEST_RETRY_DELAY_MS = 5_000;
-const noTester = async () => {
-    throw new Error("Integração sem teste de conexão");
-};
 async function testerFor(id) {
     const def = await getDefinition(id);
-    return (def && serverAdapterFor(def)?.tester) || noTester;
+    return (def && serverAdapterFor(def)?.tester) || null;
 }
 /**
  * Executa o teste de conexão de uma integração e grava o resultado como status atual.
@@ -25,6 +23,11 @@ async function testerFor(id) {
 export async function runIntegrationTest(id, options) {
     const tester = options.testers?.[id] ?? (await testerFor(id));
     const dbg = integrationDebug(id);
+    // Sem teste de conexão: não marca andamento nem grava status (a falta de teste não é falha).
+    if (!tester) {
+        options.emit?.("info", INTEGRATION_UNTESTED_MESSAGE);
+        return { ok: false, untested: true, latencyMs: 0, message: INTEGRATION_UNTESTED_MESSAGE };
+    }
     const startedAt = Date.now();
     const signal = AbortSignal.any([AbortSignal.timeout(INTEGRATION_TEST_TIMEOUT_MS), ...(options.signal ? [options.signal] : [])]);
     const emit = (level, message) => {
@@ -123,10 +126,12 @@ async function publishStatus(event) {
         runtime().logger.warn({ err: error, integrationId: event.id }, "[integrations] Falha ao publicar status no realtime");
     }
 }
-/** Integrações ativáveis (campo público `active`) desativadas ficam fora do teste periódico. */
-async function healthCheckQueue() {
+/** Integrações ativáveis (campo público `active`) desativadas e as sem teste de conexão ficam fora do teste periódico. */
+async function healthCheckQueue(testers = {}) {
     const ids = [];
     for (const def of (await activeRegistry()).all()) {
+        if (!testers?.[def.id] && !serverAdapterFor(def)?.tester)
+            continue;
         if (isActivatable(def)) {
             const values = (await getIntegrationConfig(def.id).catch(() => null));
             if (values?.active !== true)
@@ -141,7 +146,7 @@ async function healthCheckQueue() {
  * falha é repetida uma vez antes de gravar o status vermelho (falha passageira não bloqueia nada).
  */
 export async function runAllIntegrationHealthChecks(concurrency = 3, options = {}) {
-    const queue = await healthCheckQueue();
+    const queue = await healthCheckQueue(options.testers);
     const results = {};
     async function worker() {
         for (let id = queue.shift(); id; id = queue.shift()) {

@@ -299,7 +299,7 @@ function EditorLayout() {
                         </DndContext>
                         <RemoteLayer rects={rects} scale={scale} />
                     </PreviewFrame>
-                    <ProposalBar />
+                    <ProposalBar onRetry={(blockId, pedido, point) => setAiTarget({ blockId, point, pedido })} />
                     {!frameDoc && (
                         <div className="absolute inset-0 bg-background">
                             <LandingPreviewSkeleton />

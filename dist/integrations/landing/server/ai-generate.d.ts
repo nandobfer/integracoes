@@ -44,6 +44,8 @@ export declare function blockDesignerPrompt(input: {
         texto: string;
     }[];
 }): string;
+/** Rodada de correção do Designer de bloco: o pedido original, a resposta recusada e o motivo da recusa. */
+export declare function blockDesignerRepairPrompt(prompt: string, answer: string, reason: string): string;
 export declare function pageDesignerPrompt(input: {
     model: LandingKitModel;
     doc: LandingDocument;

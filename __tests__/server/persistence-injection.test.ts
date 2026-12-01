@@ -28,6 +28,7 @@ vi.mock("../../src/mongoose/persistence", () => {
 
 import { defineIntegration } from "../../src/core/definition"
 import { createTestRuntime, type TestRuntime } from "../../src/testing"
+import { defineIntegrationServer } from "../../src/server/adapter"
 import { getIntegrationDetail, listIntegrationLogs, listIntegrations, updateIntegration } from "../../src/server/service"
 import { runIntegrationTest } from "../../src/server/test-runner"
 import { drainIntegrationDebug, integrationDebug } from "../../src/server/debug"
@@ -51,7 +52,7 @@ let runtime: TestRuntime
 beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     vi.spyOn(console, "warn").mockImplementation(() => undefined)
-    runtime = createTestRuntime({ integrations: [exemplo, ...aiIntegrationList()] })
+    runtime = createTestRuntime({ integrations: [exemplo, ...aiIntegrationList()], adapters: [defineIntegrationServer({ id: "exemplo", tester: async () => "conectado" })] })
 })
 
 describe("persistência em memória injetada", () => {

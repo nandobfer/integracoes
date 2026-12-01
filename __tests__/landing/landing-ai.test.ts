@@ -196,7 +196,8 @@ describe('Designer de bloco', () => {
 
   it('resposta que troca o tipo, sai do schema ou traz script: recusada, nada entra no rascunho e a trava sai', async () => {
     for (const bad of [JSON.stringify({ bloco: { tipo: 'cartoes' } }), titleBlock('x'.repeat(5000)), JSON.stringify({ bloco: { tipo: 'slot', conteudo: { nome: 's', html: '<p onclick="x()">oi</p>' } } }), 'sem json']) {
-      answers.push(() => bad)
+      // A rodada de correção também erra: o motivo da recusa fica na proposta.
+      answers.push(() => bad, () => bad)
       const before = draft!.revisao
       const started = await blockRequest()
       await waitLandingAiIdle(started.body.data.id)
@@ -240,6 +241,92 @@ describe('Designer de bloco', () => {
     locks[0].sinalEm = new Date(Date.now() - 31_000)
     expect(await releaseExpiredLandingEditorLocks()).toEqual(['inicio-titulo'])
     expect(proposals.get(started.body.data.id)!.status).toBe('descartada')
+  })
+})
+
+describe('Designer de bloco: sempre um desfecho visível (MON-11)', () => {
+  const historyOf = () => draft!.historico.filter((entry) => entry.acao === 'ia')
+
+  it('chave a mais no bloco (ex.: `secao` copiada do contexto) fica de fora e a proposta sai pronta', async () => {
+    answers.push(() => titleBlock('Acolhedor', { secao: { id: 'inicio' } }))
+    const revisao = draft!.revisao
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    const proposal = proposals.get(started.body.data.id)!
+    expect(proposal).toMatchObject({ status: 'pronta', itens: [{ status: 'pronto', depois: { conteudo: { texto: 'Acolhedor' } } }] })
+    expect(proposal.itens[0].depois).not.toHaveProperty('secao')
+    expect(prompts).toHaveLength(1)
+    // Pedido e desfecho no histórico do rascunho, sem mudar a revisão (ninguém leva 409 por isso).
+    expect(historyOf().at(-1)).toMatchObject({ descricao: expect.stringContaining('Designer de bloco: proposta pronta para'), pedido: 'Título mais acolhedor' })
+    expect(draft!.revisao).toBe(revisao)
+  })
+
+  it('resposta recusada pela validação ganha UMA rodada de correção com o motivo; corrigida, sai pronta', async () => {
+    answers.push(() => titleBlock('x'.repeat(5000)), () => titleBlock('Corrigido'))
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    expect(proposals.get(started.body.data.id)).toMatchObject({ status: 'pronta', itens: [{ depois: { conteudo: { texto: 'Corrigido' } } }] })
+    expect(prompts).toHaveLength(2)
+    expect(prompts[1].prompt).toContain('Sua resposta anterior foi recusada pelo editor: A proposta da IA não passou nas regras do editor')
+    expect(prompts[1].agentKey).toBe('landing-block-designer')
+  })
+
+  it('correção recusada de novo: erro com a frase do motivo, trava solta, visível para quem pediu e no histórico; fechar descarta', async () => {
+    answers.push(() => titleBlock('x'.repeat(5000)), () => titleBlock('y'.repeat(5000)))
+    const revisao = draft!.revisao
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    expect(prompts).toHaveLength(2)
+    const proposal = proposals.get(started.body.data.id)!
+    expect(proposal).toMatchObject({ status: 'erro', mensagem: expect.stringContaining('regras do editor'), itens: [{ status: 'erro', erro: expect.stringContaining('regras do editor') }] })
+    expect(locks).toEqual([])
+    expect(draft!.revisao).toBe(revisao)
+    expect(historyOf().at(-1)).toMatchObject({ descricao: expect.stringMatching(/^Designer de bloco: falhou em .+: A proposta da IA não passou nas regras do editor/), pedido: 'Título mais acolhedor' })
+    const listed = await call('GET', 'landing/ai')
+    expect(listed.body.data.propostas).toEqual([expect.objectContaining({ id: started.body.data.id, status: 'erro' })])
+    // O elemento volta a ficar livre para a pessoa.
+    expect((await call('POST', 'landing/locks', { blocoId: 'inicio-titulo', clientId: 'sessao-b1' })).status).toBeLessThan(300)
+    expect((await call('POST', `landing/ai/proposals/${started.body.data.id}/discard`)).status).toBeLessThan(300)
+    expect(proposals.get(started.body.data.id)!.status).toBe('descartada')
+  })
+
+  it('recusa explicada pela IA não gasta a rodada de correção e entra no histórico', async () => {
+    answers.push(() => JSON.stringify({ recusa: 'Imagens não cabem num título', alternativa: 'Transformar em slot' }))
+    const started = await blockRequest()
+    await waitLandingAiIdle(started.body.data.id)
+    expect(prompts).toHaveLength(1)
+    expect(historyOf().at(-1)!.descricao).toMatch(/^Designer de bloco: .+ recusado: Imagens não cabem num título$/)
+  })
+
+  it('geração interrompida (o servidor caiu no meio): a trava vence e a proposta vira erro visível, não some', async () => {
+    const old = new Date(Date.now() - 31_000)
+    const proposal: StoredLandingAiProposal = { id: 'f'.repeat(32), tipo: 'bloco', status: 'gerando', pedido: 'Mais curto', por: 'u1', clientId: 'sessao-a1', mensagem: null, aguardando: [], itens: [{ blocoId: 'inicio-titulo', rotulo: 'Título', acao: 'alterar', status: 'gerando', depois: null, destino: null, instrucao: 'Mais curto', recusa: null, alternativa: null, erro: null, exigeAceite: false }], avisos: [], anexos: [], aplicado: [], criadoEm: old, atualizadoEm: old }
+    proposals.set(proposal.id, proposal)
+    locks = [{ blocoId: 'inicio-titulo', dono: 'u1', clientId: 'sessao-a1', motivo: 'ia', sinalEm: old, interacaoEm: old, propostaId: proposal.id }]
+    expect(await releaseExpiredLandingEditorLocks()).toEqual(['inicio-titulo'])
+    expect(proposals.get(proposal.id)).toMatchObject({ status: 'erro', mensagem: 'A geração foi interrompida (o servidor reiniciou ou a conexão caiu). Tente de novo.', itens: [{ status: 'erro' }] })
+    expect(locks).toEqual([])
+    expect(historyOf().at(-1)).toMatchObject({ descricao: expect.stringContaining('Designer de bloco: pedido interrompido em Título'), pedido: 'Mais curto' })
+  })
+
+  it('cancelar enquanto gera solta a trava e registra o cancelamento', async () => {
+    answers.push((input) => new Promise((_resolve, reject) => input.signal.addEventListener('abort', () => reject(new Error('abortado')))))
+    const started = await blockRequest()
+    await vi.waitFor(() => expect(prompts).toHaveLength(1))
+    await call('POST', `landing/ai/proposals/${started.body.data.id}/discard?motivo=cancelada`)
+    await waitLandingAiIdle(started.body.data.id)
+    expect(proposals.get(started.body.data.id)!.status).toBe('cancelada')
+    expect(locks).toEqual([])
+    expect(historyOf().at(-1)!.descricao).toMatch(/^Designer de bloco: pedido cancelado em /)
+  })
+
+  it('Designer da página: a delegação também ganha a rodada de correção e o desfecho entra no histórico', async () => {
+    answers.push(() => JSON.stringify({ resposta: 'Ajusto o título.', alterar: [{ blocoId: 'inicio-titulo', instrucao: 'Acolhedor' }], criar: [], remover: [] }))
+    answers.push(() => titleBlock('x'.repeat(5000)), () => titleBlock('Acolhedor', { secao: 'inicio' }))
+    const started = await call('POST', 'landing/ai/page', { pedido: 'Título acolhedor', anexos: [], clientId: 'sessao-a1' })
+    await waitLandingAiIdle(started.body.data.id)
+    expect(proposals.get(started.body.data.id)).toMatchObject({ status: 'pronta', itens: [{ status: 'pronto', depois: { conteudo: { texto: 'Acolhedor' } } }] })
+    expect(historyOf().at(-1)).toMatchObject({ descricao: 'Designer da página: proposta pronta (1 elemento(s) pronto(s))', pedido: 'Título acolhedor' })
   })
 })
 
@@ -346,6 +433,8 @@ describe('Designer da página', () => {
 
   it('mínimo da lista protegido: elemento que esvazia os cartões é recusado e nada entra no rascunho', async () => {
     answers.push(() => JSON.stringify({ resposta: 'Tiro os cartões', alterar: [{ blocoId: 'recursos-cartoes', instrucao: 'sem cartões' }], criar: [], remover: [] }))
+    // A rodada de correção insiste no mesmo erro: o elemento fica com o motivo.
+    answers.push(() => JSON.stringify({ bloco: { ...factory().secoes[2].blocos[0], conteudo: { itens: [] } } }))
     answers.push(() => JSON.stringify({ bloco: { ...factory().secoes[2].blocos[0], conteudo: { itens: [] } } }))
     const started = await call('POST', 'landing/ai/page', { pedido: 'Tire os cartões', anexos: [], clientId: 'sessao-a1' })
     await waitLandingAiIdle(started.body.data.id)

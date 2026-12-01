@@ -37,6 +37,8 @@ export interface BlockAiTarget {
         x: number;
         y: number;
     };
+    /** Pedido já preenchido ("Tentar de novo" depois de um erro). */
+    pedido?: string;
 }
 /**
  * "Pedir para a IA alterar este elemento": popover com o nome do elemento, "Descreva o que deve mudar", anexos e

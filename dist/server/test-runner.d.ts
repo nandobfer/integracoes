@@ -8,6 +8,8 @@ export interface IntegrationTestResult {
     warn?: boolean;
     latencyMs: number;
     message: string;
+    /** A integração não tem teste de conexão: nada foi testado nem gravado (estado neutro, não é falha). */
+    untested?: boolean;
 }
 interface RunOptions {
     emit?: TestEmit;

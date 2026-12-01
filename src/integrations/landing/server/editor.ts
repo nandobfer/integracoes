@@ -279,6 +279,20 @@ export async function markDraftPublished(deps: LandingEditorDeps, versao: number
     log(deps).warn({ versao }, "[landing] Não foi possível registrar a publicação no histórico do rascunho")
 }
 
+/**
+ * Registra no histórico do rascunho algo que não muda o documento (ex.: o desfecho de um pedido à IA). A `revisao` não
+ * muda: quem está editando não recebe 409 por causa disso. Sem rascunho ainda, nada é registrado.
+ */
+export async function appendLandingHistory(deps: LandingEditorDeps, entry: Omit<StoredLandingHistoryEntry, "em">): Promise<void> {
+    for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
+        const record = await deps.editor.drafts.get()
+        if (!record) return
+        const saved: StoredLandingDraft = { ...record, historico: [...record.historico, { em: new Date(), ...entry }].slice(-LANDING_HISTORY_MAX) }
+        if (await deps.editor.drafts.replace(record.revisao, saved)) return
+    }
+    log(deps).warn({ acao: entry.acao }, "[landing] Não foi possível registrar no histórico do rascunho")
+}
+
 export async function landingDraftSummary(deps: LandingEditorDeps, actorId: string): Promise<LandingDraftSummaryDto> {
     const [record, current] = await Promise.all([ensureDraft(deps, actorId), deps.current()])
     const draft = readStoredDocument(deps, record.documento)

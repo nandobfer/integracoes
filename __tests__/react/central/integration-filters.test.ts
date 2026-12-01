@@ -47,6 +47,15 @@ describe("filtros da lista de integrações", () => {
         expect(ids(run({ origem: "library", situacao: "warn" }))).toEqual([])
     })
 
+    it("'Sem teste' separa as integrações sem teste de conexão das que falharam e das ainda não verificadas (MON-11)", () => {
+        const list = [...ITEMS, item("agentes", "Agentes", { health: { status: "untested" }, testable: false })]
+        const by = (situacao: IntegrationListFilterValues["situacao"]) => filterIntegrations(list, [], { ...DEFAULT_INTEGRATION_FILTERS, situacao }).items.map((entry) => entry.id)
+        expect(by("untested")).toEqual(["agentes"])
+        expect(by("error")).toEqual(["engramind"])
+        expect(by("unknown")).toEqual(["cep"])
+        expect(parseUrlFilters("?situacao=untested", DEFAULT_INTEGRATION_FILTERS, INTEGRATION_FILTERS_SCHEMA).situacao).toBe("untested")
+    })
+
     it("sem status ainda, a integração conta como 'Ainda não verificado'", () => {
         const semStatus = [item("novo", "Novo", { health: undefined as never })]
         expect(filterIntegrations(semStatus, [], { ...DEFAULT_INTEGRATION_FILTERS, situacao: "unknown" }).items.map((entry) => entry.id)).toEqual(["novo"])

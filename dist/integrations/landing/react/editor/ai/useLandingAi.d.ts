@@ -7,7 +7,7 @@ export declare function useLandingAi(enabled: boolean, clientId: string): {
     isError: boolean;
     refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<import("../api").LandingAiStateDto, Error>>;
     busy: boolean;
-    /** Proposta de bloco minha em andamento ou pronta (a prévia mostra o bloco proposto). */
+    /** Proposta de bloco minha em andamento, pronta (a prévia mostra o bloco proposto) ou com erro (até fechar). */
     blockProposal: LandingAiProposalDto | null;
     /** Última proposta do Designer da página (aberta, aplicada ou com erro). */
     pageProposal: LandingAiProposalDto | null;

@@ -207,6 +207,15 @@ export function blockDesignerPrompt(input) {
         anexosDeTexto: input.textFiles,
     }, null, 1);
 }
+/** Rodada de correção do Designer de bloco: o pedido original, a resposta recusada e o motivo da recusa. */
+export function blockDesignerRepairPrompt(prompt, answer, reason) {
+    return [
+        prompt,
+        `Sua resposta anterior foi recusada pelo editor: ${reason}`,
+        `Resposta anterior:\n${answer.slice(0, 20_000)}`,
+        'Corrija e devolva de novo SOMENTE o JSON no formato pedido ({"bloco": {...}} com o bloco completo, só com as chaves do bloco atual, ou {"recusa": ..., "alternativa": ...}).',
+    ].join("\n\n");
+}
 export function pageDesignerPrompt(input) {
     const library = Object.values(input.model.blocos)
         .filter((type) => type.novo)

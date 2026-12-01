@@ -6,7 +6,7 @@ import { urlFilterCodecs } from "../hooks/useUrlFilters.js";
  * valores padrão omitidos. A busca é local, tolerante a erro de digitação e sem diferenciar acentos.
  */
 export const INTEGRATION_ORIGIN_FILTERS = ["todas", "library", "app"];
-export const INTEGRATION_STATUS_FILTERS = ["todas", "ok", "warn", "error", "unknown"];
+export const INTEGRATION_STATUS_FILTERS = ["todas", "ok", "warn", "error", "unknown", "untested"];
 export const INTEGRATION_CONFIG_FILTERS = ["todas", "configurada", "nao-configurada"];
 export const DEFAULT_INTEGRATION_FILTERS = { busca: "", origem: "todas", situacao: "todas", config: "todas" };
 export const INTEGRATION_FILTERS_SCHEMA = {
@@ -26,6 +26,7 @@ export const INTEGRATION_STATUS_OPTIONS = [
     { value: "warn", label: "Disponível com restrição" },
     { value: "error", label: "Falha na conexão" },
     { value: "unknown", label: "Ainda não verificado" },
+    { value: "untested", label: "Sem teste" },
 ];
 export const INTEGRATION_CONFIG_OPTIONS = [
     { value: "todas", label: "Todas" },

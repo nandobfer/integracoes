@@ -5,7 +5,7 @@ import type { CronJobConfig } from "../core/crons"
 import { scheduleSignature } from "../core/schedule"
 import type { IntegrationLogLine } from "../core/log-format"
 import type { IntegrationUpdateInput } from "../core/schemas"
-import type { CronJobStateDto, IntegrationCapabilities, IntegrationDetailDto, IntegrationHealthDto, IntegrationListItemDto, IntegrationSecretStateDto, RevealedSecretDto } from "../core/dto"
+import { INTEGRATION_UNTESTED_MESSAGE, type CronJobStateDto, type IntegrationCapabilities, type IntegrationDetailDto, type IntegrationHealthDto, type IntegrationListItemDto, type IntegrationSecretStateDto, type RevealedSecretDto } from "../core/dto"
 import { buildResolvedIntegration, getIntegration, isIntegrationConfigured, managedSwaggerUrl } from "./config"
 import { activeRegistry, requireDefinition, serverAdapterFor } from "./registry-runtime"
 import { runtime, type IntegrationPermissionCheck } from "./runtime"
@@ -47,6 +47,15 @@ export function toHealth(
     }
 }
 
+/** A integração tem teste de conexão (o adaptador de servidor dela declara `tester`). */
+export function isIntegrationTestable(def: Pick<IntegrationDefinition, "id" | "kind">): boolean {
+    return Boolean(serverAdapterFor(def)?.tester)
+}
+
+/** Saúde exibida: sem teste de conexão, sempre o estado neutro (um `error` antigo gravado não vale mais). */
+export function healthOf(def: Pick<IntegrationDefinition, "id" | "kind">, status: StoredIntegrationStatus | null | undefined, now = Date.now()): IntegrationHealthDto {
+    return isIntegrationTestable(def) ? toHealth(status, now) : { status: "untested", message: INTEGRATION_UNTESTED_MESSAGE }
+}
 
 /** Ações liberadas na integração (sem verificador do app, tudo liberado). */
 export function capabilitiesOf(def: IntegrationDefinition, check?: IntegrationPermissionCheck): IntegrationCapabilities {
@@ -70,7 +79,8 @@ export async function listIntegrations(check?: IntegrationPermissionCheck): Prom
                 description: def.description,
                 source: integrationSource(def),
                 ...(def.icon ? { icon: def.icon } : {}),
-                health: toHealth(statusById.get(def.id)),
+                health: healthOf(def, statusById.get(def.id)),
+                testable: isIntegrationTestable(def),
                 ...(def.parent ? { parent: def.parent } : {}),
                 ...(def.kind ? { kind: def.kind } : {}),
                 path: registry.path(def.id),
@@ -152,7 +162,8 @@ export async function getIntegrationDetail(id: string, check?: IntegrationPermis
         stored: resolved.stored,
         updatedAt: stored?.updatedAt ? new Date(stored.updatedAt).toISOString() : undefined,
         updatedBy: stored?.updatedBy,
-        health: toHealth(status),
+        health: healthOf(def, status),
+        testable: isIntegrationTestable(def),
         swaggerUrl: (await managedSwaggerUrl(def)) ?? resolved.swaggerUrl ?? defaultSwaggerUrl(def, values) ?? null,
         swaggerUrlManaged: Boolean(def.managedSwaggerPath),
         explorerAuth: def.explorer?.authLabel ?? null,

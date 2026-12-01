@@ -8,7 +8,7 @@ import type { IntegrationDef } from "../../../index"
 import { useIntegrationsRegistry } from "../../provider"
 import { useIntegrationName } from "../../hooks/useIntegrations"
 import { formatLogTimestamp } from "../../../core/log-format"
-import type { IntegrationDetailDto } from "../../../core/dto"
+import { INTEGRATION_UNTESTED_MESSAGE, type IntegrationDetailDto } from "../../../core/dto"
 import { IntegrationStatusDot } from "../IntegrationBadges"
 import { IntegrationIcon } from "../IntegrationIcon"
 import { DebugToggleButton } from "./DebugToggleButton"
@@ -42,6 +42,7 @@ export function DetailHeader({ def, data, hasAnySecret, back: customBack }: Deta
                         <IntegrationStatusDot health={data.health} />
                     </h1>
                     <p className="mt-1 text-sm text-muted-foreground">{def.description}</p>
+                    {data.health.status === "untested" && <p className="mt-1 text-xs text-muted-foreground">{INTEGRATION_UNTESTED_MESSAGE}.</p>}
                     {data.updatedAt && (
                         <p className="mt-1 text-xs text-muted-foreground">
                             Última alteração em {formatLogTimestamp(data.updatedAt).slice(0, 16)}

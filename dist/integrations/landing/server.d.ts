@@ -173,6 +173,13 @@ export { LANDING_AI_AGENTS };
  * "Agentes" (`aiServerAdapters({ hub: { routes } })`): ver com a permissão de ver, gravar com a de editar o hub.
  */
 export declare function landingAiSettingsRoutes(): IntegrationRoute[];
+/**
+ * Teste do hub "Agentes" para os agentes da landing (`aiServerAdapters({ agentsTester })`): para o Designer de bloco e o
+ * Designer da página, confere se está ligado, se o provedor e o modelo estão escolhidos, se o provedor responde agora e
+ * se o modelo, a variante e as reservas existem no catálogo dele. Verde com todos os ligados disponíveis, amarelo com
+ * parte (ou nenhum ligado), vermelho com nenhum ligado disponível. Lê a configuração na hora do teste.
+ */
+export declare function landingAiAgentsTester(): IntegrationTester;
 /** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
 export declare function releaseExpiredLandingEditorLocks(): Promise<string[]>;
 /** Rotas da integração (`/api/integrations/landing/versions`). Ver exige `view`; publicar, `edit`. */

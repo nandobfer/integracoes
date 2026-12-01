@@ -5,7 +5,7 @@ import { type UrlFilterSchema } from "../hooks/useUrlFilters";
  * valores padrão omitidos. A busca é local, tolerante a erro de digitação e sem diferenciar acentos.
  */
 export declare const INTEGRATION_ORIGIN_FILTERS: readonly ["todas", "library", "app"];
-export declare const INTEGRATION_STATUS_FILTERS: readonly ["todas", "ok", "warn", "error", "unknown"];
+export declare const INTEGRATION_STATUS_FILTERS: readonly ["todas", "ok", "warn", "error", "unknown", "untested"];
 export declare const INTEGRATION_CONFIG_FILTERS: readonly ["todas", "configurada", "nao-configurada"];
 export type IntegrationOriginFilter = (typeof INTEGRATION_ORIGIN_FILTERS)[number];
 export type IntegrationStatusFilter = (typeof INTEGRATION_STATUS_FILTERS)[number];

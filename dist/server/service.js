@@ -2,6 +2,7 @@ import { persistence, toLogLine } from "./persistence.js";
 import { defaultSwaggerUrl, integrationSource, isActivatable } from "../core/definition.js";
 import { findMissingConditionalField, isCardManagedField } from "../core/fields.js";
 import { scheduleSignature } from "../core/schedule.js";
+import { INTEGRATION_UNTESTED_MESSAGE } from "../core/dto.js";
 import { buildResolvedIntegration, getIntegration, isIntegrationConfigured, managedSwaggerUrl } from "./config.js";
 import { activeRegistry, requireDefinition, serverAdapterFor } from "./registry-runtime.js";
 import { runtime } from "./runtime.js";
@@ -35,6 +36,14 @@ export function toHealth(status, now = Date.now()) {
         checking: runningSince !== null && now - runningSince < RUNNING_STALE_MS,
     };
 }
+/** A integração tem teste de conexão (o adaptador de servidor dela declara `tester`). */
+export function isIntegrationTestable(def) {
+    return Boolean(serverAdapterFor(def)?.tester);
+}
+/** Saúde exibida: sem teste de conexão, sempre o estado neutro (um `error` antigo gravado não vale mais). */
+export function healthOf(def, status, now = Date.now()) {
+    return isIntegrationTestable(def) ? toHealth(status, now) : { status: "untested", message: INTEGRATION_UNTESTED_MESSAGE };
+}
 /** Ações liberadas na integração (sem verificador do app, tudo liberado). */
 export function capabilitiesOf(def, check) {
     const can = (action) => (check ? check(action, def) : true);
@@ -54,7 +63,8 @@ export async function listIntegrations(check) {
             description: def.description,
             source: integrationSource(def),
             ...(def.icon ? { icon: def.icon } : {}),
-            health: toHealth(statusById.get(def.id)),
+            health: healthOf(def, statusById.get(def.id)),
+            testable: isIntegrationTestable(def),
             ...(def.parent ? { parent: def.parent } : {}),
             ...(def.kind ? { kind: def.kind } : {}),
             path: registry.path(def.id),
@@ -130,7 +140,8 @@ export async function getIntegrationDetail(id, check) {
         stored: resolved.stored,
         updatedAt: stored?.updatedAt ? new Date(stored.updatedAt).toISOString() : undefined,
         updatedBy: stored?.updatedBy,
-        health: toHealth(status),
+        health: healthOf(def, status),
+        testable: isIntegrationTestable(def),
         swaggerUrl: (await managedSwaggerUrl(def)) ?? resolved.swaggerUrl ?? defaultSwaggerUrl(def, values) ?? null,
         swaggerUrlManaged: Boolean(def.managedSwaggerPath),
         explorerAuth: def.explorer?.authLabel ?? null,

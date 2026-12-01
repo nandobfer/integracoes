@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragMoveEvent, type DragStartEvent } from "@dnd-kit/core"
 import type { LandingBlock } from "../../document/definition"
 import { findBlock } from "../../document/rules"
@@ -17,6 +17,8 @@ import { ErrorState } from "../../../../react/feedback/ErrorState"
 import { apiErrorMessage } from "../../../../react/runtime"
 import { Skeleton } from "../../../../react/ui/skeleton"
 import { cn } from "../../../../react/lib/utils"
+import { useMediaQuery } from "../../../../react/hooks/useMediaQuery"
+import { useFillViewportHeight } from "../../../../react/hooks/useScrollViewportHeight"
 import { LandingDocumentView, LandingEditorBridgeContext } from "../../render"
 import { useLandingEditorState } from "./api"
 import { LandingEditorProvider, useLandingEditor, type LandingEditorClientOptions } from "./controller"
@@ -77,6 +79,30 @@ export function LandingPreviewSkeleton() {
                 <Skeleton className="h-32" />
                 <Skeleton className="h-32" />
             </div>
+        </div>
+    )
+}
+
+/**
+ * Altura mínima do editor (px): vale só quando a área visível da página é menor que isso (aí a página rola). Abaixo
+ * de `lg`, cabeçalho do celular e título da integração deixam menos de 560 px úteis num aparelho comum.
+ */
+export const LANDING_EDITOR_MIN_HEIGHT = { base: 400, lg: 560 } as const
+const LG_QUERY = "(min-width: 1024px)"
+
+/**
+ * Caixa do editor (e do carregando): ocupa exatamente a área visível do contêiner rolável (o `<main>` do app) a partir
+ * do próprio topo, medida (`useFillViewportHeight`), e não estimada pela altura da janela. O que fica acima (título,
+ * avisos, cabeçalho do celular, padding) varia de app para app; a medida desconta tudo, sem sobrar rolagem.
+ */
+function EditorBox({ children }: { children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null)
+    const wide = useMediaQuery(LG_QUERY)
+    const minHeight = wide ? LANDING_EDITOR_MIN_HEIGHT.lg : LANDING_EDITOR_MIN_HEIGHT.base
+    const height = useFillViewportHeight(ref, true, minHeight)
+    return (
+        <div ref={ref} className="min-w-0" style={{ height: height ?? minHeight }} data-testid="landing-editor-box">
+            {children}
         </div>
     )
 }
@@ -273,7 +299,11 @@ function EditorLayout() {
 
     return (
         <LandingAiContext.Provider value={ai}>
-        <div className={cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border")} data-testid="landing-editor">
+        {/*
+          * `relative`: o editor é o bloco de contenção dos absolutos de dentro. Sem ele, um absoluto do painel (o `<select>`
+          * escondido do Radix, lá embaixo do conteúdo) escapava do `overflow-hidden` e esticava a rolagem do `<main>`.
+          */}
+        <div className={cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "relative h-full rounded-lg border")} data-testid="landing-editor">
             <Toolbar scale={scale} fullscreen={fullscreen} onFullscreen={() => setFullscreen((value) => !value)} onPublish={() => setPublishing(true)} onDiscard={() => setDiscarding(true)} presence={<PresenceAvatars />} />
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
                 <div className="relative min-h-0 min-w-0 flex-1">
@@ -323,16 +353,20 @@ function EditorLayout() {
 /** Tela do editor (estado do servidor → provider → layout), com carregando, erro e "Tentar novamente". */
 export function LandingEditorScreen({ options }: { options: LandingEditorClientOptions<unknown> }) {
     const query = useLandingEditorState()
-    if (query.isLoading)
-        return (
-            <div className="h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border">
-                <LandingPreviewSkeleton />
-            </div>
-        )
-    if (query.isError || !query.data) return <ErrorState title="Não foi possível carregar a página de apresentação" description={apiErrorMessage(query.error, "Tente novamente.")} onRetry={() => void query.refetch()} />
+    if (!query.isLoading && (query.isError || !query.data))
+        return <ErrorState title="Não foi possível carregar a página de apresentação" description={apiErrorMessage(query.error, "Tente novamente.")} onRetry={() => void query.refetch()} />
+    // A mesma caixa no carregando e no editor montado: a altura medida segue igual e nada pula.
     return (
-        <LandingEditorProvider options={options} state={query.data}>
-            <EditorLayout />
-        </LandingEditorProvider>
+        <EditorBox>
+            {query.isLoading || !query.data ? (
+                <div className="h-full overflow-hidden rounded-lg border">
+                    <LandingPreviewSkeleton />
+                </div>
+            ) : (
+                <LandingEditorProvider options={options} state={query.data}>
+                    <EditorLayout />
+                </LandingEditorProvider>
+            )}
+        </EditorBox>
     )
 }

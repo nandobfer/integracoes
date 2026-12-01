@@ -492,7 +492,8 @@ export function SidePanel({ aiChosen, onAiChosen }: { aiChosen: Set<string>; onA
             <div className="border-b p-2">
                 <OptionTabs options={tabs} value={editor.panelTab} onChange={editor.setPanelTab} aria-label="Painel" size="xs" className="w-full" />
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            {/* `relative`: campos posicionados (ex.: o `<select>` escondido do Radix) rolam com o painel e ficam presos nele. */}
+            <div className="relative min-h-0 flex-1 overflow-y-auto p-4" data-testid="landing-side-panel-scroll">
                 {editor.panelTab === "elemento" && <ElementTab />}
                 {editor.panelTab === "estilo" && <StyleTab />}
                 {editor.panelTab === "movimento" && <MotionTab />}

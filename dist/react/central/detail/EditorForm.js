@@ -24,7 +24,8 @@ export function EditorForm(props) {
     const { def, data, draft, setDraft, onExplore, readOnly, capabilities } = props;
     // Um card com rascunho próprio (ex.: Planos) entra no mesmo rodapé "Desfazer"/"Salvar".
     const page = useSectionDraftHost(props);
-    const Cards = useClientAdapter(def)?.cards;
+    const adapter = useClientAdapter(def);
+    const Cards = adapter?.cards;
     const setPublic = (key, value) => setDraft((prev) => ({ ...prev, publicValues: { ...prev.publicValues, [key]: value } }));
     const secretFields = def.secretFields.filter((field) => !isCardManagedField(field));
     const regularFields = def.publicFields.filter((field) => field.kind !== "cron-jobs" && !field.group);
@@ -33,5 +34,5 @@ export function EditorForm(props) {
                 event.preventDefault();
                 if (page.dirty && !readOnly)
                     void page.saveAll();
-            }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), hasApiDocs(def) && (_jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: props.dirty, readOnly: readOnly, canExplore: capabilities.explore, onExplore: onExplore ?? (() => undefined) })), Cards && _jsx(Cards, { ...props, dirty: page.dirty, pending: page.pending, onUndo: page.undoAll }), regularFields.length > 0 && (_jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic, readOnly: readOnly })), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft, readOnly: readOnly, canReveal: capabilities.reveal }), jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, readOnly: readOnly, canRun: capabilities.run })), !readOnly && _jsx(DetailActions, { dirty: page.dirty, pending: page.pending, onUndo: page.undoAll })] }, "form") }));
+            }, children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: def.secretFields.length > 0 }), hasApiDocs(def) && (_jsx(ApiDocsCard, { data: data, draft: draft, setDraft: setDraft, dirty: props.dirty, readOnly: readOnly, canExplore: capabilities.explore, onExplore: onExplore ?? (() => undefined) })), Cards && _jsx(Cards, { ...props, dirty: page.dirty, pending: page.pending, onUndo: page.undoAll }), regularFields.length > 0 && (_jsx(PublicFieldsCard, { fields: regularFields, data: data, publicValues: draft.publicValues, setPublic: setPublic, readOnly: readOnly })), secretFields.length > 0 && _jsx(SecretFieldsCard, { fields: secretFields, data: data, draft: draft, setDraft: setDraft, readOnly: readOnly, canReveal: capabilities.reveal }), jobsField && (_jsx(CronJobsCard, { field: jobsField, data: data, publicValues: draft.publicValues, setPublic: setPublic, readOnly: readOnly, canRun: capabilities.run })), !readOnly && adapter?.formActions !== false && _jsx(DetailActions, { dirty: page.dirty, pending: page.pending, onUndo: page.undoAll })] }, "form") }));
 }

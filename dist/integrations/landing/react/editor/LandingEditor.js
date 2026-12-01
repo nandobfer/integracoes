@@ -15,6 +15,8 @@ import { ErrorState } from "../../../../react/feedback/ErrorState.js";
 import { apiErrorMessage } from "../../../../react/runtime.js";
 import { Skeleton } from "../../../../react/ui/skeleton.js";
 import { cn } from "../../../../react/lib/utils.js";
+import { useMediaQuery } from "../../../../react/hooks/useMediaQuery.js";
+import { useFillViewportHeight } from "../../../../react/hooks/useScrollViewportHeight.js";
 import { LandingDocumentView, LandingEditorBridgeContext } from "../../render.js";
 import { useLandingEditorState } from "./api.js";
 import { LandingEditorProvider, useLandingEditor } from "./controller.js";
@@ -56,6 +58,24 @@ const isTyping = (target) => {
 /** Esqueleto com a forma da página (topo, início e três cartões) enquanto a prévia carrega. */
 export function LandingPreviewSkeleton() {
     return (_jsxs("div", { className: "flex h-full flex-col gap-6 p-6", "aria-label": "Carregando a pr\u00E9via", role: "status", children: [_jsxs("div", { className: "flex items-center justify-between", children: [_jsx(Skeleton, { className: "h-8 w-32" }), _jsxs("div", { className: "flex gap-2", children: [_jsx(Skeleton, { className: "h-8 w-24" }), _jsx(Skeleton, { className: "h-8 w-24" })] })] }), _jsx(Skeleton, { className: "h-64 w-full" }), _jsxs("div", { className: "grid grid-cols-3 gap-4", children: [_jsx(Skeleton, { className: "h-32" }), _jsx(Skeleton, { className: "h-32" }), _jsx(Skeleton, { className: "h-32" })] })] }));
+}
+/**
+ * Altura mínima do editor (px): vale só quando a área visível da página é menor que isso (aí a página rola). Abaixo
+ * de `lg`, cabeçalho do celular e título da integração deixam menos de 560 px úteis num aparelho comum.
+ */
+export const LANDING_EDITOR_MIN_HEIGHT = { base: 400, lg: 560 };
+const LG_QUERY = "(min-width: 1024px)";
+/**
+ * Caixa do editor (e do carregando): ocupa exatamente a área visível do contêiner rolável (o `<main>` do app) a partir
+ * do próprio topo, medida (`useFillViewportHeight`), e não estimada pela altura da janela. O que fica acima (título,
+ * avisos, cabeçalho do celular, padding) varia de app para app; a medida desconta tudo, sem sobrar rolagem.
+ */
+function EditorBox({ children }) {
+    const ref = useRef(null);
+    const wide = useMediaQuery(LG_QUERY);
+    const minHeight = wide ? LANDING_EDITOR_MIN_HEIGHT.lg : LANDING_EDITOR_MIN_HEIGHT.base;
+    const height = useFillViewportHeight(ref, true, minHeight);
+    return (_jsx("div", { ref: ref, className: "min-w-0", style: { height: height ?? minHeight }, "data-testid": "landing-editor-box", children: children }));
 }
 function EditorLayout() {
     const editor = useLandingEditor();
@@ -272,14 +292,13 @@ function EditorLayout() {
     }, [draggingId, frameDoc]);
     const openMenu = useCallback((target, point) => setMenu({ ...target, point }), []);
     const others = editor.collab.members.filter((member) => member.id !== editor.collab.me).map((member) => member.nome);
-    return (_jsx(LandingAiContext.Provider, { value: ai, children: _jsxs("div", { className: cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border"), "data-testid": "landing-editor", children: [_jsx(Toolbar, { scale: scale, fullscreen: fullscreen, onFullscreen: () => setFullscreen((value) => !value), onPublish: () => setPublishing(true), onDiscard: () => setDiscarding(true), presence: _jsx(PresenceAvatars, {}) }), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col lg:flex-row", children: [_jsxs("div", { className: "relative min-h-0 min-w-0 flex-1", children: [_jsxs(PreviewFrame, { device: editor.device, zoom: editor.zoom, css: editor.css, bodyClassName: editor.options.previewClassName, onDocument: setFrameDoc, onScale: setScale, editableMode: editor.canEdit, motion: editor.animations, label: editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente", children: [_jsx(LandingEditorBridgeContext.Provider, { value: editor.bridge, children: _jsx(LandingDocumentView, { model: editor.model, view: editor.options.view, document: shownDoc, context: editor.previewContext }, editor.animationsRun) }), _jsxs(DndContext, { sensors: sensors, measuring: { droppable: { strategy: MeasuringStrategy.Always } }, onDragStart: onDragStart, onDragMove: onDragMove, onDragEnd: () => endDrag(true), onDragCancel: () => endDrag(false), children: [_jsx(EditorOverlay, { rects: rects, hover: hover, scale: scale, onOpenMenu: openMenu }), !dragging && _jsx(SpacingHandles, { rects: rects, scale: scale }), !dragging && _jsx(ResizeHandles, { rects: rects, scale: scale }), _jsx(StructureLayer, { rects: rects, scale: scale, dragging: dragging, onAdd: setLibrary })] }), _jsx(RemoteLayer, { rects: rects, scale: scale })] }), _jsx(ProposalBar, { onRetry: (blockId, pedido, point) => setAiTarget({ blockId, point, pedido }) }), !frameDoc && (_jsx("div", { className: "absolute inset-0 bg-background", children: _jsx(LandingPreviewSkeleton, {}) }))] }), _jsx("div", { className: "h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96", children: _jsx(SidePanel, { aiChosen: aiChosen, onAiChosen: setAiChosen }) })] }), _jsx(ElementMenu, { target: menu, onClose: () => setMenu(null), onAskAi: (blockId, point) => setAiTarget({ blockId, point }) }), _jsx(BlockAiPopover, { target: aiTarget, onClose: () => setAiTarget(null) }), _jsx(BlockLibrary, { target: library, onClose: () => setLibrary(null) }), editor.canEdit && _jsx(PublishDialog, { open: publishing, onOpenChange: setPublishing, others: others }), editor.canEdit && _jsx(DiscardDialog, { open: discarding, onOpenChange: setDiscarding, others: others })] }) }));
+    return (_jsx(LandingAiContext.Provider, { value: ai, children: _jsxs("div", { className: cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "relative h-full rounded-lg border"), "data-testid": "landing-editor", children: [_jsx(Toolbar, { scale: scale, fullscreen: fullscreen, onFullscreen: () => setFullscreen((value) => !value), onPublish: () => setPublishing(true), onDiscard: () => setDiscarding(true), presence: _jsx(PresenceAvatars, {}) }), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col lg:flex-row", children: [_jsxs("div", { className: "relative min-h-0 min-w-0 flex-1", children: [_jsxs(PreviewFrame, { device: editor.device, zoom: editor.zoom, css: editor.css, bodyClassName: editor.options.previewClassName, onDocument: setFrameDoc, onScale: setScale, editableMode: editor.canEdit, motion: editor.animations, label: editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente", children: [_jsx(LandingEditorBridgeContext.Provider, { value: editor.bridge, children: _jsx(LandingDocumentView, { model: editor.model, view: editor.options.view, document: shownDoc, context: editor.previewContext }, editor.animationsRun) }), _jsxs(DndContext, { sensors: sensors, measuring: { droppable: { strategy: MeasuringStrategy.Always } }, onDragStart: onDragStart, onDragMove: onDragMove, onDragEnd: () => endDrag(true), onDragCancel: () => endDrag(false), children: [_jsx(EditorOverlay, { rects: rects, hover: hover, scale: scale, onOpenMenu: openMenu }), !dragging && _jsx(SpacingHandles, { rects: rects, scale: scale }), !dragging && _jsx(ResizeHandles, { rects: rects, scale: scale }), _jsx(StructureLayer, { rects: rects, scale: scale, dragging: dragging, onAdd: setLibrary })] }), _jsx(RemoteLayer, { rects: rects, scale: scale })] }), _jsx(ProposalBar, { onRetry: (blockId, pedido, point) => setAiTarget({ blockId, point, pedido }) }), !frameDoc && (_jsx("div", { className: "absolute inset-0 bg-background", children: _jsx(LandingPreviewSkeleton, {}) }))] }), _jsx("div", { className: "h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96", children: _jsx(SidePanel, { aiChosen: aiChosen, onAiChosen: setAiChosen }) })] }), _jsx(ElementMenu, { target: menu, onClose: () => setMenu(null), onAskAi: (blockId, point) => setAiTarget({ blockId, point }) }), _jsx(BlockAiPopover, { target: aiTarget, onClose: () => setAiTarget(null) }), _jsx(BlockLibrary, { target: library, onClose: () => setLibrary(null) }), editor.canEdit && _jsx(PublishDialog, { open: publishing, onOpenChange: setPublishing, others: others }), editor.canEdit && _jsx(DiscardDialog, { open: discarding, onOpenChange: setDiscarding, others: others })] }) }));
 }
 /** Tela do editor (estado do servidor → provider → layout), com carregando, erro e "Tentar novamente". */
 export function LandingEditorScreen({ options }) {
     const query = useLandingEditorState();
-    if (query.isLoading)
-        return (_jsx("div", { className: "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border", children: _jsx(LandingPreviewSkeleton, {}) }));
-    if (query.isError || !query.data)
+    if (!query.isLoading && (query.isError || !query.data))
         return _jsx(ErrorState, { title: "N\u00E3o foi poss\u00EDvel carregar a p\u00E1gina de apresenta\u00E7\u00E3o", description: apiErrorMessage(query.error, "Tente novamente."), onRetry: () => void query.refetch() });
-    return (_jsx(LandingEditorProvider, { options: options, state: query.data, children: _jsx(EditorLayout, {}) }));
+    // A mesma caixa no carregando e no editor montado: a altura medida segue igual e nada pula.
+    return (_jsx(EditorBox, { children: query.isLoading || !query.data ? (_jsx("div", { className: "h-full overflow-hidden rounded-lg border", children: _jsx(LandingPreviewSkeleton, {}) })) : (_jsx(LandingEditorProvider, { options: options, state: query.data, children: _jsx(EditorLayout, {}) })) }));
 }

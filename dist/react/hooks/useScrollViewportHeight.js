@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 /** Ancestral rolável mais próximo (no dashboard, o `<main>` do `DashboardShell`). */
 export function findScrollParent(element) {
     let node = element?.parentElement ?? null;
@@ -42,11 +43,12 @@ export function useScrollViewportHeight(ref, enabled = true) {
  * Altura para um bloco preencher a área visível do contêiner rolável a partir do seu próprio topo.
  * A medida é estável (não muda com a rolagem) e nunca fica abaixo de `minHeight`, para o conteúdo
  * não colapsar quando o cabeçalho/filtros acima forem altos — nesse caso a própria página rola.
- * Acompanha o resize da janela e mudanças de altura do que está acima (via `ResizeObserver`).
+ * Acompanha o resize da janela e mudanças de altura do que está acima (via `ResizeObserver`). Mede antes da pintura:
+ * o bloco nunca aparece com uma altura provisória.
  */
 export function useFillViewportHeight(ref, enabled = true, minHeight = 320) {
     const [height, setHeight] = useState();
-    useEffect(() => {
+    useIsomorphicLayoutEffect(() => {
         if (!enabled)
             return;
         const element = ref.current;
@@ -57,19 +59,29 @@ export function useFillViewportHeight(ref, enabled = true, minHeight = 320) {
             const paddingTop = parseFloat(getComputedStyle(container).paddingTop) || 0;
             // Deslocamento do topo do bloco dentro do conteúdo (independe da rolagem).
             const offset = element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - paddingTop;
-            setHeight(Math.max(minHeight, Math.round(visibleContentHeight(container) - offset)));
+            // Para baixo: meio pixel a mais já faria a página rolar.
+            setHeight(Math.max(minHeight, Math.floor(visibleContentHeight(container) - offset)));
         };
-        const observer = new ResizeObserver(compute);
+        // A própria altura nova muda a da página observada: mede no quadro seguinte, fora da entrega do observer (sem o
+        // aviso "ResizeObserver loop"). A medida não depende da altura do bloco, então para na segunda rodada.
+        const view = element.ownerDocument.defaultView ?? window;
+        let frame = 0;
+        const schedule = () => {
+            view.cancelAnimationFrame(frame);
+            frame = view.requestAnimationFrame(compute);
+        };
+        const observer = new ResizeObserver(schedule);
         observer.observe(container);
         // O que fica acima (cabeçalho, filtros) muda de altura sem rolar: mede de novo.
         const page = container.firstElementChild;
         if (page)
             observer.observe(page);
         compute();
-        window.addEventListener("resize", compute);
+        view.addEventListener("resize", schedule);
         return () => {
             observer.disconnect();
-            window.removeEventListener("resize", compute);
+            view.cancelAnimationFrame(frame);
+            view.removeEventListener("resize", schedule);
         };
     }, [ref, enabled, minHeight]);
     return enabled ? height : undefined;

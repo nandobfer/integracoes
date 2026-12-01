@@ -40,6 +40,11 @@ export interface IntegrationClientAdapter {
     readonly editor?: ComponentType<IntegrationEditorFormProps>;
     /** Cards extras no editor padrão, abaixo dos campos (ex.: Tokens de sistema da API interna). */
     readonly cards?: ComponentType<IntegrationEditorFormProps>;
+    /**
+     * `false`: o editor padrão não mostra o rodapé "Desfazer"/"Salvar" — os cards cuidam do próprio salvamento e
+     * ocupam a tela (ex.: o editor da Landing Page, que publica por conta própria). Padrão: `true`.
+     */
+    readonly formActions?: boolean;
     /** Páginas próprias abaixo do caminho da integração. */
     readonly pages?: readonly IntegrationClientPage[];
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { LandingDiff } from "./document/diff";
 import type { LandingBlock, LandingDocument } from "./document/definition";
+import { type AiAgentSettings, type AiAgentSettingsDto } from "../ia/agents/index";
 /**
  * Contrato do editor da Landing Page (módulo PURO): capacidades, rascunho no servidor, eventos de tempo real e os
  * corpos das rotas. Os schemas de escrita são estritos e sem `.default()`.
@@ -251,7 +252,7 @@ export declare const LANDING_AI_AGENTS: {
     };
 };
 export type LandingAiAgentKind = keyof typeof LANDING_AI_AGENTS;
-/** Configuração de um agente da landing (escrita: estrita e sem defaults). */
+/** Configuração de um agente da landing (escrita: estrita e sem defaults): a mesma de todo agente de texto. */
 export declare const landingAiAgentSettingsSchema: z.ZodObject<{
     enabled: z.ZodBoolean;
     provider: z.ZodNullable<z.ZodString>;
@@ -266,14 +267,9 @@ export declare const landingAiAgentSettingsSchema: z.ZodObject<{
     }, z.core.$strict>>;
     instrucoes: z.ZodString;
 }, z.core.$strict>;
-export type LandingAiAgentSettings = z.infer<typeof landingAiAgentSettingsSchema>;
+export type LandingAiAgentSettings = AiAgentSettings;
 export declare const LANDING_AI_AGENT_DEFAULTS: LandingAiAgentSettings;
-export interface LandingAiAgentSettingsDto {
-    settings: LandingAiAgentSettings;
-    isDefault: boolean;
-    disponivel: boolean;
-    motivo: string | null;
-}
+export type LandingAiAgentSettingsDto = AiAgentSettingsDto;
 export declare const LANDING_AI_MAX_ATTACHMENTS = 5;
 export declare const LANDING_AI_REQUEST_MAX = 2000;
 export declare const landingAiBlockRequestSchema: z.ZodObject<{

@@ -2,6 +2,7 @@ import type { ZodType } from "zod";
 import { type IntegrationRoute, type IntegrationServerAdapter } from "../../server/adapter";
 import { type IntegrationsActor } from "../../server/runtime";
 import type { IntegrationTester } from "../../server/tester";
+import type { AiAgentCheck } from "../ia/agents/server";
 import { type ModuleFallbackLogger } from "../shared/module-log";
 import type { LandingDocument, LandingKitModel } from "./document/definition";
 import { LANDING_AI_AGENTS, type LandingAiAgentKind, type LandingAbilities, type LandingDraftDto, type LandingEditorStateDto, type LandingOverviewDto, type LandingVersionDto } from "./index";
@@ -179,7 +180,11 @@ export declare function landingAiSettingsRoutes(): IntegrationRoute[];
  * se o modelo, a variante e as reservas existem no catálogo dele. Verde com todos os ligados disponíveis, amarelo com
  * parte (ou nenhum ligado), vermelho com nenhum ligado disponível. Lê a configuração na hora do teste.
  */
-export declare function landingAiAgentsTester(): IntegrationTester;
+export declare function landingAiAgentsTester(options?: {
+    extraChecks?: readonly (() => Promise<readonly AiAgentCheck[]>)[];
+}): IntegrationTester;
+/** Disponibilidade do Designer de bloco e do Designer da página para o teste do hub (lida na hora). */
+export declare function landingAiAgentChecks(): () => Promise<readonly AiAgentCheck[]>;
 /** Gancho do agendador interno: libera as travas vencidas do editor (sem editor ou sem travas, nada). */
 export declare function releaseExpiredLandingEditorLocks(): Promise<string[]>;
 /** Rotas da integração (`/api/integrations/landing/versions`). Ver exige `view`; publicar, `edit`. */

@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { LandingDiff } from "./document/diff"
 import type { LandingBlock, LandingDocument } from "./document/definition"
 import { landingOpsSchema } from "./document/ops"
+import { AI_AGENT_SETTINGS_DEFAULTS, aiAgentSettingsSchema, type AiAgentSettings, type AiAgentSettingsDto } from "../ia/agents/index"
 
 /**
  * Contrato do editor da Landing Page (módulo PURO): capacidades, rascunho no servidor, eventos de tempo real e os
@@ -171,32 +172,13 @@ export const LANDING_AI_AGENTS = {
 } as const
 export type LandingAiAgentKind = keyof typeof LANDING_AI_AGENTS
 
-const aiModelChoice = z.strictObject({ model: z.string({ error: "Modelo inválido" }).trim().min(1, "Escolha o modelo").max(200), variant: z.string().trim().max(60).nullable() })
+/** Configuração de um agente da landing (escrita: estrita e sem defaults): a mesma de todo agente de texto. */
+export const landingAiAgentSettingsSchema = aiAgentSettingsSchema
+export type LandingAiAgentSettings = AiAgentSettings
 
-/** Configuração de um agente da landing (escrita: estrita e sem defaults). */
-export const landingAiAgentSettingsSchema = z.strictObject({
-    enabled: z.boolean({ error: "Informe se o agente está ligado" }),
-    provider: z.string({ error: "Provedor inválido" }).trim().min(1).max(80).nullable(),
-    model: z.string({ error: "Modelo inválido" }).trim().min(1).max(200).nullable(),
-    agent: z.string().trim().max(120).nullable(),
-    variant: z.string().trim().max(60).nullable(),
-    temperature: z.number({ error: "Temperatura inválida" }).min(0).max(2).nullable(),
-    maxOutputTokens: z.number({ error: "Limite inválido" }).int("Use um número inteiro de tokens").min(256, "Use entre 256 e 64000 tokens").max(64000, "Use entre 256 e 64000 tokens").nullable(),
-    fallbacks: z.array(aiModelChoice).max(5, "Use no máximo 5 modelos de reserva"),
-    instrucoes: z.string({ error: "Instruções inválidas" }).max(4000, "Use no máximo 4000 caracteres"),
-}).superRefine((value, context) => {
-    if (value.enabled && (!value.provider || !value.model)) context.addIssue({ code: "custom", path: ["model"], message: "Escolha o provedor e o modelo para ligar o agente" })
-})
-export type LandingAiAgentSettings = z.infer<typeof landingAiAgentSettingsSchema>
+export const LANDING_AI_AGENT_DEFAULTS: LandingAiAgentSettings = AI_AGENT_SETTINGS_DEFAULTS
 
-export const LANDING_AI_AGENT_DEFAULTS: LandingAiAgentSettings = { enabled: false, provider: null, model: null, agent: null, variant: null, temperature: null, maxOutputTokens: null, fallbacks: [], instrucoes: "" }
-
-export interface LandingAiAgentSettingsDto {
-    settings: LandingAiAgentSettings
-    isDefault: boolean
-    disponivel: boolean
-    motivo: string | null
-}
+export type LandingAiAgentSettingsDto = AiAgentSettingsDto
 
 export const LANDING_AI_MAX_ATTACHMENTS = 5
 export const LANDING_AI_REQUEST_MAX = 2000

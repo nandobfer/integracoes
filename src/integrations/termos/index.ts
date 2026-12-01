@@ -1,5 +1,10 @@
 import { z } from "zod"
 import { defineLibraryIntegration, type IntegrationDefinition } from "../../core/definition"
+import { LEGAL_NOTES_MAX, LEGAL_TEXT_MAX } from "./constants"
+
+export * from "./ai-contract"
+export { LEGAL_AI_INSTRUCTIONS_VERSION, legalAiGuide, legalAiInstructions } from "./ai-instructions"
+export { LEGAL_NOTES_MAX, LEGAL_TEXT_MAX }
 
 /**
  * Integração "Termos e privacidade" (subpath `/termos`) — parte PURA: a definição, os schemas (os mesmos na tela e na
@@ -8,11 +13,11 @@ import { defineLibraryIntegration, type IntegrationDefinition } from "../../core
  */
 
 export const TERMOS_INTEGRATION_ID = "termos"
-export const LEGAL_TEXT_MAX = 100_000
-export const LEGAL_NOTES_MAX = 500
 export const LEGAL_VERSION_OUTDATED_CODE = "LEGAL_VERSION_OUTDATED"
 export const LEGAL_VERSION_OUTDATED_MESSAGE = "Há uma versão mais recente dos termos. Leia e aceite a versão atual."
 export const LEGAL_CONFLICT_MESSAGE = "Outra versão foi publicada ao mesmo tempo. Recarregue e revise."
+/** A vigente mudou depois da base esperada (`expectedCurrent`): nada é gravado. */
+export const LEGAL_BASE_CHANGED_CODE = "LEGAL_BASE_CHANGED"
 /** Evento no canal `private-integration-termos` (payload `{ versao }`). */
 export const LEGAL_PUBLISHED_EVENT = "legal-published"
 

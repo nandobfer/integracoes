@@ -1,165 +1,76 @@
-import { integrationDebugChannel } from "../../core/definition"
 import { defineIntegrationServer, type IntegrationRoute, type IntegrationServerAdapter } from "../../server/adapter"
-import { runtime } from "../../server/runtime"
-import { DomainError, failResponse, loggerFor, okResponse, parseBody, recordAudit, route } from "../../server/services"
+import { DomainError, failResponse, okResponse, parseBody, route } from "../../server/services"
 import type { IntegrationTester } from "../../server/tester"
+import { TERMOS_INTEGRATION_ID, legalAiAdjustSchema, legalAiPublishSchema, legalAiStartSchema, legalPublishSchema } from "./index"
 import {
-    LEGAL_CONFLICT_MESSAGE,
-    LEGAL_PUBLISHED_EVENT,
-    LEGAL_VERSION_OUTDATED_CODE,
-    LEGAL_VERSION_OUTDATED_MESSAGE,
-    TERMOS_INTEGRATION_ID,
-    legalPublishSchema,
-    type LegalOverviewDto,
-    type LegalPublishInput,
-    type LegalVersionDto,
-    type LegalVersionSummary,
-    type MyLegalDto,
-} from "./index"
+    adjustLegalAiProposal,
+    answerLegalAiPendencies,
+    answerLegalAiQuestion,
+    cancelLegalAiTurn,
+    discardLegalAiSession,
+    getLegalAiState,
+    legalAiAvailability,
+    publishLegalAiSession,
+    retryLegalAiTurn,
+    saveLegalAiSettings,
+    startLegalAiSession,
+} from "./server/ai"
+import { configureTermosServer, getCurrentLegal, getLegalOverview, getLegalVersion, publishLegalVersion, type TermosServerOptions } from "./server/versions"
 
 /**
  * Servidor dos Termos e privacidade: publicação de versões imutáveis (400 com textos iguais aos da vigente; 409 quando
- * outra publicação ganhou a corrida), leitura da vigente e do histórico e o aceite do usuário. O app injeta o
- * armazenamento (`store`), os nomes de quem publicou e o que fazer depois de publicar (ex.: limpar o cache da versão).
+ * outra publicação ganhou a corrida), leitura da vigente e do histórico, o aceite do usuário e o Redator de termos
+ * (MON-13: entrevista, proposta, publicar/descartar). O app injeta o armazenamento (`store`), os nomes de quem
+ * publicou, o que fazer depois de publicar e, opcionalmente, o agente (`ai`).
  */
 
-export interface StoredLegalVersion {
-    versao: number
-    termosDeUso: string
-    politicaPrivacidade: string
-    notas?: string | null
-    publicadoPor: string
-    publicadoEm: Date | string
-}
-
-export interface LegalStore {
-    /** Versões da mais nova para a mais antiga (no máximo `limit`). */
-    list(limit: number): Promise<StoredLegalVersion[]>
-    find(versao: number): Promise<StoredLegalVersion | null>
-    /** Cria a versão; `false` quando a versão já existe (outra publicação ganhou a corrida). */
-    create(record: StoredLegalVersion): Promise<boolean>
-    /** Aceite gravado do usuário (`null` sem aceite). */
-    readAcceptance(userId: string): Promise<{ versao: number; aceitoEm: Date | string } | null>
-    /** Grava o aceite do usuário ativo; `false` se o usuário não existe ou está inativo. */
-    writeAcceptance(userId: string, versao: number, at: Date): Promise<boolean>
-}
-
-export interface TermosServerOptions {
-    store: LegalStore
-    /** Nomes de quem publicou, pelo id (para o histórico). */
-    publisherNames?(ids: string[]): Promise<Map<string, string>>
-    /** Depois de publicar (ex.: limpar o cache da versão vigente usado pela guarda de aceite). */
-    onPublished?(versao: number): Promise<void> | void
-    /** Entidades da auditoria (padrão `Termos` para a publicação e `Usuario` para o aceite). */
-    auditEntity?: string
-    acceptAuditEntity?: string
-}
-
-let configured: TermosServerOptions | null = null
-
-function options(): TermosServerOptions {
-    if (!configured) throw new Error("@nandobfer/integracoes/termos: registre termosServer({ ... }) no runtime")
-    return configured
-}
-
-const log = () => loggerFor({ integrationId: TERMOS_INTEGRATION_ID })
-
-async function names(ids: string[]): Promise<Map<string, string>> {
-    return (await options().publisherNames?.([...new Set(ids)])) ?? new Map()
-}
-
-function summary(record: StoredLegalVersion, byId: Map<string, string>): LegalVersionSummary {
-    return { versao: record.versao, publicadoEm: new Date(record.publicadoEm).toISOString(), publicadoPor: record.publicadoPor, publicadoPorNome: byId.get(record.publicadoPor) ?? null, notas: record.notas ?? "" }
-}
-
-function full(record: StoredLegalVersion, byId: Map<string, string>): LegalVersionDto {
-    return { ...summary(record, byId), termosDeUso: record.termosDeUso, politicaPrivacidade: record.politicaPrivacidade }
-}
-
-export async function getLegalVersion(versao: number): Promise<LegalVersionDto | null> {
-    const record = await options().store.find(versao)
-    return record ? full(record, await names([record.publicadoPor])) : null
-}
-
-/** Versão vigente (texto completo) ou `null` sem publicação. */
-export async function getCurrentLegal(): Promise<LegalVersionDto | null> {
-    const [record] = await options().store.list(1)
-    return record ? full(record, await names([record.publicadoPor])) : null
-}
-
-/** Vigente + histórico (as 200 últimas). */
-export async function getLegalOverview(): Promise<LegalOverviewDto> {
-    const records = await options().store.list(200)
-    const byId = await names(records.map((record) => record.publicadoPor))
-    const current = records[0]
-    return { vigente: current ? full(current, byId) : null, historico: records.map((record) => summary(record, byId)) }
-}
-
-/** Publica uma nova versão (imutável). Audita e avisa o card em tempo real só depois de gravar. */
-export async function publishLegalVersion(input: Required<LegalPublishInput>, actorId: string): Promise<{ versao: number }> {
-    const app = options()
-    const [previous] = await app.store.list(1)
-    if (previous && previous.termosDeUso === input.termosDeUso && previous.politicaPrivacidade === input.politicaPrivacidade) {
-        throw new DomainError(400, "Os textos são iguais aos da versão vigente", "LEGAL_UNCHANGED")
-    }
-    const versao = (previous?.versao ?? 0) + 1
-    const created = await app.store.create({ versao, termosDeUso: input.termosDeUso, politicaPrivacidade: input.politicaPrivacidade, notas: input.notas, publicadoPor: actorId, publicadoEm: new Date() })
-    if (!created) throw new DomainError(409, LEGAL_CONFLICT_MESSAGE, "VERSION_CONFLICT")
-    await app.onPublished?.(versao)
-    await recordAudit({
-        userId: actorId,
-        entidade: app.auditEntity ?? "Termos",
-        entidadeId: String(versao),
-        acao: "PUBLICAR",
-        antes: { versao: previous?.versao ?? 0 },
-        depois: { versao, notas: input.notas, tamanhoTermos: input.termosDeUso.length, tamanhoPrivacidade: input.politicaPrivacidade.length },
-    })
-    log().info({ by: actorId, versao }, "[termos] Nova versão dos termos publicada")
-    try {
-        await runtime().realtime?.trigger(integrationDebugChannel(TERMOS_INTEGRATION_ID), LEGAL_PUBLISHED_EVENT, { versao })
-    } catch (error) {
-        log().warn({ err: error instanceof Error ? error.message : String(error) }, "[termos] Falha ao avisar a publicação em tempo real")
-    }
-    return { versao }
-}
-
-/** Situação do usuário diante da versão vigente. */
-export async function getMyLegal(userId: string): Promise<MyLegalDto> {
-    const [aceite, vigente] = await Promise.all([options().store.readAcceptance(userId), getCurrentLegal()])
-    return {
-        vigente,
-        versaoAceita: aceite?.versao ?? null,
-        aceitoEm: aceite?.aceitoEm ? new Date(aceite.aceitoEm).toISOString() : null,
-        aceiteNecessario: Boolean(vigente) && aceite?.versao !== vigente!.versao,
-    }
-}
-
-/**
- * Registra o aceite da versão vigente (`current`, lida sem cache pelo app). 409 se não for a vigente; 401 se o
- * usuário não existe mais ou foi desativado.
- */
-export async function acceptLegal(versao: number, userId: string, current: number): Promise<{ versao: number; aceitoEm: string }> {
-    if (current < 1 || versao !== current) throw new DomainError(409, LEGAL_VERSION_OUTDATED_MESSAGE, LEGAL_VERSION_OUTDATED_CODE)
-    const app = options()
-    const aceitoEm = new Date()
-    const before = await app.store.readAcceptance(userId)
-    if (!(await app.store.writeAcceptance(userId, versao, aceitoEm))) throw new DomainError(401, "Sessão expirada", "UNAUTHENTICATED")
-    await recordAudit({
-        userId,
-        entidade: app.acceptAuditEntity ?? "Usuario",
-        entidadeId: userId,
-        acao: "ACEITAR",
-        antes: { aceiteTermos: before ? { versao: before.versao } : null },
-        depois: { aceiteTermos: { versao, aceitoEm: aceitoEm.toISOString() } },
-    })
-    log().info({ userId, versao }, "[termos] Termos aceitos")
-    return { versao, aceitoEm: aceitoEm.toISOString() }
-}
+export * from "./server/versions"
+export {
+    adjustLegalAiProposal,
+    answerLegalAiPendencies,
+    answerLegalAiQuestion,
+    cancelLegalAiTurn,
+    discardLegalAiSession,
+    dontKnowPendencies,
+    getLegalAiSessionForApproval,
+    getLegalAiState,
+    legalAiAvailability,
+    legalAiTurnRunning,
+    normalizeLegalAiQuestion,
+    openLegalAiExternalSession,
+    ownLegalAiSession,
+    proposeLegalAiExternally,
+    publishLegalAiSession,
+    reconcileLegalAiSessions,
+    retryLegalAiTurn,
+    saveLegalAiSettings,
+    startLegalAiSession,
+    termosAiAgentChecks,
+    termosAiCoreSettings,
+    toLegalAiSessionDto,
+    validateLegalAiAnswer,
+    waitLegalAiIdle,
+    type LegalAiGenerate,
+    type LegalAiGenerateInput,
+    type LegalAiOptions,
+    type LegalAiStore,
+    type LegalAiUpdateGuard,
+    type StoredLegalAiMessage,
+    type StoredLegalAiProposal,
+    type StoredLegalAiSession,
+} from "./server/ai"
+export { legalAiGuardFilter, mongooseLegalAiStore } from "./server/ai-store"
 
 export const testTermos: IntegrationTester = async ({ emit }) => {
     const vigente = await getCurrentLegal()
     emit(vigente ? "success" : "warn", vigente ? `Versão vigente: ${vigente.versao}` : "Nenhuma versão publicada: o cadastro de novos usuários fica fechado")
     return vigente ? "Termos publicados" : "Termos não publicados"
+}
+
+async function jsonBody(request: Request): Promise<unknown> {
+    return request.json().catch(() => {
+        throw new DomainError(400, "Corpo da requisição inválido", "VALIDATION_ERROR")
+    })
 }
 
 export const TERMOS_ROUTES: readonly IntegrationRoute[] = [
@@ -178,8 +89,47 @@ export const TERMOS_ROUTES: readonly IntegrationRoute[] = [
     }),
 ]
 
+/**
+ * Rotas do Redator de termos (`/api/integrations/termos/ia…`). GET exige ver a integração; as demais, editar
+ * (permissão padrão da central). A conversa é só de quem a começou (404 para os demais).
+ */
+export const TERMOS_AI_ROUTES: readonly IntegrationRoute[] = [
+    route("GET", "termos/ia", async ({ actor }) => okResponse(await getLegalAiState(actor))),
+    route("POST", "termos/ia/sessoes", async ({ request, actor }) => {
+        const body = await parseBody(request, legalAiStartSchema)
+        if (!body.ok) return body.response
+        return okResponse(await startLegalAiSession(actor, body.data), { status: 201 })
+    }),
+    route("POST", "termos/ia/sessoes/:id/respostas", async ({ request, params, actor }) => okResponse(await answerLegalAiQuestion(actor, params.id ?? "", await jsonBody(request)))),
+    route("POST", "termos/ia/sessoes/:id/pendencias", async ({ request, params, actor }) => okResponse(await answerLegalAiPendencies(actor, params.id ?? "", await jsonBody(request)))),
+    route("POST", "termos/ia/sessoes/:id/ajuste", async ({ request, params, actor }) => {
+        const body = await parseBody(request, legalAiAdjustSchema)
+        if (!body.ok) return body.response
+        return okResponse(await adjustLegalAiProposal(actor, params.id ?? "", body.data))
+    }),
+    route("POST", "termos/ia/sessoes/:id/cancelar", async ({ params, actor }) => okResponse(await cancelLegalAiTurn(actor, params.id ?? ""))),
+    route("POST", "termos/ia/sessoes/:id/tentar-de-novo", async ({ params, actor }) => okResponse(await retryLegalAiTurn(actor, params.id ?? ""))),
+    route("POST", "termos/ia/sessoes/:id/publicar", async ({ request, params, actor }) => {
+        const body = await parseBody(request, legalAiPublishSchema)
+        if (!body.ok) return body.response
+        return okResponse(await publishLegalAiSession(actor, params.id ?? "", body.data, "tela"), { status: 201 })
+    }),
+    route("POST", "termos/ia/sessoes/:id/descartar", async ({ params, actor }) => okResponse(await discardLegalAiSession(actor, params.id ?? "", "tela"))),
+]
+
+/**
+ * Rotas da configuração do Redator de termos (`/api/integrations/termos-agentes/redator`), para o app pendurar no hub
+ * "Agentes" (`aiServerAdapters({ hub: { routes } })`): ver com a permissão de ver, gravar com a de editar o hub.
+ */
+export function termosAiSettingsRoutes(): IntegrationRoute[] {
+    return [
+        route("GET", "termos-agentes/redator", async () => okResponse(await legalAiAvailability())),
+        route("PUT", "termos-agentes/redator", async ({ request, actor }) => okResponse(await saveLegalAiSettings(await request.json().catch(() => null), actor))),
+    ]
+}
+
 export function termosServer(extension: Omit<IntegrationServerAdapter, "id" | "kind"> & TermosServerOptions): IntegrationServerAdapter {
-    const { store, publisherNames, onPublished, auditEntity, acceptAuditEntity, ...rest } = extension
-    configured = { store, publisherNames, onPublished, auditEntity, acceptAuditEntity }
-    return defineIntegrationServer({ id: TERMOS_INTEGRATION_ID, tester: testTermos, ...rest, routes: [...TERMOS_ROUTES, ...(rest.routes ?? [])] })
+    const { store, publisherNames, onPublished, auditEntity, acceptAuditEntity, ai, ...rest } = extension
+    configureTermosServer({ store, publisherNames, onPublished, auditEntity, acceptAuditEntity, ai })
+    return defineIntegrationServer({ id: TERMOS_INTEGRATION_ID, tester: testTermos, ...rest, routes: [...TERMOS_ROUTES, ...(ai ? TERMOS_AI_ROUTES : []), ...(rest.routes ?? [])] })
 }

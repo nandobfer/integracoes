@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { landingOpsSchema } from "./document/ops.js";
+import { AI_AGENT_SETTINGS_DEFAULTS, aiAgentSettingsSchema } from "../ia/agents/index.js";
 /**
  * Contrato do editor da Landing Page (módulo PURO): capacidades, rascunho no servidor, eventos de tempo real e os
  * corpos das rotas. Os schemas de escrita são estritos e sem `.default()`.
@@ -67,23 +68,9 @@ export const LANDING_AI_AGENTS = {
     bloco: { key: "landing-block-designer", label: "Designer de bloco", role: "Altera um elemento da página de apresentação a partir de um pedido, sem sair das regras do editor" },
     pagina: { key: "landing-page-designer", label: "Designer da página", role: "Conversa sobre a página inteira, planeja as mudanças e delega cada elemento ao Designer de bloco" },
 };
-const aiModelChoice = z.strictObject({ model: z.string({ error: "Modelo inválido" }).trim().min(1, "Escolha o modelo").max(200), variant: z.string().trim().max(60).nullable() });
-/** Configuração de um agente da landing (escrita: estrita e sem defaults). */
-export const landingAiAgentSettingsSchema = z.strictObject({
-    enabled: z.boolean({ error: "Informe se o agente está ligado" }),
-    provider: z.string({ error: "Provedor inválido" }).trim().min(1).max(80).nullable(),
-    model: z.string({ error: "Modelo inválido" }).trim().min(1).max(200).nullable(),
-    agent: z.string().trim().max(120).nullable(),
-    variant: z.string().trim().max(60).nullable(),
-    temperature: z.number({ error: "Temperatura inválida" }).min(0).max(2).nullable(),
-    maxOutputTokens: z.number({ error: "Limite inválido" }).int("Use um número inteiro de tokens").min(256, "Use entre 256 e 64000 tokens").max(64000, "Use entre 256 e 64000 tokens").nullable(),
-    fallbacks: z.array(aiModelChoice).max(5, "Use no máximo 5 modelos de reserva"),
-    instrucoes: z.string({ error: "Instruções inválidas" }).max(4000, "Use no máximo 4000 caracteres"),
-}).superRefine((value, context) => {
-    if (value.enabled && (!value.provider || !value.model))
-        context.addIssue({ code: "custom", path: ["model"], message: "Escolha o provedor e o modelo para ligar o agente" });
-});
-export const LANDING_AI_AGENT_DEFAULTS = { enabled: false, provider: null, model: null, agent: null, variant: null, temperature: null, maxOutputTokens: null, fallbacks: [], instrucoes: "" };
+/** Configuração de um agente da landing (escrita: estrita e sem defaults): a mesma de todo agente de texto. */
+export const landingAiAgentSettingsSchema = aiAgentSettingsSchema;
+export const LANDING_AI_AGENT_DEFAULTS = AI_AGENT_SETTINGS_DEFAULTS;
 export const LANDING_AI_MAX_ATTACHMENTS = 5;
 export const LANDING_AI_REQUEST_MAX = 2000;
 const aiFileId = z.string().regex(/^[a-f0-9]{32}$/, "Anexo inválido");

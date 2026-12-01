@@ -4,6 +4,7 @@ import { defineIntegrationServer, type IntegrationRoute, type IntegrationServerA
 import { hasRuntime, runtime, type IntegrationsActor } from "../../server/runtime"
 import { DomainError, failResponse, okResponse, parseBody, recordAudit, route } from "../../server/services"
 import type { IntegrationTester } from "../../server/tester"
+import type { AiAgentCheck } from "../ia/agents/server"
 import { moduleLogger, type ModuleFallbackLogger } from "../shared/module-log"
 import { landingDocumentSchemas } from "./document/schema"
 import type { LandingDocument, LandingKitModel } from "./document/definition"
@@ -380,30 +381,26 @@ export function landingAiSettingsRoutes(): IntegrationRoute[] {
  * se o modelo, a variante e as reservas existem no catálogo dele. Verde com todos os ligados disponíveis, amarelo com
  * parte (ou nenhum ligado), vermelho com nenhum ligado disponível. Lê a configuração na hora do teste.
  */
-export function landingAiAgentsTester(): IntegrationTester {
+export function landingAiAgentsTester(options: { extraChecks?: readonly (() => Promise<readonly AiAgentCheck[]>)[] } = {}): IntegrationTester {
     return async (context) => {
-        const { aiAgentsTester, agentAvailability, assertAgentCatalog } = await import("../ia/agents/server")
-        const checks = async () => {
-            const ai = configured?.editor?.ai
-            if (!ai) return []
-            return Promise.all(
-                (["bloco", "pagina"] as const).map(async (kind) => {
-                    const { settings } = await ai.loadSettings(kind)
-                    const label = LANDING_AI_AGENTS[kind].label
-                    const providerSettings = { ...settings, provider: settings.provider as Parameters<typeof agentAvailability>[0]["provider"] }
-                    let availability = await agentAvailability(providerSettings, label)
-                    if (settings.enabled && availability.available) {
-                        try {
-                            await assertAgentCatalog(providerSettings, settings.fallbacks)
-                        } catch (error) {
-                            availability = { available: false, reason: error instanceof Error ? error.message : "Modelo indisponível no provedor" }
-                        }
-                    }
-                    return { label, enabled: settings.enabled, availability }
-                }),
-            )
-        }
+        const { aiAgentsTester } = await import("../ia/agents/server")
+        const checks = async () => (await Promise.all([landingAiAgentChecks(), ...(options.extraChecks ?? [])].map((check) => check()))).flat()
         return aiAgentsTester(checks)(context)
+    }
+}
+
+/** Disponibilidade do Designer de bloco e do Designer da página para o teste do hub (lida na hora). */
+export function landingAiAgentChecks(): () => Promise<readonly AiAgentCheck[]> {
+    return async () => {
+        const ai = configured?.editor?.ai
+        if (!ai) return []
+        const { agentCheck } = await import("../ia/agents/check")
+        return Promise.all(
+            (["bloco", "pagina"] as const).map(async (kind) => {
+                const { settings } = await ai.loadSettings(kind)
+                return agentCheck(settings, LANDING_AI_AGENTS[kind].label)
+            }),
+        )
     }
 }
 

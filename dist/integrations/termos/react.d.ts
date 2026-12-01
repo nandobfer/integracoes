@@ -1,5 +1,11 @@
 import { type ComponentType } from "react";
 import { type IntegrationClientAdapter } from "../../react/adapter";
+export { LegalAiButton, LEGAL_AI_READ_ONLY_MESSAGE } from "./react/ai/LegalAiButton";
+export { LegalAiDialog } from "./react/ai/LegalAiDialog";
+export { LegalAiProposalReview } from "./react/ai/LegalAiProposalReview";
+export { LegalAiQuestion, legalAiAnswerBlock } from "./react/ai/LegalAiQuestion";
+export { legalAiKeys, useLegalAiActions, useLegalAiRealtime, useLegalAiState } from "./react/ai/useLegalAi";
+export { termosAiAgentTabs } from "./react/agents";
 import { type LegalOverviewDto, type LegalVersionDto, type LegalVersionSummary } from "./index";
 /** Campo de Markdown do app (editar e ver). */
 export type LegalMarkdownField = ComponentType<{
@@ -20,6 +26,11 @@ export interface TermosClientOptions {
     UnsavedGuard?: LegalUnsavedGuard;
     /** Texto quando não há versão publicada. */
     emptyDescription?: string;
+    /**
+     * Botão "Construir com IA" (Redator de termos, MON-13). Ligue só com `termosServer({ ai })` no servidor; sem ele,
+     * o card fica como antes.
+     */
+    ai?: boolean;
 }
 export declare const legalKeys: {
     all: readonly ["legal"];

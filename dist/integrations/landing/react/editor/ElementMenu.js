@@ -1,7 +1,7 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Code2, Sparkles, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Code2, Sparkles, Copy, Eye, EyeOff, Paintbrush, Pencil, Trash2, Wind } from "lucide-react";
 import { blockAsSlot, renderedBlockHtml, SlotCodeDialog } from "./SlotCodeDialog.js";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../../../react/ui/alert-dialog.js";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../react/ui/dropdown-menu.js";
@@ -47,9 +47,14 @@ export function ElementMenu({ target, onClose, onAskAi }) {
                     editor.select({ kind: "block", id: block.block.id });
                     editor.setPanelTab("estilo");
                 }, children: [_jsx(Paintbrush, { "aria-hidden": true }), "Estilo do texto"] }, "estilo"));
+        if (editor.model.movimentos)
+            items.push(_jsxs(DropdownMenuItem, { onSelect: () => {
+                    editor.select({ kind: "block", id: block.block.id });
+                    editor.setPanelTab("movimento");
+                }, children: [_jsx(Wind, { "aria-hidden": true }), "Movimento\u2026"] }, "movimento"));
         items.push(_jsx(DropdownMenuSeparator, {}, "sep1"));
         items.push(_jsxs(DropdownMenuItem, { disabled: block.blockIndex === 0, onSelect: () => run([{ op: "move-block", bloco: block.block.id, secao: block.section.id, indice: block.blockIndex - 1 }], "Mover para cima"), children: [_jsx(ArrowUp, { "aria-hidden": true }), "Mover para cima"] }, "subir"), _jsxs(DropdownMenuItem, { disabled: block.blockIndex === sameSection.length - 1, onSelect: () => run([{ op: "move-block", bloco: block.block.id, secao: block.section.id, indice: block.blockIndex + 1 }], "Mover para baixo"), children: [_jsx(ArrowDown, { "aria-hidden": true }), "Mover para baixo"] }, "descer"));
-        if (blockAllowedIn(editor.model, block.section.tipo, block.block.tipo) && !type?.somenteLeitura)
+        if (blockAllowedIn(editor.model, block.section.tipo, block.block.tipo) && !type?.somenteLeitura && !type?.unico)
             items.push(_jsxs(DropdownMenuItem, { onSelect: () => run([{ op: "insert-block", secao: block.section.id, indice: block.blockIndex + 1, bloco: duplicateLandingBlock(block.block) }], "Duplicar"), children: [_jsx(Copy, { "aria-hidden": true }), "Duplicar"] }, "duplicar"));
         items.push(_jsx(DropdownMenuSeparator, {}, "sep2"));
         items.push(_jsxs(DropdownMenuItem, { className: "text-destructive focus:text-destructive", onSelect: () => {
@@ -79,6 +84,11 @@ export function ElementMenu({ target, onClose, onAskAi }) {
                 editor.select({ kind: "section", id: section.section.id });
                 editor.setPanelTab("elemento");
             }, children: [_jsx(Pencil, { "aria-hidden": true }), "Editar se\u00E7\u00E3o"] }, "editar"));
+        if (editor.model.movimentos)
+            items.push(_jsxs(DropdownMenuItem, { onSelect: () => {
+                    editor.select({ kind: "section", id: section.section.id });
+                    editor.setPanelTab("movimento");
+                }, children: [_jsx(Wind, { "aria-hidden": true }), "Movimento\u2026"] }, "movimento"));
         if (!type?.obrigatoria)
             items.push(_jsxs(DropdownMenuItem, { onSelect: () => run([{ op: "set-section", secao: section.section.id, campo: "visivel", valor: !section.section.visivel }], section.section.visivel ? "Esconder seção" : "Mostrar seção"), children: [section.section.visivel ? _jsx(EyeOff, { "aria-hidden": true }) : _jsx(Eye, { "aria-hidden": true }), section.section.visivel ? "Esconder seção" : "Mostrar seção"] }, "visivel"));
         if (sectionLock)

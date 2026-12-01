@@ -1,4 +1,4 @@
-import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./definition"
+import { LANDING_MOTION_NONE, LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingMotionEffect, type LandingSection } from "./definition"
 
 /**
  * Regras da página que o schema de cada bloco não enxerga sozinho (módulo PURO): ids únicos, seções obrigatórias,
@@ -49,7 +49,7 @@ export function landingDocumentProblems(model: LandingKitModel, doc: LandingDocu
         if (type.obrigatoria && !section.visivel) problems.push({ path: ["secoes", index, "visivel"], message: `A seção "${type.label}" não pode ser escondida` })
         if (type.posicao === "primeira" && index !== 0) problems.push({ path: ["secoes", index], message: `A seção "${type.label}" fica sempre no começo da página` })
         if (type.posicao === "ultima" && index !== doc.secoes.length - 1) problems.push({ path: ["secoes", index], message: `A seção "${type.label}" fica sempre no fim da página` })
-        if (type.menu && section.visivel && !section.rotuloMenu) problems.push({ path: ["secoes", index, "rotuloMenu"], message: `Informe o nome da seção "${type.label}" no menu` })
+        if (type.menu && !model.menu && section.visivel && !section.rotuloMenu) problems.push({ path: ["secoes", index, "rotuloMenu"], message: `Informe o nome da seção "${type.label}" no menu` })
         if (section.blocos.length > model.limites.blocosPorSecao) problems.push({ path: ["secoes", index, "blocos"], message: `Use no máximo ${model.limites.blocosPorSecao} blocos por seção` })
         section.blocos.forEach((block, blockIndex) => {
             if (blockIds.has(block.id)) problems.push({ path: ["secoes", index, "blocos", blockIndex, "id"], message: "Bloco repetido" })
@@ -61,8 +61,17 @@ export function landingDocumentProblems(model: LandingKitModel, doc: LandingDocu
             const itemIds: string[] = []
             collectItemIds(block.conteudo, itemIds)
             if (new Set(itemIds).size !== itemIds.length) problems.push({ path: ["secoes", index, "blocos", blockIndex, "conteudo"], message: "Item repetido na lista" })
+            const blockType = model.blocos[block.tipo]
+            if (blockType?.unico) count.set(`bloco:${block.tipo}`, (count.get(`bloco:${block.tipo}`) ?? 0) + 1)
+            for (const problem of blockMotionProblems(model, block)) problems.push({ path: ["secoes", index, "blocos", blockIndex, "movimento", problem.field], message: problem.message })
         })
+        if (section.movimento?.detalhes != null && model.movimentos && !type.movimento?.detalhes) problems.push({ path: ["secoes", index, "movimento", "detalhes"], message: `A seção "${type.label}" não tem detalhes animados` })
     })
+
+    for (const block of Object.values(model.blocos)) {
+        if (block.unico && (count.get(`bloco:${block.tipo}`) ?? 0) > 1) problems.push({ path: ["secoes"], message: `O elemento "${block.label}" só pode aparecer uma vez na página` })
+    }
+    if (model.problemas) problems.push(...model.problemas(doc))
 
     for (const type of Object.values(model.secoes)) {
         const n = count.get(type.tipo) ?? 0
@@ -76,7 +85,51 @@ export function landingDocumentProblems(model: LandingKitModel, doc: LandingDocu
 export function landingDocumentWarnings(model: LandingKitModel, doc: LandingDocument): string[] {
     const warnings: string[] = []
     if (Object.values(model.blocos).some((block) => block.sessao) && countSessionBlocks(model, doc) === 0) warnings.push(LANDING_NO_SESSION_WARNING)
+    if (model.avisos) warnings.push(...model.avisos(doc))
     return warnings
+}
+
+/** Efeito do catálogo cabe neste tipo de bloco? */
+const effectFits = (effects: readonly LandingMotionEffect[], token: string, blockType: string) => {
+    const effect = effects.find((item) => item.token === token)
+    return Boolean(effect && (!effect.blocos || effect.blocos.includes(blockType)))
+}
+
+/** Movimento do bloco que o tipo não aceita (grupo não declarado ou efeito que não cabe nele). */
+export function blockMotionProblems(model: LandingKitModel, block: LandingBlock): { field: string; message: string }[] {
+    const catalog = model.movimentos
+    const motion = block.movimento
+    if (!catalog || !motion) return []
+    const type = model.blocos[block.tipo]
+    const label = type?.label ?? block.tipo
+    const declared = type?.movimento ?? {}
+    const out: { field: string; message: string }[] = []
+    const group = (field: "entrada" | "interacao" | "laco", accepts: boolean, effects: readonly LandingMotionEffect[], name: string) => {
+        const value = motion[field]
+        if (value === null || value === LANDING_MOTION_NONE) return
+        if (!accepts) out.push({ field, message: `O elemento "${label}" não aceita ${name}` })
+        else if (!effectFits(effects, value, block.tipo)) out.push({ field, message: `O efeito escolhido não cabe no elemento "${label}"` })
+    }
+    group("entrada", declared.entrada !== false, catalog.entradas, "animação de entrada")
+    group("interacao", Boolean(declared.interacao), catalog.interacoes, "efeito ao passar o mouse")
+    group("laco", Boolean(declared.laco), catalog.lacos, "animação contínua")
+    if (motion.detalhes !== null && !declared.detalhes) out.push({ field: "detalhes", message: `O elemento "${label}" não tem detalhes animados` })
+    return out
+}
+
+/** Efeitos de um grupo que cabem num tipo de bloco (para o painel e os agentes). */
+export function motionEffectsFor(effects: readonly LandingMotionEffect[], blockType: string): LandingMotionEffect[] {
+    return effects.filter((effect) => !effect.blocos || effect.blocos.includes(blockType))
+}
+
+/**
+ * Destino de link que aparece na página: âncora para uma seção escondida ou que não existe não aparece (seria um
+ * link morto). Endereços e a âncora vazia (`#`) sempre aparecem.
+ */
+export function landingVisibleHref(doc: LandingDocument, href: string): boolean {
+    if (!href.startsWith("#") || href.length === 1) return true
+    const section = doc.secoes.find((item) => item.id === href.slice(1))
+    return Boolean(section?.visivel)
 }
 
 export const LANDING_NO_SESSION_WARNING = "A página fica sem nenhum botão de sessão: quem visita não terá acesso ao login."

@@ -12,6 +12,8 @@ export interface LandingDiff {
     blocosAlterados: number;
     ordemAlterada: boolean;
     seoAlterado: boolean;
+    /** Animações da página (chave geral e rolagem suave) alteradas. */
+    movimentoAlterado: boolean;
     /** Slots de código no rascunho. */
     slots: number;
     /** Ids das seções e dos blocos alterados (destaque na prévia). */

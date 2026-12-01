@@ -31,6 +31,18 @@ export function columnsForWidth(width, contentWidth, total, scale) {
     const colunas = Math.min(total, Math.max(1, Math.round(snapped.position / columnWidth)));
     return { colunas, guide: colunas * columnWidth };
 }
+/**
+ * Passo de tamanho mais perto do arraste: `px` fixo (altura do logo) ou `fracao` da largura disponível (largura da
+ * imagem, com `available` em px). Passos sem a medida do modo são ignorados; sem nenhum, `null`.
+ */
+export function nearestSize(options, value, available) {
+    const measured = options
+        .map((option) => ({ option, px: option.px ?? (option.fracao !== undefined && available ? option.fracao * available : null) }))
+        .filter((entry) => entry.px !== null);
+    if (!measured.length)
+        return null;
+    return measured.reduce((best, entry) => (Math.abs(entry.px - value) < Math.abs(best.px - value) ? entry : best)).option;
+}
 /** Guias horizontais da página: bordas de cima e de baixo e o centro de cada elemento. */
 export function horizontalGuides(rects, exclude) {
     const out = [];

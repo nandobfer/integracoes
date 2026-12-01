@@ -95,6 +95,13 @@ export function columnSpanClasses(value: LandingResponsive<LandingColumns>): str
     return responsive("col-span", value)
 }
 
+/** Classes de um campo de tamanho (`h-600`, `lg:w-1/2`); valor fora do formato = nenhuma. */
+export function sizeClasses(property: string, value: unknown): string[] {
+    if (!value || typeof value !== "object") return []
+    const { base, lg } = value as Partial<LandingResponsive<unknown>>
+    return responsive(property, { base: typeof base === "string" ? base : null, lg: typeof lg === "string" ? lg : null })
+}
+
 export interface LandingTextStyle {
     fonte: string | null
     cor: string | null

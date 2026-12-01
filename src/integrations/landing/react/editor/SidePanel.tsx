@@ -26,12 +26,14 @@ import { targetLabel } from "./fields"
 import { deviceLabel, OptionSelect, PaletteControl, SpacingControl, valueForDevice, withDeviceValue } from "./TokenControls"
 import { VersionDialog } from "./VersionDialog"
 import { PageDesignerPanel } from "./ai/PageDesignerPanel"
+import { BlockMotionPanel, PageMotionPanel, SectionMotionPanel } from "./MotionControls"
 
 /** Painel auxiliar ao lado da prévia: elemento selecionado, estilo de texto, página (SEO e menu), histórico e IA. */
 
 const TABS: { value: LandingPanelTab; label: string }[] = [
     { value: "elemento", label: "Elemento" },
     { value: "estilo", label: "Estilo" },
+    { value: "movimento", label: "Movimento" },
     { value: "pagina", label: "Página" },
     { value: "historico", label: "Histórico" },
 ]
@@ -109,6 +111,7 @@ function SectionPanel({ section }: { section: LandingSection }) {
                 <p className="text-sm font-semibold">Seção {sectionLabel(editor.model, section)}</p>
                 {type?.descricao && <p className="text-xs text-muted-foreground">{type.descricao}</p>}
             </div>
+            {editor.model.menu && <SectionNameField section={section} />}
             <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-3">
                     <Label htmlFor={switchId}>Aparece na página</Label>
@@ -150,6 +153,64 @@ function ElementTab() {
     }
     const found = findSection(editor.doc, selection.id)
     return found ? <SectionPanel section={found.section} /> : <Empty text="A seção não existe mais." />
+}
+
+function MotionTab() {
+    const editor = useLandingEditor()
+    const selection = editor.selection
+    if (!selection) return <Empty text="Selecione um elemento ou uma seção na prévia para mudar a animação de entrada, o efeito ao passar o mouse e os detalhes animados." />
+    if (selection.kind === "block") {
+        const found = findBlock(editor.doc, selection.id)
+        return found ? <BlockMotionPanel block={found.block} /> : <Empty text="O elemento não existe mais." />
+    }
+    const found = findSection(editor.doc, selection.id)
+    if (!found) return <Empty text="A seção não existe mais." />
+    return (
+        <div className="flex flex-col gap-4">
+            <p className="text-sm font-semibold">Seção {sectionLabel(editor.model, found.section)}</p>
+            <SectionMotionPanel section={found.section} />
+        </div>
+    )
+}
+
+/** "Itens do menu": a lista do bloco de menu do kit (editar, adicionar, remover e reordenar). */
+function MenuItems() {
+    const editor = useLandingEditor()
+    const menu = editor.model.menu!
+    const found = editor.doc.secoes.flatMap((section) => section.blocos).find((block) => block.tipo === menu.bloco)
+    const def = editor.model.blocos[menu.bloco]?.fields.find((field) => field.path === menu.campo)
+    const lockedBy = found ? editor.lockedBy(found.id) : null
+    return (
+        <section className="flex flex-col gap-3 border-t pt-4" aria-labelledby="landing-menu-titulo">
+            <p id="landing-menu-titulo" className="text-sm font-semibold">
+                Itens do menu
+            </p>
+            {!found || !def ? (
+                <Note>{`O menu não está na página. Adicione o elemento "${editor.model.blocos[menu.bloco]?.label ?? "Menu"}" no topo para montar os itens.`}</Note>
+            ) : (
+                <>
+                    {lockedBy && <Note tone="warning">{`${lockedBy} está editando o menu. Os itens voltam a ficar disponíveis quando a edição terminar.`}</Note>}
+                    <FieldEditor block={found} def={def} base="" disabled={!editor.canEdit || Boolean(lockedBy)} />
+                </>
+            )}
+        </section>
+    )
+}
+
+function SectionNameField({ section }: { section: LandingSection }) {
+    const editor = useLandingEditor()
+    const op = (value: string) => ({ op: "set-section" as const, secao: section.id, campo: "rotuloMenu" as const, valor: value.trim() ? value : null })
+    return (
+        <SimpleText
+            label="Nome da seção"
+            optional
+            max={editor.model.limites.rotuloMenu}
+            value={section.rotuloMenu ?? ""}
+            disabled={!editor.canEdit}
+            check={(value) => editor.check([op(value)])}
+            commit={(value, final) => editor.apply([op(value)], { label: "Nome da seção", key: `nome:${section.id}`, confirm: final })}
+        />
+    )
 }
 
 function StyleTab() {
@@ -207,7 +268,8 @@ function PageTab() {
                 <SeoField field="descricao" label="Descrição nos buscadores" max={editor.model.limites.seoDescricao} />
                 <SearchPreview title={editor.doc.seo.titulo} description={editor.doc.seo.descricao} />
             </section>
-            {menuSections.length > 0 && (
+            {editor.model.menu ? <MenuItems /> : null}
+            {!editor.model.menu && menuSections.length > 0 && (
                 <section className="flex flex-col gap-3 border-t pt-4" aria-labelledby="landing-menu-titulo">
                     <p id="landing-menu-titulo" className="text-sm font-semibold">
                         Nomes no menu
@@ -249,6 +311,7 @@ function PageTab() {
                     })}
                 </ol>
             </section>
+            <PageMotionPanel />
         </div>
     )
 }
@@ -283,7 +346,7 @@ function MenuField({ section }: { section: LandingSection }) {
     )
 }
 
-function SimpleText({ label, value, max, multiline, disabled, check, commit }: { label: string; value: string; max: number; multiline?: boolean; disabled: boolean; check(value: string): string | null; commit(value: string, final: boolean): boolean }) {
+function SimpleText({ label, value, max, multiline, optional, disabled, check, commit }: { label: string; value: string; max: number; multiline?: boolean; optional?: boolean; disabled: boolean; check(value: string): string | null; commit(value: string, final: boolean): boolean }) {
     const id = useId()
     const [local, setLocal] = useState(value)
     const [focused, setFocused] = useState(false)
@@ -315,7 +378,10 @@ function SimpleText({ label, value, max, multiline, disabled, check, commit }: {
     }
     return (
         <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id}>
+                {label}
+                {optional ? <span className="font-normal text-muted-foreground"> (opcional)</span> : null}
+            </Label>
             {multiline ? <Textarea {...common} rows={3} onChange={(event) => change(event.target.value)} /> : <Input {...common} onChange={(event) => change(event.target.value)} />}
             <p id={`${id}-info`} className={cn("flex justify-between gap-2 text-xs", error ? "text-destructive" : local.trim().length > max ? "text-destructive" : "text-muted-foreground")}>
                 <span>{error ?? ""}</span>
@@ -419,7 +485,8 @@ function HistoryTab() {
 
 export function SidePanel({ aiChosen, onAiChosen }: { aiChosen: Set<string>; onAiChosen(next: Set<string>): void }) {
     const editor = useLandingEditor()
-    const tabs = editor.abilities.ia && editor.canEdit ? [...TABS, { value: "ia" as const, label: "IA" }] : TABS
+    const base = editor.model.movimentos ? TABS : TABS.filter((tab) => tab.value !== "movimento")
+    const tabs = editor.abilities.ia && editor.canEdit ? [...base, { value: "ia" as const, label: "IA" }] : base
     return (
         <aside className="flex h-full min-h-0 w-full flex-col border-l bg-card" aria-label="Painel do editor">
             <div className="border-b p-2">
@@ -428,6 +495,7 @@ export function SidePanel({ aiChosen, onAiChosen }: { aiChosen: Set<string>; onA
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
                 {editor.panelTab === "elemento" && <ElementTab />}
                 {editor.panelTab === "estilo" && <StyleTab />}
+                {editor.panelTab === "movimento" && <MotionTab />}
                 {editor.panelTab === "pagina" && <PageTab />}
                 {editor.panelTab === "historico" && <HistoryTab />}
                 {editor.panelTab === "ia" && <PageDesignerPanel chosen={aiChosen} onChosen={onAiChosen} />}

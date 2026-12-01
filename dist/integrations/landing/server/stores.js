@@ -51,6 +51,8 @@ const ProposalSchema = new Schema({
     avisos: { type: [String], default: [] },
     anexos: { type: [String], default: [] },
     aplicado: { type: Schema.Types.Mixed, default: [] },
+    movimento: { type: Schema.Types.Mixed, default: null },
+    movimentoAplicado: { type: Schema.Types.Mixed, default: [] },
     criadoEm: { type: Date, required: true },
     atualizadoEm: { type: Date, required: true },
 }, { collection: "landing_ai_proposals", versionKey: false, minimize: false });

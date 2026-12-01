@@ -9,6 +9,10 @@ export declare function sectionLayoutClasses(section: LandingSection): string[];
 /** Classes do invólucro de cada bloco: espaço antes/depois (ou o espaço da seção, na pilha) e colunas na grade. */
 export declare function blockWrapperClasses(section: LandingSection, block: LandingBlock, index: number, ownLayout?: boolean): string[];
 export declare function blockTextClasses(block: LandingBlock): string[];
+/** Classes dos campos de tamanho do bloco (`h-600`, `lg:w-1/2`), na ordem dos campos. */
+export declare function blockSizeClasses(model: Pick<LandingKitModel, "blocos"> | undefined, block: LandingBlock): string[];
+/** Classes de UM campo de tamanho do bloco (o visual aplica no elemento que muda de tamanho). */
+export declare function landingSizeClassName(model: Pick<LandingKitModel, "blocos">, block: LandingBlock, path: string): string;
 /** Classes usadas no HTML de um slot. */
 export declare function htmlClassNames(html: string): string[];
 /** Classes fixas do renderizador (já estão no CSS do app, que varre a biblioteca): não entram no CSS gerado. */
@@ -21,4 +25,4 @@ export interface LandingDocumentClasses {
     /** Só as classes escritas nos slots (as que podem não existir). */
     slots: string[];
 }
-export declare function landingDocumentClasses(doc: LandingDocument, model?: Pick<LandingKitModel, "secoes">): LandingDocumentClasses;
+export declare function landingDocumentClasses(doc: LandingDocument, model?: Pick<LandingKitModel, "secoes" | "blocos">): LandingDocumentClasses;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DomainError } from "../../../server/services.js";
-import { findBlock, sectionLabel } from "../document/rules.js";
+import { LANDING_BLOCK_MOTION_FIELDS, LANDING_MOTION_NONE, LANDING_SECTION_SEQUENCES, LANDING_SECTION_TRIGGERS } from "../document/definition.js";
+import { findBlock, motionEffectsFor, sectionLabel } from "../document/rules.js";
 import { LANDING_FONT_WEIGHTS, LANDING_LINE_HEIGHTS, LANDING_TEXT_ALIGNS, LANDING_TEXT_SIZES } from "../document/tokens.js";
 /** O modelo lê imagens/PDF? (`null` = não se sabe; deixa tentar). */
 async function modelReads(provider, model, kind, signal) {
@@ -97,8 +98,30 @@ export function pageSummary(model, doc) {
             tipo: section.tipo,
             nome: sectionLabel(model, section),
             visivel: section.visivel,
-            blocos: section.blocos.map((block) => ({ id: block.id, tipo: block.tipo, origem: block.origem, texto: short(block) })),
+            ...(model.movimentos ? { movimento: section.movimento ?? null, detalhesAnimados: model.secoes[section.tipo]?.movimento?.detalhes ?? null } : {}),
+            blocos: section.blocos.map((block) => ({ id: block.id, tipo: block.tipo, origem: block.origem, texto: short(block), ...(model.movimentos && block.movimento ? { movimento: block.movimento } : {}) })),
         })),
+        ...(model.movimentos ? { movimento: doc.movimento ?? null } : {}),
+    };
+}
+/** Catálogo de movimento para os agentes (só com `movimentos` no kit). */
+function motionContext(model) {
+    const catalog = model.movimentos;
+    if (!catalog)
+        return undefined;
+    const effects = (list) => list.map((effect) => ({ token: effect.token, nome: effect.label, blocos: effect.blocos ?? "qualquer" }));
+    return {
+        camposDoBloco: LANDING_BLOCK_MOTION_FIELDS,
+        entradas: effects(catalog.entradas),
+        interacoes: effects(catalog.interacoes),
+        lacos: effects(catalog.lacos),
+        duracoes: catalog.duracoes,
+        atrasos: catalog.atrasos,
+        intervalos: catalog.intervalos,
+        gatilhosDaSecao: LANDING_SECTION_TRIGGERS,
+        sequenciasDaSecao: LANDING_SECTION_SEQUENCES,
+        desligar: LANDING_MOTION_NONE,
+        regras: catalog.regras ?? [],
     };
 }
 export function tokensContext(model) {
@@ -110,12 +133,14 @@ export function tokensContext(model) {
         tamanhos: LANDING_TEXT_SIZES,
         alturasDeLinha: LANDING_LINE_HEIGHTS,
         alinhamentos: LANDING_TEXT_ALIGNS,
+        ...(model.movimentos ? { movimento: motionContext(model) } : {}),
     };
 }
 const COMMON_RULES = `Regras que você NUNCA quebra:
 - Responda SOMENTE com um objeto JSON válido, sem texto fora dele.
 - Textos em português do Brasil, próximos, claros e profissionais. Não prometa resultados nem invente clientes, depoimentos, números, estatísticas ou método proprietário.
 - Estilo e espaçamento só com os tokens informados (escala de espaçamento, cores da paleta do tema, fontes, pesos, tamanhos, alturas de linha e alinhamentos); \`null\` = padrão do componente. Nada de cor em hexadecimal nem valor livre.
+- Movimento (animações) só quando houver \`tokens.movimento\` e só com os valores dele: \`null\` = padrão do componente; "nenhuma" tira o efeito. Mexa no movimento só quando o pedido falar de animação, movimento, entrada ou efeito.
 - Mantenha o mesmo \`id\` do bloco. Itens de listas mantêm os ids que já têm; itens novos ganham ids curtos com letras, números, hífen ou sublinhado.
 - HTML de slot (tipo "slot") é HTML com classes do Tailwind, sem script, sem atributos on…, sem iframe, sem object/embed e sem links javascript:.`;
 export function blockDesignerInstructions(extra, appContext) {
@@ -140,7 +165,9 @@ export function pageDesignerInstructions(extra, appContext) {
 {"resposta": "o que você vai fazer, em 1 a 3 frases, para a pessoa",
  "alterar": [{"blocoId": "id de um bloco existente", "instrucao": "o que mudar nele"}],
  "criar": [{"secaoId": "id da seção", "indice": 0, "tipo": "tipo de bloco da biblioteca", "instrucao": "o que o bloco novo deve ter"}],
- "remover": ["id de bloco"]}
+ "remover": ["id de bloco"],
+ "movimento": {"pagina": {"ativo": true|false|null, "rolagemSuave": true|false|null}, "secoes": [{"secaoId": "id da seção", "movimento": {"gatilho": ..., "sequencia": ..., "intervalo": ..., "detalhes": ...}}]}}
+- "movimento" é opcional: só os campos que mudam, com os valores de tokens.movimento. O movimento de cada bloco é do Designer de bloco: peça na instrução de "alterar".
 - Use só ids que existem no resumo da página. Seções obrigatórias e os mínimos das listas não podem ficar de fora.
 - Blocos com origem "ia" já foram desenhados pela IA: só mexa neles se o pedido citar o elemento.
 - Sem nada a mudar, devolva listas vazias e explique na resposta.`,
@@ -155,7 +182,23 @@ export function blockDesignerPrompt(input) {
     const type = input.model.blocos[input.block.tipo];
     return JSON.stringify({
         pedido: input.pedido,
-        tipo: { id: input.block.tipo, nome: type?.label ?? input.block.tipo, descricao: type?.descricao ?? "", aceitaEstilo: Boolean(type?.estilo), conteudo: jsonSchemaOf(type?.schema) },
+        tipo: {
+            id: input.block.tipo,
+            nome: type?.label ?? input.block.tipo,
+            descricao: type?.descricao ?? "",
+            aceitaEstilo: Boolean(type?.estilo),
+            conteudo: jsonSchemaOf(type?.schema),
+            ...(input.model.movimentos
+                ? {
+                    movimento: {
+                        entradas: type?.movimento?.entrada === false ? [] : motionEffectsFor(input.model.movimentos.entradas, input.block.tipo).map((effect) => effect.token),
+                        interacoes: type?.movimento?.interacao ? motionEffectsFor(input.model.movimentos.interacoes, input.block.tipo).map((effect) => effect.token) : [],
+                        lacos: type?.movimento?.laco ? motionEffectsFor(input.model.movimentos.lacos, input.block.tipo).map((effect) => effect.token) : [],
+                        detalhes: type?.movimento?.detalhes ?? null,
+                    },
+                }
+                : {}),
+        },
         slot: { conteudo: jsonSchemaOf(input.model.blocos.slot?.schema) },
         blocoAtual: input.block,
         secao: found ? { id: found.section.id, tipo: found.section.tipo, nome: sectionLabel(input.model, found.section), arranjo: found.section.layout.modo } : null,
@@ -175,6 +218,7 @@ export function pageDesignerPrompt(input) {
         versaoNoAr: pageSummary(input.model, input.current),
         biblioteca: library,
         secoesObrigatorias: Object.values(input.model.secoes).filter((type) => type.obrigatoria).map((type) => type.tipo),
+        ...(input.model.movimentos ? { tokens: { movimento: motionContext(input.model) } } : {}),
         anexosDeTexto: input.textFiles,
     }, null, 1);
 }
@@ -184,4 +228,11 @@ export const pageAnswerSchema = z.object({
     alterar: z.array(z.object({ blocoId: z.string(), instrucao: z.string().max(1000) })).max(30),
     criar: z.array(z.object({ secaoId: z.string(), indice: z.number().int().min(0), tipo: z.string(), instrucao: z.string().max(1000) })).max(15),
     remover: z.array(z.string()).max(30),
+    movimento: z
+        .object({
+        pagina: z.record(z.string(), z.unknown()).nullable().optional(),
+        secoes: z.array(z.object({ secaoId: z.string(), movimento: z.record(z.string(), z.unknown()) })).max(30).optional(),
+    })
+        .nullable()
+        .optional(),
 });

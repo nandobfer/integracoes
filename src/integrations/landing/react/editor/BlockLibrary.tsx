@@ -3,7 +3,7 @@
 import type { ComponentType } from "react"
 import { AlertTriangle, Code2, Heading, Image, LayoutGrid, LayoutTemplate, Link2, List, LogIn, Menu, Minus, MousePointerClick, Quote, Sparkles, SunMoon, Type, Highlighter } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../../../react/ui/dialog"
-import { addableSectionTypes, createLandingBlock, createLandingSection } from "../../document/factory"
+import { addableSectionTypes, createLandingBlock, createLandingSection, sectionInsertIndex } from "../../document/factory"
 import type { LandingLibraryIcon } from "../../document/definition"
 import { blockAllowedIn, findSection, sectionLabel } from "../../document/rules"
 import { useLandingEditor } from "./controller"
@@ -72,14 +72,15 @@ export function BlockLibrary({ target, onClose }: { target: LibraryTarget; onClo
         const type = model.secoes[tipo]
         const created = type?.nova() ?? createLandingSection(tipo)
         const next = { ...created, blocos: created.blocos.map((block) => ({ ...block })) }
-        if (editor.apply([{ op: "insert-section", indice: target.index, secao: next as unknown as Record<string, unknown> }], { label: `Adicionar a seção ${type?.label ?? ""}`.trim(), confirm: true })) {
+        if (editor.apply([{ op: "insert-section", indice: sectionInsertIndex(model, editor.doc, tipo, target.index), secao: next as unknown as Record<string, unknown> }], { label: `Adicionar a seção ${type?.label ?? ""}`.trim(), confirm: true })) {
             editor.select({ kind: "section", id: next.id })
             editor.setPanelTab("elemento")
         }
         onClose()
     }
 
-    const blocks = section ? Object.values(model.blocos).filter((type) => type.novo && blockAllowedIn(model, section.section.tipo, type.tipo)) : []
+    const present = new Set(editor.doc.secoes.flatMap((item) => item.blocos.map((block) => block.tipo)))
+    const blocks = section ? Object.values(model.blocos).filter((type) => type.novo && blockAllowedIn(model, section.section.tipo, type.tipo) && !(type.unico && present.has(type.tipo))) : []
     const sections = target?.kind === "section" ? addableSectionTypes(model, editor.doc).map((tipo) => model.secoes[tipo]!) : []
 
     return (

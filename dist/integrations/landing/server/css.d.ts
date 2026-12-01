@@ -21,7 +21,7 @@ export interface LandingCssCompilerOptions {
     /** Arquivo CSS de entrada do app (importa `tailwindcss/theme.css`, `tailwindcss/utilities.css` e os tokens). */
     entry: string;
     /** Kit do app (blocos posicionados pela própria seção geram menos classes). */
-    model?: Pick<LandingKitModel, "secoes">;
+    model?: Pick<LandingKitModel, "secoes" | "blocos">;
     /** Diretório de onde resolver o `tailwindcss` (padrão: a raiz do processo, onde fica o `node_modules` do app). */
     root?: string;
     store?: LandingCssStore;

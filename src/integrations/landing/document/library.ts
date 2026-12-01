@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { LANDING_ID_PATTERN, newLandingId } from "./ids"
-import { LANDING_SLOT_TYPE, type LandingBlockTypeModel, type LandingFieldDef } from "./definition"
+import { LANDING_SLOT_TYPE, type LandingBlockTypeModel, type LandingFieldDef, type LandingSizeOption } from "./definition"
+import { responsiveSchema } from "./schema"
 
 /**
  * Blocos genéricos da biblioteca do editor (título, texto, imagem, lista, cartões, depoimento, separador, destaque,
@@ -35,6 +36,26 @@ export const landingImageSrc = z
     .max(500, "Endereço da imagem muito longo")
     .refine((value) => /^(https:\/\/[^\s]+|\/api\/landing\/imagens\/[A-Za-z0-9_-]+)$/.test(value), "Use uma imagem enviada ou um endereço https://")
 
+/** Tamanho por token com valor por modo (`{ base, lg }`, `null` = padrão do componente). */
+export const landingSize = (options: readonly Pick<LandingSizeOption, "token">[], label = "tamanho") => {
+    const tokens = options.map((option) => option.token)
+    return responsiveSchema(z.enum((tokens.length ? tokens : ["0"]) as [string, ...string[]], { error: `Escolha um ${label} da lista` }))
+}
+
+const emptySize = () => ({ base: null, lg: null })
+const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value))
+
+export const LANDING_BUTTON_SIZES = [
+    { valor: "pequeno", label: "Pequeno" },
+    { valor: "medio", label: "Médio" },
+    { valor: "grande", label: "Grande" },
+] as const
+export const LANDING_IMAGE_ALIGNS = [
+    { valor: "esquerda", label: "À esquerda" },
+    { valor: "centro", label: "Ao centro" },
+    { valor: "direita", label: "À direita" },
+] as const
+
 export const LANDING_SLOT_HTML_MAX = 20000
 export const LANDING_LIST_MAX = 12
 
@@ -50,15 +71,27 @@ export interface LandingLibraryOptions {
     icones: readonly LandingIconOption[]
     /** Mínimo e máximo de itens das listas e dos cartões (padrão: 1 a 12). */
     limites?: { lista?: { min: number; max: number }; cartoes?: { min: number; max: number } }
+    /**
+     * Controles de tamanho (opcionais; sem eles os blocos ficam como antes): largura da imagem (classe `w-{token}`,
+     * com alinhamento), tamanho dos botões (Pequeno/Médio/Grande) e o quadro do ícone dos cartões (`size-{token}`).
+     */
+    tamanhos?: { imagem?: readonly LandingSizeOption[]; botoes?: boolean; iconeCartoes?: readonly LandingSizeOption[] }
 }
 
 /** Os blocos da biblioteca, por tipo. */
-export function landingLibraryBlocks({ icones, limites = {} }: LandingLibraryOptions): Record<string, LandingBlockTypeModel> {
+export function landingLibraryBlocks({ icones, limites = {}, tamanhos = {} }: LandingLibraryOptions): Record<string, LandingBlockTypeModel> {
     const list = limites.lista ?? { min: 1, max: LANDING_LIST_MAX }
     const cards = limites.cartoes ?? { min: 1, max: LANDING_LIST_MAX }
     const atLeast = (n: number, label: string) => (n === 1 ? `Mantenha ao menos 1 ${label}` : `Mantenha ao menos ${n} ${label}s`)
     const iconValues = icones.map((icon) => icon.valor) as [string, ...string[]]
     const icon = icones.length ? z.enum(iconValues, { error: "Escolha um ícone" }).nullable() : z.null()
+
+    const imageSizes = tamanhos.imagem?.length ? tamanhos.imagem : null
+    const iconSizes = tamanhos.iconeCartoes?.length ? tamanhos.iconeCartoes : null
+    const buttonSize = z.enum(LANDING_BUTTON_SIZES.map((size) => size.valor) as [string, ...string[]], { error: "Escolha o tamanho do botão" }).nullable()
+    const buttonSizeField: LandingFieldDef = { kind: "selecao", path: "tamanho", label: "Tamanho do botão", opcoes: LANDING_BUTTON_SIZES, opcional: true }
+    /** Completa o conteúdo gravado antes dos controles de tamanho (`null` = o padrão de antes). */
+    const withDefaults = (defaults: () => Record<string, unknown>) => (conteudo: Record<string, unknown>) => (isObject(conteudo) ? { ...defaults(), ...conteudo } : conteudo)
 
     const listItem = z.strictObject({ id: landingItemId, titulo: landingOptionalText(120), texto: landingText("o texto do item", 400) })
     const cardItem = z.strictObject({ id: landingItemId, icone: icon, titulo: landingText("o título do cartão", 120), texto: landingText("o texto do cartão", 400) })
@@ -100,9 +133,25 @@ export function landingLibraryBlocks({ icones, limites = {} }: LandingLibraryOpt
             label: "Imagem",
             descricao: "Uma imagem enviada ou de um endereço https://, com texto alternativo",
             icone: "image",
-            schema: z.strictObject({ src: landingImageSrc, alt: landingText("o texto alternativo", 200), legenda: landingOptionalText(300) }),
-            fields: [{ kind: "imagem", path: "src", label: "Imagem" }, textField("alt", "Texto alternativo (para leitores de tela e buscadores)", 200), textField("legenda", "Legenda", 300, { opcional: true })],
-            novo: () => ({ src: "https://placehold.co/1200x675/png", alt: "Imagem ilustrativa", legenda: "" }),
+            schema: z.strictObject({
+                src: landingImageSrc,
+                alt: landingText("o texto alternativo", 200),
+                legenda: landingOptionalText(300),
+                ...(imageSizes ? { largura: landingSize(imageSizes, "largura"), alinhamento: z.enum(LANDING_IMAGE_ALIGNS.map((item) => item.valor) as [string, ...string[]], { error: "Escolha o alinhamento" }).nullable() } : {}),
+            }),
+            fields: [
+                { kind: "imagem", path: "src", label: "Imagem" },
+                textField("alt", "Texto alternativo (para leitores de tela e buscadores)", 200),
+                textField("legenda", "Legenda", 300, { opcional: true }),
+                ...(imageSizes
+                    ? ([
+                          { kind: "tamanho", path: "largura", label: "Largura da imagem", propriedade: "w", opcoes: imageSizes, arrastavel: "horizontal" },
+                          { kind: "selecao", path: "alinhamento", label: "Alinhamento da imagem", opcoes: LANDING_IMAGE_ALIGNS, opcional: true },
+                      ] satisfies LandingFieldDef[])
+                    : []),
+            ],
+            novo: () => ({ src: "https://placehold.co/1200x675/png", alt: "Imagem ilustrativa", legenda: "", ...(imageSizes ? { largura: emptySize(), alinhamento: null } : {}) }),
+            ...(imageSizes ? { normalizar: withDefaults(() => ({ largura: emptySize(), alinhamento: null })) } : {}),
         },
         {
             tipo: "lista",
@@ -144,8 +193,13 @@ export function landingLibraryBlocks({ icones, limites = {} }: LandingLibraryOpt
             descricao: "Cartões lado a lado, com ícone, título e texto",
             icone: "cards",
             estilo: true,
-            schema: z.strictObject({ itens: z.array(cardItem).min(cards.min, cards.min === 1 ? "Mantenha ao menos 1 cartão" : `Mantenha ao menos ${cards.min} cartões`).max(cards.max, `Use no máximo ${cards.max} cartões`) }),
+            schema: z.strictObject({
+                itens: z.array(cardItem).min(cards.min, cards.min === 1 ? "Mantenha ao menos 1 cartão" : `Mantenha ao menos ${cards.min} cartões`).max(cards.max, `Use no máximo ${cards.max} cartões`),
+                ...(iconSizes ? { tamanhoIcone: landingSize(iconSizes, "tamanho de ícone") } : {}),
+            }),
+            ...(iconSizes ? { normalizar: withDefaults(() => ({ tamanhoIcone: emptySize() })) } : {}),
             fields: [
+                ...(iconSizes ? ([{ kind: "tamanho", path: "tamanhoIcone", label: "Tamanho do ícone", propriedade: "size", opcoes: iconSizes }] satisfies LandingFieldDef[]) : []),
                 {
                     kind: "lista",
                     path: "itens",
@@ -159,6 +213,7 @@ export function landingLibraryBlocks({ icones, limites = {} }: LandingLibraryOpt
             ],
             novo: () => ({
                 itens: Array.from({ length: Math.min(3, cards.max) }, (_, index) => index + 1).map((n) => ({ id: newLandingId("i"), icone: null, titulo: `Cartão ${n}`, texto: "Descreva o cartão." })),
+                ...(iconSizes ? { tamanhoIcone: emptySize() } : {}),
             }),
         },
         {
@@ -206,10 +261,12 @@ export function landingLibraryBlocks({ icones, limites = {} }: LandingLibraryOpt
             label: "Botão",
             descricao: "Botão com link para uma página, âncora, e-mail ou telefone",
             icone: "button",
-            schema: z.strictObject({ rotulo: landingText("o texto do botão", 40), href: landingHref, variante: z.enum(["principal", "contorno"], { error: "Escolha o estilo do botão" }) }),
+            schema: z.strictObject({ rotulo: landingText("o texto do botão", 40), href: landingHref, variante: z.enum(["principal", "contorno"], { error: "Escolha o estilo do botão" }), ...(tamanhos.botoes ? { tamanho: buttonSize } : {}) }),
+            ...(tamanhos.botoes ? { normalizar: withDefaults(() => ({ tamanho: null })) } : {}),
             fields: [
                 textField("rotulo", "Texto do botão", 40),
-                { kind: "url", path: "href", label: "Link", max: 500 },
+                { kind: "destino", path: "href", label: "Destino", max: 500 },
+                ...(tamanhos.botoes ? [buttonSizeField] : []),
                 {
                     kind: "selecao",
                     path: "variante",
@@ -220,7 +277,7 @@ export function landingLibraryBlocks({ icones, limites = {} }: LandingLibraryOpt
                     ],
                 },
             ],
-            novo: () => ({ rotulo: "Saiba mais", href: "#", variante: "principal" }),
+            novo: () => ({ rotulo: "Saiba mais", href: "#", variante: "principal", ...(tamanhos.botoes ? { tamanho: null } : {}) }),
         },
         {
             tipo: "botoes-sessao",
@@ -233,14 +290,17 @@ export function landingLibraryBlocks({ icones, limites = {} }: LandingLibraryOpt
                 entrar: landingText("o texto do botão de entrada", 40),
                 acessar: landingText("o texto do botão de acesso", 40),
                 mostrarEntrar: z.boolean({ error: "Informe se o botão Entrar aparece" }),
+                ...(tamanhos.botoes ? { tamanho: buttonSize } : {}),
             }),
+            ...(tamanhos.botoes ? { normalizar: withDefaults(() => ({ tamanho: null })) } : {}),
             fields: [
                 textField("comecar", "Texto para criar conta", 40),
                 textField("entrar", "Texto para entrar", 40),
                 textField("acessar", "Texto para quem já entrou", 40),
                 { kind: "booleano", path: "mostrarEntrar", label: "Mostrar o botão Entrar ao lado" },
+                ...(tamanhos.botoes ? [buttonSizeField] : []),
             ],
-            novo: () => ({ comecar: "Criar conta", entrar: "Entrar", acessar: "Acessar", mostrarEntrar: true }),
+            novo: () => ({ comecar: "Criar conta", entrar: "Entrar", acessar: "Acessar", mostrarEntrar: true, ...(tamanhos.botoes ? { tamanho: null } : {}) }),
         },
         {
             tipo: LANDING_SLOT_TYPE,

@@ -88,6 +88,13 @@ function Review({ proposal, chosen, onChosen, onAdjust }: { proposal: LandingAiP
                     ))}
                 </ul>
             )}
+            {proposal.movimento && (proposal.movimento.pagina || proposal.movimento.secoes.length > 0) && (
+                <p className="text-sm" data-testid="landing-ai-motion">
+                    <span className="font-medium">Movimento: </span>
+                    {[proposal.movimento.pagina ? "animações da página" : null, ...proposal.movimento.secoes.map((entry) => `seção ${entry.rotulo}`)].filter(Boolean).join(", ")}
+                    <span className="block text-xs text-muted-foreground">Entra junto ao aplicar a proposta.</span>
+                </p>
+            )}
             {proposal.avisos.length > 0 && (
                 <ul className="flex flex-col gap-1 text-xs text-warning">
                     {proposal.avisos.map((aviso) => (
@@ -99,6 +106,11 @@ function Review({ proposal, chosen, onChosen, onAdjust }: { proposal: LandingAiP
                 {working && (
                     <Button type="button" size="sm" variant="outline" disabled={ai.busy} onClick={() => void ai.discard(proposal.id, "cancelada")}>
                         <X aria-hidden /> Cancelar
+                    </Button>
+                )}
+                {proposal.status === "pronta" && ready.length === 0 && proposal.movimento && (
+                    <Button type="button" size="sm" disabled={ai.busy} onClick={() => void ai.apply(proposal.id, null)}>
+                        <Check aria-hidden /> Aplicar movimento
                     </Button>
                 )}
                 {proposal.status === "pronta" && ready.length > 0 && (

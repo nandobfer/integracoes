@@ -2,8 +2,17 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { Component, createContext, Fragment, useContext, useLayoutEffect, useRef } from "react";
 import { blockTextClasses, blockWrapperClasses, sectionLayoutClasses, sectionPaddingClasses } from "./document/classes.js";
-import { LANDING_SLOT_TYPE } from "./document/definition.js";
+import { emptyBlockMotion, emptyPageMotion, emptySectionMotion, LANDING_SLOT_TYPE } from "./document/definition.js";
+export { landingVisibleHref } from "./document/rules.js";
+export { landingSizeClassName } from "./document/classes.js";
+export { sizeClasses } from "./document/tokens.js";
 import { cn } from "../../react/lib/utils.js";
+/** Movimento da página com os padrões (`null` = padrão do componente). */
+export const landingPageMotion = (document) => ({ ...emptyPageMotion(), ...document.movimento });
+export const landingSectionMotion = (section) => ({ ...emptySectionMotion(), ...section.movimento });
+export const landingBlockMotion = (block) => ({ ...emptyBlockMotion(), ...block.movimento });
+/** As animações da página estão ligadas? (só `false` desliga). */
+export const landingMotionEnabled = (document) => document.movimento?.ativo !== false;
 export function defineLandingView(view) {
     return view;
 }
@@ -80,7 +89,7 @@ function BlockView({ block, section, index, ownLayout, document, model, view, co
         return null;
     const SlotPlaceholder = bridge?.SlotPlaceholder;
     const content = isSlot ? _jsx(SlotView, { block: block }) : Renderer ? _jsx(Renderer, { block: block, section: section, document: document, model: model, context: context, textClassName: cn(blockTextClasses(block)) }) : null;
-    return (_jsx("div", { className: cn(blockWrapperClasses(section, block, index, ownLayout)), ...(bridge ? { "data-landing-block": block.id, "data-landing-block-type": block.tipo } : {}), children: _jsx(BlockContext.Provider, { value: block, children: _jsx(BlockBoundary, { fallback: (error) => (SlotPlaceholder ? _jsx(SlotPlaceholder, { block: block, error: error.message || "Falha ao mostrar o elemento" }) : null), children: empty && SlotPlaceholder ? _jsx(SlotPlaceholder, { block: block, error: null }) : content }) }) }));
+    return (_jsx("div", { className: cn(blockWrapperClasses(section, block, index, ownLayout)), ...(bridge ? { "data-landing-block": block.id, "data-landing-block-type": block.tipo } : {}), children: _jsx(BlockContext.Provider, { value: block, children: _jsx(BlockBoundary, { fallback: (error) => (SlotPlaceholder ? _jsx(SlotPlaceholder, { block: block, error: error.message || "Falha ao mostrar o elemento" }) : null), children: empty && SlotPlaceholder ? _jsx(SlotPlaceholder, { block: block, error: null }) : content }, bridge?.replayKey?.(block.id) ?? 0) }) }));
 }
 function GenericSection({ rootProps, paddingClassName, blocks, anchorId }) {
     return (_jsx("section", { ...rootProps, id: anchorId ?? undefined, className: cn("w-full px-4 py-12", paddingClassName), children: blocks }));
@@ -104,7 +113,7 @@ export function LandingDocumentView({ model, view, document, context }) {
             node: _jsx(BlockView, { block: block, section: section, index: blockIndex, ownLayout: ownLayout, document: document, model: model, view: view, context: context, bridge: bridge }, block.id),
         }));
         const Separator = view.Separator;
-        return (_jsxs(Fragment, { children: [Separator && view.separatorBefore?.(section, index, document) && _jsx(Separator, { section: section }), _jsx(SectionComponent, { section: section, document: document, model: model, context: context, rootProps: bridge ? { "data-landing-section": section.id, "data-landing-section-type": section.tipo } : {}, paddingClassName: cn(sectionPaddingClasses(section)), blocks: _jsx("div", { className: cn(sectionLayoutClasses(section)), children: items.map((item) => item.node) }), items: items, anchorId: model.secoes[section.tipo]?.menu ? section.id : null })] }, section.id));
+        return (_jsxs(Fragment, { children: [Separator && view.separatorBefore?.(section, index, document) && _jsx(Separator, { section: section }), _jsx(SectionComponent, { section: section, document: document, model: model, context: context, rootProps: bridge ? { "data-landing-section": section.id, "data-landing-section-type": section.tipo } : {}, paddingClassName: cn(sectionPaddingClasses(section)), blocks: _jsx("div", { className: cn(sectionLayoutClasses(section)), children: items.map((item) => item.node) }), items: items, anchorId: model.menu || model.secoes[section.tipo]?.menu ? section.id : null })] }, `${section.id}:${bridge?.replayKey?.(section.id) ?? 0}`));
     }
 }
 /** Itens do menu do topo: as seções visíveis com nome no menu, na ordem da página. */

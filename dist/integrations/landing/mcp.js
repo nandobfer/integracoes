@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DomainError } from "../../server/services.js";
+import { LANDING_BLOCK_MOTION_FIELDS, LANDING_MOTION_NONE, LANDING_PAGE_MOTION_FIELDS, LANDING_SECTION_MOTION_FIELDS, LANDING_SECTION_SEQUENCES, LANDING_SECTION_TRIGGERS } from "./document/definition.js";
 import { createLandingBlock } from "./document/factory.js";
 import { landingOpSchema, landingOpsSchema } from "./document/ops.js";
 import { blockAllowedIn, findBlock, findSection, landingDocumentWarnings } from "./document/rules.js";
@@ -42,8 +43,16 @@ function toFile(input) {
 }
 function summarizeField(field) {
     const base = { caminho: field.path, nome: field.label, tipo: field.kind };
-    if (field.kind === "texto" || field.kind === "url")
+    if (field.kind === "texto" || field.kind === "url" || field.kind === "destino")
         base.max = field.max;
+    if (field.kind === "destino")
+        base.formato = "\"#<id da seção>\" para uma seção da página, ou https://…, /caminho, mailto: ou tel:";
+    if (field.kind === "tamanho") {
+        base.formato = "{ base, lg } com um token de `opcoes` em cada (null = padrão do componente)";
+        base.opcoes = field.opcoes.map((option) => ({ token: option.token, nome: option.label }));
+        if (field.opcoesPorSecao)
+            base.opcoesPorSecao = field.opcoesPorSecao;
+    }
     if (field.kind === "texto")
         base.multilinha = Boolean(field.multilinha);
     if (field.kind === "selecao")
@@ -76,7 +85,8 @@ export function landingEditorGuide(model) {
             "Pedir aos agentes: landing_pedir_designer_de_bloco ou landing_pedir_designer_da_pagina → landing_ver_proposta (com aguardarSegundos) → landing_aplicar_proposta ou landing_descartar_proposta.",
         ],
         documento: {
-            explicacao: "Documento schemaVersion 2: seo { titulo, descricao } e secoes[]. Cada seção tem id, tipo, visivel, rotuloMenu, layout { modo, colunas }, espacamento { topo, base, gap } e blocos[]. Cada bloco tem id, tipo, origem, conteudo, estilo, espacamento { antes, depois } e colunas.",
+            explicacao: `Documento schemaVersion 2: seo { titulo, descricao } e secoes[]${model.movimentos ? " (e movimento, opcional)" : ""}. Cada seção tem id, tipo, visivel, rotuloMenu, layout { modo, colunas }, espacamento { topo, base, gap }${model.movimentos ? ", movimento (opcional)" : ""} e blocos[]. Cada bloco tem id, tipo, origem, conteudo, estilo, espacamento { antes, depois }${model.movimentos ? ", colunas e movimento (opcional)" : " e colunas"}.`,
+            ...(model.menu ? { menu: `O menu do topo é a lista \`${model.menu.campo}\` do bloco "${model.menu.bloco}": edite, adicione e remova itens nela (set-field). Item que aponta para uma seção escondida ou que não existe não aparece na página.` } : {}),
             responsivo: "Valores responsivos são { base, lg }: base = celular (e o padrão), lg = desktop. null = padrão do componente.",
             origem: "origem \"ia\" marca blocos gerados pelos agentes; \"pessoa\" para os criados por você.",
         },
@@ -91,8 +101,16 @@ export function landingEditorGuide(model) {
                 { op: "move-block", bloco: "<id>", secao: "<id da seção>", indice: 1 },
                 { op: "remove-block", bloco: "<id>" },
                 { op: "set-seo", campo: "titulo", valor: "Título da página" },
+                ...(model.movimentos
+                    ? [
+                        { op: "set-motion", alvo: "bloco", id: "<id do bloco>", campo: "entrada", valor: model.movimentos.entradas[0]?.token ?? "nenhuma" },
+                        { op: "set-motion", alvo: "secao", id: "<id da seção>", campo: "sequencia", valor: "juntos" },
+                        { op: "set-motion", alvo: "pagina", campo: "ativo", valor: false },
+                    ]
+                    : []),
             ],
         },
+        ...(model.movimentos ? { movimento: motionGuide(model) } : {}),
         secoes: Object.values(model.secoes).map((section) => ({
             tipo: section.tipo,
             nome: section.label,
@@ -101,6 +119,7 @@ export function landingEditorGuide(model) {
             posicao: section.posicao ?? null,
             unica: Boolean(section.unica),
             menu: Boolean(section.menu),
+            ...(model.movimentos ? { detalhesAnimados: section.movimento?.detalhes ?? null } : {}),
             blocosAceitos: Object.keys(model.blocos).filter((type) => blockAllowedIn(model, section.tipo, type)),
             exemploNova: section.nova(),
         })),
@@ -111,6 +130,8 @@ export function landingEditorGuide(model) {
             aceitaEstilo: Boolean(block.estilo),
             somenteLeitura: block.somenteLeitura ?? null,
             aviso: block.aviso ?? null,
+            unico: Boolean(block.unico),
+            ...(model.movimentos ? { movimento: { entrada: block.movimento?.entrada !== false, interacao: Boolean(block.movimento?.interacao), laco: Boolean(block.movimento?.laco), detalhes: block.movimento?.detalhes ?? null } } : {}),
             secoes: block.secoes ?? "qualquer",
             conteudo: jsonSchema(block.schema),
             campos: block.fields.map(summarizeField),
@@ -120,11 +141,32 @@ export function landingEditorGuide(model) {
         limites: model.limites,
         regras: [
             "Estilo e espaçamento só com os tokens informados; nada de cor em hexadecimal nem valor livre.",
-            "Seções obrigatórias não saem; topo é sempre a primeira e rodapé sempre a última.",
+            "Seções obrigatórias não saem; as de posição fixa ficam sempre no lugar delas (topo primeiro, rodapé por último). Blocos `unico` aparecem no máximo uma vez na página.",
+            ...(model.movimentos ? ["Movimento só com os valores de `movimento.catalogo`, pela operação set-motion; null = o padrão do componente; \"nenhuma\" tira o efeito.", ...(model.movimentos.regras ?? [])] : []),
             "HTML de slot é HTML com classes do Tailwind, sem script, sem atributos on…, sem iframe, sem object/embed e sem links javascript:. Confira as classes com landing_conferir_estilo.",
             "Imagens: envie com landing_enviar_imagem e use a URL devolvida no campo de imagem.",
             "Textos em português do Brasil, próximos, claros e profissionais; não prometa resultados nem invente clientes, depoimentos, números ou método proprietário.",
         ],
+    };
+}
+/** Catálogo de movimento para o agente: valores, onde cada efeito cabe e os campos de cada alvo. */
+function motionGuide(model) {
+    const catalog = model.movimentos;
+    const effects = (list) => list.map((effect) => ({ token: effect.token, nome: effect.label, descricao: effect.descricao ?? null, blocos: effect.blocos ?? "qualquer bloco que aceite o grupo" }));
+    return {
+        explicacao: "Animações editáveis em três níveis, com set-motion. Página: ativo (false desliga tudo), rolagemSuave. Seção: gatilho, sequencia, intervalo, detalhes. Bloco: entrada, duracao, atraso, detalhes, interacao, laco. Quem pede menos movimento no aparelho sempre vê tudo parado.",
+        campos: { pagina: LANDING_PAGE_MOTION_FIELDS, secao: LANDING_SECTION_MOTION_FIELDS, bloco: LANDING_BLOCK_MOTION_FIELDS },
+        catalogo: {
+            entradas: effects(catalog.entradas),
+            interacoes: effects(catalog.interacoes),
+            lacos: effects(catalog.lacos),
+            duracoes: catalog.duracoes,
+            atrasos: catalog.atrasos,
+            intervalos: catalog.intervalos,
+            gatilhos: LANDING_SECTION_TRIGGERS,
+            sequencias: LANDING_SECTION_SEQUENCES,
+            nenhum: LANDING_MOTION_NONE,
+        },
     };
 }
 function draftExcerpt(doc, input) {
@@ -167,7 +209,7 @@ export const LANDING_MCP_TOOLS = [
     tool({
         name: "landing_guia_do_editor",
         title: "Guia do editor",
-        description: "Explica como montar e editar a página: tipos de seção (obrigatórias e blocos aceitos), tipos de bloco com o JSON Schema do conteúdo e um exemplo novo, tokens de estilo e espaçamento, limites, o formato das operações de landing_editar_rascunho e as regras de slot.",
+        description: "Explica como montar e editar a página: tipos de seção (obrigatórias e blocos aceitos), tipos de bloco com o JSON Schema do conteúdo e um exemplo novo, tokens de estilo e espaçamento, o catálogo de movimento (animações), limites, o formato das operações de landing_editar_rascunho e as regras de slot.",
         ability: "ver",
         annotations: READ,
         input: z.strictObject({}),
@@ -208,7 +250,7 @@ export const LANDING_MCP_TOOLS = [
     tool({
         name: "landing_editar_rascunho",
         title: "Editar rascunho",
-        description: "Aplica operações no rascunho (veja `operacoes` em landing_guia_do_editor): editar campos, estilo e espaçamento, criar, mover e remover blocos e seções, e o SEO. Tudo passa pelas regras e pelo schema do editor; elemento que outra pessoa está editando é recusado. Devolve a nova revisão e os avisos da página.",
+        description: "Aplica operações no rascunho (veja `operacoes` em landing_guia_do_editor): editar campos, estilo, espaçamento e movimento (animações, com set-motion), criar, mover e remover blocos e seções, e o SEO. Tudo passa pelas regras e pelo schema do editor; elemento que outra pessoa está editando é recusado. Devolve a nova revisão e os avisos da página.",
         ability: "editar",
         annotations: WRITE,
         input: z.strictObject({ revisao: revision.describe("Revisão do rascunho lida por último"), operacoes: landingOpsSchema }),

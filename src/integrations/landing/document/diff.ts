@@ -14,6 +14,8 @@ export interface LandingDiff {
     blocosAlterados: number
     ordemAlterada: boolean
     seoAlterado: boolean
+    /** Animações da página (chave geral e rolagem suave) alteradas. */
+    movimentoAlterado: boolean
     /** Slots de código no rascunho. */
     slots: number
     /** Ids das seções e dos blocos alterados (destaque na prévia). */
@@ -27,10 +29,18 @@ export function stableStringify(value: unknown): string {
     return JSON.stringify(value) ?? "null"
 }
 
+/** Movimento todo no padrão (ou ausente) conta como "sem movimento": criar o objeto vazio não é mudança. */
+const motionKey = (motion: object | undefined) => (motion && Object.values(motion).some((value) => value !== null) ? motion : null)
+
+function canonical<T extends { movimento?: object }>(value: T): Omit<T, "movimento"> & { movimento: object | null } {
+    const { movimento, ...rest } = value
+    return { ...rest, movimento: motionKey(movimento) }
+}
+
 const same = (a: unknown, b: unknown) => stableStringify(a) === stableStringify(b)
 
 function sectionProps(section: LandingSection) {
-    const { blocos: _blocos, ...rest } = section
+    const { blocos: _blocos, ...rest } = canonical(section)
     return rest
 }
 
@@ -51,6 +61,7 @@ export function diffLandingDocuments(current: LandingDocument, draft: LandingDoc
         blocosAlterados: 0,
         ordemAlterada: false,
         seoAlterado: !same(current.seo, draft.seo),
+        movimentoAlterado: !same(motionKey(current.movimento), motionKey(draft.movimento)),
         slots: draft.secoes.reduce((total, section) => total + section.blocos.filter((block) => block.tipo === LANDING_SLOT_TYPE).length, 0),
         alterados: [],
     }
@@ -61,7 +72,7 @@ export function diffLandingDocuments(current: LandingDocument, draft: LandingDoc
             diff.blocosNovos++
             changed.add(blockId)
             changed.add(entry.section)
-        } else if (!same(before, entry.block)) {
+        } else if (!same(canonical(before), canonical(entry.block))) {
             diff.blocosAlterados++
             changed.add(blockId)
             changed.add(entry.section)
@@ -101,10 +112,11 @@ export function formatLandingDiff(diff: LandingDiff): string {
     if (diff.blocosRemovidos) parts.push(plural(diff.blocosRemovidos, "elemento removido", "elementos removidos"))
     if (diff.ordemAlterada) parts.push("ordem das seções alterada")
     if (diff.seoAlterado) parts.push("título ou descrição nos buscadores alterados")
+    if (diff.movimentoAlterado) parts.push("animações da página alteradas")
     if (!parts.length) return "Sem alterações"
     if (diff.slots) parts.push(plural(diff.slots, "slot", "slots"))
     return parts.join(", ")
 }
 
 export const hasLandingChanges = (diff: LandingDiff) =>
-    diff.secoesAlteradas + diff.secoesNovas + diff.secoesRemovidas + diff.blocosNovos + diff.blocosRemovidos + diff.blocosAlterados > 0 || diff.ordemAlterada || diff.seoAlterado
+    diff.secoesAlteradas + diff.secoesNovas + diff.secoesRemovidas + diff.blocosNovos + diff.blocosRemovidos + diff.blocosAlterados > 0 || diff.ordemAlterada || diff.seoAlterado || diff.movimentoAlterado

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useState } from "react"
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
 import { Button } from "../../../../react/ui/button"
 import { Input } from "../../../../react/ui/input"
 import { Label } from "../../../../react/ui/label"
@@ -10,7 +10,10 @@ import { Switch } from "../../../../react/ui/switch"
 import { Textarea } from "../../../../react/ui/textarea"
 import type { LandingBlock, LandingFieldDef } from "../../document/definition"
 import { readLandingPath, type LandingOp } from "../../document/ops"
+import { findBlock, landingVisibleHref, sectionLabel } from "../../document/rules"
+import type { LandingResponsive } from "../../document/tokens"
 import { useLandingEditor } from "./controller"
+import { SizeControl } from "./TokenControls"
 import { landingEditorApi } from "./api"
 import { apiErrorMessage } from "../../../../react/runtime"
 
@@ -20,6 +23,62 @@ import { apiErrorMessage } from "../../../../react/runtime"
  */
 
 const NONE = "__nenhum__"
+const LINK = "__link__"
+const MISSING = "__ausente__"
+
+/** Passos de um campo de tamanho que valem na seção do bloco. */
+export function sizeOptionsFor(def: Extract<LandingFieldDef, { kind: "tamanho" }>, sectionType: string | null) {
+    const allowed = sectionType ? def.opcoesPorSecao?.[sectionType] : undefined
+    return allowed ? def.opcoes.filter((option) => allowed.includes(option.token)) : def.opcoes
+}
+
+const asResponsive = (value: unknown): LandingResponsive<string> => {
+    const record = value && typeof value === "object" ? (value as Partial<LandingResponsive<unknown>>) : {}
+    return { base: typeof record.base === "string" ? record.base : null, lg: typeof record.lg === "string" ? record.lg : null }
+}
+
+/** Destino de um link: uma seção da página (`#id`) ou outro endereço, com o aviso de âncora que não aparece. */
+function DestinationField({ def, value, disabled, check, onCommit }: { def: Extract<LandingFieldDef, { kind: "destino" }>; value: string; disabled: boolean; check(value: string): string | null; onCommit(value: string, final: boolean): boolean }) {
+    const editor = useLandingEditor()
+    const id = useId()
+    const anchor = value.startsWith("#") && value.length > 1 ? value.slice(1) : null
+    const exists = anchor !== null && editor.doc.secoes.some((section) => section.id === anchor)
+    const selected = anchor === null ? LINK : exists ? anchor : MISSING
+    const hidden = !landingVisibleHref(editor.doc, value)
+    return (
+        <div className="flex flex-col gap-1.5">
+            <Label htmlFor={id}>{def.label}</Label>
+            <Select
+                value={selected}
+                disabled={disabled}
+                onValueChange={(next) => {
+                    if (next === LINK) onCommit(anchor === null ? value : "/", true)
+                    else if (next !== MISSING) onCommit(`#${next}`, true)
+                }}
+            >
+                <SelectTrigger id={id}>
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {editor.doc.secoes.map((section) => (
+                        <SelectItem key={section.id} value={section.id}>
+                            {`Seção ${sectionLabel(editor.model, section)}${section.visivel ? "" : " (escondida)"}`}
+                        </SelectItem>
+                    ))}
+                    {selected === MISSING && <SelectItem value={MISSING}>Seção que não existe mais</SelectItem>}
+                    <SelectItem value={LINK}>Outro endereço (página, site, e-mail ou telefone)</SelectItem>
+                </SelectContent>
+            </Select>
+            {selected === LINK && <TextField def={{ kind: "url", path: def.path, label: "Endereço", max: def.max }} value={value} disabled={disabled} check={check} onCommit={onCommit} />}
+            {hidden && (
+                <p className="flex gap-1.5 text-xs text-foreground" data-testid="landing-destination-warning">
+                    <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
+                    A seção de destino está escondida ou não existe: este link não aparece na página.
+                </p>
+            )}
+        </div>
+    )
+}
 
 function read(block: LandingBlock, path: string): unknown {
     try {
@@ -30,7 +89,7 @@ function read(block: LandingBlock, path: string): unknown {
 }
 
 /** Texto com estado local: digitar não pula o cursor; só o válido entra no rascunho. */
-function TextField({ def, value, disabled, onCommit, check }: { def: Extract<LandingFieldDef, { kind: "texto" | "url" }>; value: string; disabled: boolean; onCommit(value: string, final: boolean): boolean; check(value: string): string | null }) {
+function TextField({ def, value, disabled, onCommit, check }: { def: Extract<LandingFieldDef, { kind: "texto" | "url" }> | { kind: "url"; path: string; label: string; max: number }; value: string; disabled: boolean; onCommit(value: string, final: boolean): boolean; check(value: string): string | null }) {
     const id = useId()
     const [local, setLocal] = useState(value)
     const [focused, setFocused] = useState(false)
@@ -155,6 +214,24 @@ export function FieldEditor({ block, def, base, disabled }: { block: LandingBloc
             return null
         case "lista":
             return <ListEditor block={block} def={def} path={path} disabled={disabled} />
+        case "destino":
+            return <DestinationField def={def} value={typeof value === "string" ? value : ""} disabled={disabled} check={(next) => editor.check([op(next)])} onCommit={(next, final) => set(next, { key: true, confirm: final })} />
+        case "tamanho": {
+            const current = asResponsive(value)
+            const sectionType = findBlock(editor.doc, block.id)?.section.tipo ?? null
+            return (
+                <SizeControl
+                    label={def.label}
+                    value={current}
+                    device={editor.device}
+                    options={sizeOptionsFor(def, sectionType)}
+                    disabled={disabled}
+                    onChange={(next) => set(next)}
+                    onDefault={() => set({ base: null, lg: null })}
+                    hint={def.arrastavel ? "Também dá para arrastar a alça do elemento na prévia." : undefined}
+                />
+            )
+        }
     }
 }
 

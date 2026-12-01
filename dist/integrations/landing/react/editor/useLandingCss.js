@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { landingDocumentClasses } from "../../document/classes.js";
 import { landingEditorApi } from "./api.js";
 /** CSS compilado no servidor para um documento: recompila com espera (400 ms) só quando a lista de classes muda. */
-export function useLandingCss(doc) {
+export function useLandingCss(doc, model) {
     const [state, setState] = useState({ css: "", invalidClasses: [], failed: false });
-    const classesKey = useMemo(() => (doc ? landingDocumentClasses(doc).all.join(" ") : ""), [doc]);
+    const classesKey = useMemo(() => (doc ? landingDocumentClasses(doc, model).all.join(" ") : ""), [doc, model]);
     const docRef = useRef(doc);
     docRef.current = doc;
     useEffect(() => {

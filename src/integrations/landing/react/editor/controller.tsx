@@ -41,7 +41,7 @@ export interface LandingEditing {
     field: string
     original: string
 }
-export type LandingPanelTab = "elemento" | "estilo" | "pagina" | "historico" | "ia"
+export type LandingPanelTab = "elemento" | "estilo" | "movimento" | "pagina" | "historico" | "ia"
 
 export interface LandingApplyOptions {
     label: string
@@ -82,6 +82,8 @@ export interface LandingEditorController {
     setAnimations(value: boolean): void
     /** Muda a cada vez que as animações são ligadas: a prévia remonta a página e as entradas tocam de novo. */
     animationsRun: number
+    /** "Tocar de novo": remonta só aquele bloco ou seção na prévia (a animação de entrada toca outra vez). */
+    replay(id: string): void
     selection: LandingSelection
     select(selection: LandingSelection): void
     editing: LandingEditing | null
@@ -184,6 +186,8 @@ export function LandingEditorProvider({ options, state, children }: { options: L
         setAnimationsState(value)
         if (value) setAnimationsRun((run) => run + 1)
     }, [])
+    const [replays, setReplays] = useState<Record<string, number>>({})
+    const replay = useCallback((id: string) => setReplays((previous) => ({ ...previous, [id]: (previous[id] ?? 0) + 1 })), [])
     const [selection, setSelection] = useState<LandingSelection>(null)
     const [editing, setEditing] = useState<LandingEditing | null>(null)
     const editingRef = useRef<LandingEditing | null>(null)
@@ -319,11 +323,12 @@ export function LandingEditorProvider({ options, state, children }: { options: L
             },
             HiddenSection: HiddenSectionBar,
             SlotPlaceholder,
+            replayKey: (id) => replays[id] ?? 0,
         }
-    }, [canEdit, sync, model])
+    }, [canEdit, sync, model, replays])
 
     // ── CSS do rascunho (com espera e cache pela lista de classes) ──────────
-    const { css, invalidClasses, failed: cssFailed } = useLandingCss(doc)
+    const { css, invalidClasses, failed: cssFailed } = useLandingCss(doc, model)
 
     // ── Tempo real ───────────────────────────────────────────────────────────
     useEffect(() => {
@@ -407,6 +412,7 @@ export function LandingEditorProvider({ options, state, children }: { options: L
         animations,
         setAnimations,
         animationsRun,
+        replay,
         selection,
         select: setSelection,
         editing,

@@ -40,6 +40,10 @@ function describeOp(model: LandingKitModel, before: LandingDocument, op: Landing
             return `Removeu a seção ${section(op.secao)}`
         case "move-section":
             return `Moveu a seção ${section(op.secao)}`
+        case "set-motion":
+            if (op.alvo === "pagina") return "Mudou as animações da página"
+            if (op.alvo === "secao") return `Mudou o movimento da seção ${section(op.id ?? "")}`
+            return `Mudou o movimento de ${blockLabel(model, before, op.id ?? "")}`
     }
 }
 

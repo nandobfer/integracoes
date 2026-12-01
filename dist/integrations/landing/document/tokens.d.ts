@@ -52,6 +52,8 @@ export type LandingSpacingProperty = "pt" | "pb" | "mt" | "mb" | "gap";
 export declare function spacingClasses(property: LandingSpacingProperty, value: LandingResponsive<string>): string[];
 export declare function gridColumnClasses(value: LandingResponsive<LandingColumns>): string[];
 export declare function columnSpanClasses(value: LandingResponsive<LandingColumns>): string[];
+/** Classes de um campo de tamanho (`h-600`, `lg:w-1/2`); valor fora do formato = nenhuma. */
+export declare function sizeClasses(property: string, value: unknown): string[];
 export interface LandingTextStyle {
     fonte: string | null;
     cor: string | null;

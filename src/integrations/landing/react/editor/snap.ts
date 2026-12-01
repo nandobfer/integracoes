@@ -1,3 +1,4 @@
+import type { LandingSizeOption } from "../../document/definition"
 import type { LandingColumns, LandingSpacingStep } from "../../document/tokens"
 
 /**
@@ -48,6 +49,18 @@ export function columnsForWidth(width: number, contentWidth: number, total: numb
     const snapped = snapToGuides(width, guides, Math.max(snapThreshold(scale), columnWidth / 2))
     const colunas = Math.min(total, Math.max(1, Math.round(snapped.position / columnWidth))) as LandingColumns
     return { colunas, guide: colunas * columnWidth }
+}
+
+/**
+ * Passo de tamanho mais perto do arraste: `px` fixo (altura do logo) ou `fracao` da largura disponível (largura da
+ * imagem, com `available` em px). Passos sem a medida do modo são ignorados; sem nenhum, `null`.
+ */
+export function nearestSize(options: readonly LandingSizeOption[], value: number, available?: number): LandingSizeOption | null {
+    const measured = options
+        .map((option) => ({ option, px: option.px ?? (option.fracao !== undefined && available ? option.fracao * available : null) }))
+        .filter((entry): entry is { option: LandingSizeOption; px: number } => entry.px !== null)
+    if (!measured.length) return null
+    return measured.reduce((best, entry) => (Math.abs(entry.px - value) < Math.abs(best.px - value) ? entry : best)).option
 }
 
 /** Guias horizontais da página: bordas de cima e de baixo e o centro de cada elemento. */

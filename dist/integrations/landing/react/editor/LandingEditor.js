@@ -1,10 +1,13 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DndContext, MeasuringStrategy, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { findBlock } from "../../document/rules.js";
 import { BlockLibrary } from "./BlockLibrary.js";
-import { parseDropId, StructureLayer } from "./StructureLayer.js";
+import { dropCandidates, ghostTop, moveIndex, nearestDrop } from "./drag.js";
+import { ResizeHandles } from "./ResizeHandles.js";
+import { renderedBlockHtml } from "./SlotCodeDialog.js";
+import { StructureLayer } from "./StructureLayer.js";
 import { BlockAiPopover, LandingAiContext } from "./ai/BlockAiPopover.js";
 import { ProposalBar } from "./ai/ProposalBar.js";
 import { previewProposal, useLandingAi } from "./ai/useLandingAi.js";
@@ -197,23 +200,79 @@ function EditorLayout() {
     /** A prévia mostra a proposta pronta (bloco ou página, só os itens marcados); nada é gravado até aplicar. */
     const shownDoc = ai.blockProposal?.status === "pronta" ? previewProposal(editor.doc, ai.blockProposal) : pageProposal?.status === "pronta" ? previewProposal(editor.doc, pageProposal, aiChosen) : editor.doc;
     const [dragging, setDragging] = useState(null);
-    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
-    const onDragStart = (event) => setDragging(findBlock(editor.doc, String(event.active.id))?.block ?? null);
-    const onDragEnd = (event) => {
-        setDragging(null);
-        const target = event.over ? parseDropId(String(event.over.id)) : null;
-        const from = findBlock(editor.doc, String(event.active.id));
-        if (!target || !from)
+    const dragTarget = useRef(null);
+    const dragStart = useRef(null);
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
+    const frameScrollY = () => frameDoc?.defaultView?.scrollY ?? 0;
+    const reducedMotion = () => Boolean(frameDoc?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    /** Fantasma e encaixe para um deslocamento do ponteiro (px da prévia) desde o começo do arraste. */
+    const dragView = (delta) => {
+        const start = dragStart.current;
+        if (!start)
+            return null;
+        const scrolled = frameScrollY() - start.scrollY;
+        const pointerY = start.pointer.y + delta.y + scrolled;
+        const candidates = dropCandidates(editor.model, editor.doc, rects, start.block.tipo);
+        const target = nearestDrop(candidates, pointerY);
+        const follow = start.origin.top + delta.y + scrolled;
+        const { top, snapped } = ghostTop(follow, target, scale, !reducedMotion());
+        return { block: start.block, candidates, target, ghost: { left: start.origin.left + delta.x, top, width: start.origin.width, html: start.html, snapped } };
+    };
+    const onDragStart = (event) => {
+        const id = String(event.active.id);
+        const found = findBlock(editor.doc, id);
+        const origin = rects.blocks.get(id);
+        if (!found || !origin)
             return;
-        // Na mesma seção, descer passa por cima da posição antiga (o redutor tira antes de pôr).
-        const index = from.section.id === target.sectionId && target.index > from.blockIndex ? target.index - 1 : target.index;
-        if (from.section.id === target.sectionId && index === from.blockIndex)
+        const activator = event.activatorEvent;
+        const scrollY = frameScrollY();
+        // O ponteiro em coordenadas da página; pelo teclado, o centro do bloco.
+        const pointer = typeof activator?.clientY === "number" ? { x: (activator.clientX ?? 0) + (frameDoc?.defaultView?.scrollX ?? 0), y: activator.clientY + scrollY } : { x: origin.left + origin.width / 2, y: origin.top + origin.height / 2 };
+        dragStart.current = { block: found.block, origin, pointer, scrollY, html: renderedBlockHtml(id) };
+        const view = dragView({ x: 0, y: 0 });
+        dragTarget.current = view?.target ?? null;
+        setDragging(view);
+    };
+    const onDragMove = (event) => {
+        const view = dragView(event.delta);
+        dragTarget.current = view?.target ?? null;
+        setDragging(view);
+    };
+    const endDrag = (drop) => {
+        const target = drop ? dragTarget.current : null;
+        dragTarget.current = null;
+        const start = dragStart.current;
+        dragStart.current = null;
+        setDragging(null);
+        if (!target || !start)
+            return;
+        const from = findBlock(editor.doc, start.block.id);
+        if (!from)
+            return;
+        const index = moveIndex({ sectionId: from.section.id, index: from.blockIndex }, target);
+        if (index === null)
             return;
         editor.apply([{ op: "move-block", bloco: from.block.id, secao: target.sectionId, indice: index }], { label: "Mover elemento", confirm: true });
     };
+    // O bloco de origem fica esmaecido enquanto o fantasma anda.
+    const draggingId = dragging?.block.id ?? null;
+    useEffect(() => {
+        if (!draggingId || !frameDoc)
+            return;
+        const element = frameDoc.querySelector(`[data-landing-block="${CSS.escape(draggingId)}"]`);
+        if (!element)
+            return;
+        const previous = element.style.opacity;
+        element.style.opacity = "0.35";
+        element.dataset.landingDragging = "";
+        return () => {
+            element.style.opacity = previous;
+            delete element.dataset.landingDragging;
+        };
+    }, [draggingId, frameDoc]);
     const openMenu = useCallback((target, point) => setMenu({ ...target, point }), []);
     const others = editor.collab.members.filter((member) => member.id !== editor.collab.me).map((member) => member.nome);
-    return (_jsx(LandingAiContext.Provider, { value: ai, children: _jsxs("div", { className: cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border"), "data-testid": "landing-editor", children: [_jsx(Toolbar, { scale: scale, fullscreen: fullscreen, onFullscreen: () => setFullscreen((value) => !value), onPublish: () => setPublishing(true), onDiscard: () => setDiscarding(true), presence: _jsx(PresenceAvatars, {}) }), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col lg:flex-row", children: [_jsxs("div", { className: "relative min-h-0 min-w-0 flex-1", children: [_jsxs(PreviewFrame, { device: editor.device, zoom: editor.zoom, css: editor.css, bodyClassName: editor.options.previewClassName, onDocument: setFrameDoc, onScale: setScale, editableMode: editor.canEdit, motion: editor.animations, label: editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente", children: [_jsx(LandingEditorBridgeContext.Provider, { value: editor.bridge, children: _jsx(LandingDocumentView, { model: editor.model, view: editor.options.view, document: shownDoc, context: editor.previewContext }, editor.animationsRun) }), _jsxs(DndContext, { sensors: sensors, measuring: { droppable: { strategy: MeasuringStrategy.Always } }, onDragStart: onDragStart, onDragEnd: onDragEnd, onDragCancel: () => setDragging(null), children: [_jsx(EditorOverlay, { rects: rects, hover: hover, scale: scale, onOpenMenu: openMenu }), !dragging && _jsx(SpacingHandles, { rects: rects, scale: scale }), _jsx(StructureLayer, { rects: rects, scale: scale, dragging: dragging, onAdd: setLibrary })] }), _jsx(RemoteLayer, { rects: rects, scale: scale })] }), _jsx(ProposalBar, {}), !frameDoc && (_jsx("div", { className: "absolute inset-0 bg-background", children: _jsx(LandingPreviewSkeleton, {}) }))] }), _jsx("div", { className: "h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96", children: _jsx(SidePanel, { aiChosen: aiChosen, onAiChosen: setAiChosen }) })] }), _jsx(ElementMenu, { target: menu, onClose: () => setMenu(null), onAskAi: (blockId, point) => setAiTarget({ blockId, point }) }), _jsx(BlockAiPopover, { target: aiTarget, onClose: () => setAiTarget(null) }), _jsx(BlockLibrary, { target: library, onClose: () => setLibrary(null) }), editor.canEdit && _jsx(PublishDialog, { open: publishing, onOpenChange: setPublishing, others: others }), editor.canEdit && _jsx(DiscardDialog, { open: discarding, onOpenChange: setDiscarding, others: others })] }) }));
+    return (_jsx(LandingAiContext.Provider, { value: ai, children: _jsxs("div", { className: cn("flex flex-col overflow-hidden bg-card", fullscreen ? "fixed inset-0 z-50" : "h-[calc(100dvh-11rem)] min-h-[560px] rounded-lg border"), "data-testid": "landing-editor", children: [_jsx(Toolbar, { scale: scale, fullscreen: fullscreen, onFullscreen: () => setFullscreen((value) => !value), onPublish: () => setPublishing(true), onDiscard: () => setDiscarding(true), presence: _jsx(PresenceAvatars, {}) }), _jsxs("div", { className: "flex min-h-0 flex-1 flex-col lg:flex-row", children: [_jsxs("div", { className: "relative min-h-0 min-w-0 flex-1", children: [_jsxs(PreviewFrame, { device: editor.device, zoom: editor.zoom, css: editor.css, bodyClassName: editor.options.previewClassName, onDocument: setFrameDoc, onScale: setScale, editableMode: editor.canEdit, motion: editor.animations, label: editor.canEdit ? "Prévia editável do rascunho" : "Prévia da versão vigente", children: [_jsx(LandingEditorBridgeContext.Provider, { value: editor.bridge, children: _jsx(LandingDocumentView, { model: editor.model, view: editor.options.view, document: shownDoc, context: editor.previewContext }, editor.animationsRun) }), _jsxs(DndContext, { sensors: sensors, measuring: { droppable: { strategy: MeasuringStrategy.Always } }, onDragStart: onDragStart, onDragMove: onDragMove, onDragEnd: () => endDrag(true), onDragCancel: () => endDrag(false), children: [_jsx(EditorOverlay, { rects: rects, hover: hover, scale: scale, onOpenMenu: openMenu }), !dragging && _jsx(SpacingHandles, { rects: rects, scale: scale }), !dragging && _jsx(ResizeHandles, { rects: rects, scale: scale }), _jsx(StructureLayer, { rects: rects, scale: scale, dragging: dragging, onAdd: setLibrary })] }), _jsx(RemoteLayer, { rects: rects, scale: scale })] }), _jsx(ProposalBar, {}), !frameDoc && (_jsx("div", { className: "absolute inset-0 bg-background", children: _jsx(LandingPreviewSkeleton, {}) }))] }), _jsx("div", { className: "h-[45%] min-h-0 shrink-0 border-t lg:h-auto lg:w-80 lg:border-t-0 xl:w-96", children: _jsx(SidePanel, { aiChosen: aiChosen, onAiChosen: setAiChosen }) })] }), _jsx(ElementMenu, { target: menu, onClose: () => setMenu(null), onAskAi: (blockId, point) => setAiTarget({ blockId, point }) }), _jsx(BlockAiPopover, { target: aiTarget, onClose: () => setAiTarget(null) }), _jsx(BlockLibrary, { target: library, onClose: () => setLibrary(null) }), editor.canEdit && _jsx(PublishDialog, { open: publishing, onOpenChange: setPublishing, others: others }), editor.canEdit && _jsx(DiscardDialog, { open: discarding, onOpenChange: setDiscarding, others: others })] }) }));
 }
 /** Tela do editor (estado do servidor → provider → layout), com carregando, erro e "Tentar novamente". */
 export function LandingEditorScreen({ options }) {

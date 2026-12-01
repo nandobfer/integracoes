@@ -33,7 +33,7 @@ export interface LandingEditing {
     field: string;
     original: string;
 }
-export type LandingPanelTab = "elemento" | "estilo" | "pagina" | "historico" | "ia";
+export type LandingPanelTab = "elemento" | "estilo" | "movimento" | "pagina" | "historico" | "ia";
 export interface LandingApplyOptions {
     label: string;
     /** Agrupa digitação no mesmo campo (um passo no desfazer, um salvamento). */
@@ -72,6 +72,8 @@ export interface LandingEditorController {
     setAnimations(value: boolean): void;
     /** Muda a cada vez que as animações são ligadas: a prévia remonta a página e as entradas tocam de novo. */
     animationsRun: number;
+    /** "Tocar de novo": remonta só aquele bloco ou seção na prévia (a animação de entrada toca outra vez). */
+    replay(id: string): void;
     selection: LandingSelection;
     select(selection: LandingSelection): void;
     editing: LandingEditing | null;

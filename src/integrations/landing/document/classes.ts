@@ -1,5 +1,5 @@
 import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./definition"
-import { columnSpanClasses, gridColumnClasses, spacingClasses, textStyleClasses } from "./tokens"
+import { columnSpanClasses, gridColumnClasses, sizeClasses, spacingClasses, textStyleClasses } from "./tokens"
 
 /**
  * Classes que o documento gera (módulo PURO). O renderizador usa estas funções e o compilador de CSS usa
@@ -34,6 +34,18 @@ export function blockTextClasses(block: LandingBlock): string[] {
     return textStyleClasses(block.estilo)
 }
 
+/** Classes dos campos de tamanho do bloco (`h-600`, `lg:w-1/2`), na ordem dos campos. */
+export function blockSizeClasses(model: Pick<LandingKitModel, "blocos"> | undefined, block: LandingBlock): string[] {
+    const fields = model?.blocos[block.tipo]?.fields ?? []
+    return fields.flatMap((field) => (field.kind === "tamanho" ? sizeClasses(field.propriedade, block.conteudo[field.path]) : []))
+}
+
+/** Classes de UM campo de tamanho do bloco (o visual aplica no elemento que muda de tamanho). */
+export function landingSizeClassName(model: Pick<LandingKitModel, "blocos">, block: LandingBlock, path: string): string {
+    const field = model.blocos[block.tipo]?.fields.find((item) => item.path === path)
+    return field?.kind === "tamanho" ? sizeClasses(field.propriedade, block.conteudo[path]).join(" ") : ""
+}
+
 const CLASS_ATTRIBUTE = /\sclass\s*=\s*("([^"]*)"|'([^']*)')/gi
 
 /** Classes usadas no HTML de um slot. */
@@ -55,7 +67,7 @@ export interface LandingDocumentClasses {
     slots: string[]
 }
 
-export function landingDocumentClasses(doc: LandingDocument, model?: Pick<LandingKitModel, "secoes">): LandingDocumentClasses {
+export function landingDocumentClasses(doc: LandingDocument, model?: Pick<LandingKitModel, "secoes" | "blocos">): LandingDocumentClasses {
     const all = new Set<string>()
     const tokens = new Set<string>()
     const slots = new Set<string>()
@@ -66,7 +78,7 @@ export function landingDocumentClasses(doc: LandingDocument, model?: Pick<Landin
     for (const section of doc.secoes) {
         for (const name of [...sectionPaddingClasses(section), ...sectionLayoutClasses(section)]) token(name)
         section.blocos.forEach((block, index) => {
-            for (const name of [...blockWrapperClasses(section, block, index, Boolean(model?.secoes[section.tipo]?.arranjoProprio)), ...blockTextClasses(block)]) token(name)
+            for (const name of [...blockWrapperClasses(section, block, index, Boolean(model?.secoes[section.tipo]?.arranjoProprio)), ...blockTextClasses(block), ...blockSizeClasses(model, block)]) token(name)
             if (block.tipo === LANDING_SLOT_TYPE && typeof block.conteudo.html === "string") {
                 for (const name of htmlClassNames(block.conteudo.html)) {
                     all.add(name)

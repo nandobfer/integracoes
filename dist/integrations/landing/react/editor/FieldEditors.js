@@ -1,7 +1,7 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useId, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../../../react/ui/button.js";
 import { Input } from "../../../../react/ui/input.js";
 import { Label } from "../../../../react/ui/label.js";
@@ -9,7 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Switch } from "../../../../react/ui/switch.js";
 import { Textarea } from "../../../../react/ui/textarea.js";
 import { readLandingPath } from "../../document/ops.js";
+import { findBlock, landingVisibleHref, sectionLabel } from "../../document/rules.js";
 import { useLandingEditor } from "./controller.js";
+import { SizeControl } from "./TokenControls.js";
 import { landingEditorApi } from "./api.js";
 import { apiErrorMessage } from "../../../../react/runtime.js";
 /**
@@ -17,6 +19,32 @@ import { apiErrorMessage } from "../../../../react/runtime.js";
  * recusaria não entra no rascunho e o motivo aparece embaixo do campo).
  */
 const NONE = "__nenhum__";
+const LINK = "__link__";
+const MISSING = "__ausente__";
+/** Passos de um campo de tamanho que valem na seção do bloco. */
+export function sizeOptionsFor(def, sectionType) {
+    const allowed = sectionType ? def.opcoesPorSecao?.[sectionType] : undefined;
+    return allowed ? def.opcoes.filter((option) => allowed.includes(option.token)) : def.opcoes;
+}
+const asResponsive = (value) => {
+    const record = value && typeof value === "object" ? value : {};
+    return { base: typeof record.base === "string" ? record.base : null, lg: typeof record.lg === "string" ? record.lg : null };
+};
+/** Destino de um link: uma seção da página (`#id`) ou outro endereço, com o aviso de âncora que não aparece. */
+function DestinationField({ def, value, disabled, check, onCommit }) {
+    const editor = useLandingEditor();
+    const id = useId();
+    const anchor = value.startsWith("#") && value.length > 1 ? value.slice(1) : null;
+    const exists = anchor !== null && editor.doc.secoes.some((section) => section.id === anchor);
+    const selected = anchor === null ? LINK : exists ? anchor : MISSING;
+    const hidden = !landingVisibleHref(editor.doc, value);
+    return (_jsxs("div", { className: "flex flex-col gap-1.5", children: [_jsx(Label, { htmlFor: id, children: def.label }), _jsxs(Select, { value: selected, disabled: disabled, onValueChange: (next) => {
+                    if (next === LINK)
+                        onCommit(anchor === null ? value : "/", true);
+                    else if (next !== MISSING)
+                        onCommit(`#${next}`, true);
+                }, children: [_jsx(SelectTrigger, { id: id, children: _jsx(SelectValue, {}) }), _jsxs(SelectContent, { children: [editor.doc.secoes.map((section) => (_jsx(SelectItem, { value: section.id, children: `Seção ${sectionLabel(editor.model, section)}${section.visivel ? "" : " (escondida)"}` }, section.id))), selected === MISSING && _jsx(SelectItem, { value: MISSING, children: "Se\u00E7\u00E3o que n\u00E3o existe mais" }), _jsx(SelectItem, { value: LINK, children: "Outro endere\u00E7o (p\u00E1gina, site, e-mail ou telefone)" })] })] }), selected === LINK && _jsx(TextField, { def: { kind: "url", path: def.path, label: "Endereço", max: def.max }, value: value, disabled: disabled, check: check, onCommit: onCommit }), hidden && (_jsxs("p", { className: "flex gap-1.5 text-xs text-foreground", "data-testid": "landing-destination-warning", children: [_jsx(AlertTriangle, { "aria-hidden": true, className: "mt-0.5 size-3.5 shrink-0 text-warning" }), "A se\u00E7\u00E3o de destino est\u00E1 escondida ou n\u00E3o existe: este link n\u00E3o aparece na p\u00E1gina."] }))] }));
+}
 function read(block, path) {
     try {
         return readLandingPath(block.conteudo, path);
@@ -109,6 +137,13 @@ export function FieldEditor({ block, def, base, disabled }) {
             return null;
         case "lista":
             return _jsx(ListEditor, { block: block, def: def, path: path, disabled: disabled });
+        case "destino":
+            return _jsx(DestinationField, { def: def, value: typeof value === "string" ? value : "", disabled: disabled, check: (next) => editor.check([op(next)]), onCommit: (next, final) => set(next, { key: true, confirm: final }) });
+        case "tamanho": {
+            const current = asResponsive(value);
+            const sectionType = findBlock(editor.doc, block.id)?.section.tipo ?? null;
+            return (_jsx(SizeControl, { label: def.label, value: current, device: editor.device, options: sizeOptionsFor(def, sectionType), disabled: disabled, onChange: (next) => set(next), onDefault: () => set({ base: null, lg: null }), hint: def.arrastavel ? "Também dá para arrastar a alça do elemento na prévia." : undefined }));
+        }
     }
 }
 function ListEditor({ block, def, path, disabled }) {

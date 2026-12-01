@@ -19,5 +19,10 @@ export declare function duplicateLandingBlock(block: LandingBlock): LandingBlock
 export declare function factoryBlockSpacing(model: LandingKitModel, blockId: string): LandingBlockSpacing;
 /** Espaçamento "Padrão" de uma seção (o de fábrica ou o do componente). */
 export declare function factorySectionSpacing(model: LandingKitModel, sectionId: string): LandingSectionSpacing;
-/** Tipos de seção que ainda podem ser (re)adicionados: livres sempre; as únicas e obrigatórias só se faltarem. */
+/**
+ * Tipos de seção que ainda podem ser (re)adicionados: livres sempre; as únicas e as de posição fixa (topo, rodapé)
+ * só se faltarem. As obrigatórias nunca saem, então nunca faltam.
+ */
 export declare function addableSectionTypes(model: LandingKitModel, doc: LandingDocument): string[];
+/** Onde uma seção nova entra: as de posição fixa vão para o começo ou o fim; as outras, no ponto pedido. */
+export declare function sectionInsertIndex(model: LandingKitModel, doc: LandingDocument, tipo: string, wanted: number): number;

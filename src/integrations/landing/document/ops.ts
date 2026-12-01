@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { LANDING_ID_PATTERN } from "./ids"
-import type { LandingBlock, LandingDocument, LandingSection } from "./definition"
+import { emptyBlockMotion, emptyPageMotion, emptySectionMotion, LANDING_BLOCK_MOTION_FIELDS, LANDING_PAGE_MOTION_FIELDS, LANDING_SECTION_MOTION_FIELDS, type LandingBlock, type LandingDocument, type LandingSection } from "./definition"
 import { findBlock, findSection } from "./rules"
 
 /**
@@ -15,6 +15,8 @@ const anyValue = z.unknown()
 
 export const LANDING_STYLE_FIELDS = ["fonte", "cor", "peso", "tamanho", "alturaLinha", "alinhamento"] as const
 export const LANDING_SECTION_FIELDS = ["visivel", "rotuloMenu", "layout.modo", "layout.colunas", "espacamento.topo", "espacamento.base", "espacamento.gap"] as const
+/** Todos os campos de movimento (os de página, seção e bloco); cada alvo aceita só os seus. */
+export const LANDING_MOTION_FIELDS = [...new Set([...LANDING_PAGE_MOTION_FIELDS, ...LANDING_SECTION_MOTION_FIELDS, ...LANDING_BLOCK_MOTION_FIELDS])] as [string, ...string[]]
 
 export const landingOpSchema = z.discriminatedUnion(
     "op",
@@ -32,11 +34,13 @@ export const landingOpSchema = z.discriminatedUnion(
         z.strictObject({ op: z.literal("insert-section"), indice: index, secao: z.record(z.string(), z.unknown()) }),
         z.strictObject({ op: z.literal("remove-section"), secao: id }),
         z.strictObject({ op: z.literal("move-section"), secao: id, indice: index }),
+        z.strictObject({ op: z.literal("set-motion"), alvo: z.enum(["pagina", "secao", "bloco"], { error: "Alvo do movimento inválido" }), id: id.optional(), campo: z.enum(LANDING_MOTION_FIELDS, { error: "Campo de movimento inválido" }), valor: anyValue }),
     ],
     { error: "Operação inválida" },
 )
 
 export type LandingOp = z.infer<typeof landingOpSchema>
+type MotionOp = Extract<LandingOp, { op: "set-motion" }>
 export const landingOpsSchema = z.array(landingOpSchema).min(1, "Nenhuma alteração").max(200, "Alterações demais de uma vez")
 
 export class LandingOpError extends Error {
@@ -112,6 +116,25 @@ function readSectionField(section: LandingSection, field: (typeof LANDING_SECTIO
     return tail ? (section[head] as unknown as Record<string, unknown>)[tail] : section[head]
 }
 
+/** Objeto de movimento do alvo (criado com tudo no padrão, se faltar). */
+function motionHolder(doc: LandingDocument, op: MotionOp, create: boolean): Record<string, unknown> | null {
+    const allowed: readonly string[] = op.alvo === "pagina" ? LANDING_PAGE_MOTION_FIELDS : op.alvo === "secao" ? LANDING_SECTION_MOTION_FIELDS : LANDING_BLOCK_MOTION_FIELDS
+    if (!allowed.includes(op.campo)) throw new LandingOpError("Campo de movimento inválido para este alvo")
+    if (op.alvo === "pagina") {
+        if (!doc.movimento && create) doc.movimento = emptyPageMotion()
+        return (doc.movimento as unknown as Record<string, unknown>) ?? null
+    }
+    if (!op.id) throw new LandingOpError("Informe o id do alvo do movimento")
+    if (op.alvo === "secao") {
+        const { section } = requireSection(doc, op.id)
+        if (!section.movimento && create) section.movimento = emptySectionMotion()
+        return (section.movimento as unknown as Record<string, unknown>) ?? null
+    }
+    const { block } = requireBlock(doc, op.id)
+    if (!block.movimento && create) block.movimento = emptyBlockMotion()
+    return (block.movimento as unknown as Record<string, unknown>) ?? null
+}
+
 /** Aplica UMA operação no documento (mutando-o). Lança `LandingOpError` com a mensagem para a pessoa. */
 function applyInPlace(doc: LandingDocument, op: LandingOp): void {
     switch (op.op) {
@@ -175,6 +198,9 @@ function applyInPlace(doc: LandingDocument, op: LandingOp): void {
             doc.secoes.splice(clamp(op.indice, doc.secoes.length), 0, section)
             return
         }
+        case "set-motion":
+            motionHolder(doc, op, true)![op.campo] = op.valor
+            return
     }
 }
 
@@ -224,6 +250,8 @@ export function invertLandingOp(before: LandingDocument, op: LandingOp): Landing
         }
         case "move-section":
             return { op: "move-section", secao: op.secao, indice: requireSection(before, op.secao).index }
+        case "set-motion":
+            return { ...op, valor: clone(motionHolder(before, op, false)?.[op.campo] ?? null) }
     }
 }
 
@@ -255,6 +283,8 @@ export function landingOpTargets(doc: LandingDocument, op: LandingOp): { blocks:
             return { blocks: findSection(doc, op.secao)?.section.blocos.map((block) => block.id) ?? [], sections: [op.secao] }
         case "set-section":
             return { blocks: [], sections: [op.secao] }
+        case "set-motion":
+            return op.alvo === "bloco" && op.id ? { blocks: [op.id], sections: [] } : op.alvo === "secao" && op.id ? { blocks: [], sections: [op.id] } : { blocks: [], sections: [] }
         default:
             return { blocks: [], sections: [] }
     }

@@ -85,6 +85,8 @@ export function LandingEditorProvider({ options, state, children }) {
         if (value)
             setAnimationsRun((run) => run + 1);
     }, []);
+    const [replays, setReplays] = useState({});
+    const replay = useCallback((id) => setReplays((previous) => ({ ...previous, [id]: (previous[id] ?? 0) + 1 })), []);
     const [selection, setSelection] = useState(null);
     const [editing, setEditing] = useState(null);
     const editingRef = useRef(null);
@@ -217,10 +219,11 @@ export function LandingEditorProvider({ options, state, children }) {
             },
             HiddenSection: HiddenSectionBar,
             SlotPlaceholder,
+            replayKey: (id) => replays[id] ?? 0,
         };
-    }, [canEdit, sync, model]);
+    }, [canEdit, sync, model, replays]);
     // ── CSS do rascunho (com espera e cache pela lista de classes) ──────────
-    const { css, invalidClasses, failed: cssFailed } = useLandingCss(doc);
+    const { css, invalidClasses, failed: cssFailed } = useLandingCss(doc, model);
     // ── Tempo real ───────────────────────────────────────────────────────────
     useEffect(() => {
         if (!sync || !isRealtimeAvailable())
@@ -303,6 +306,7 @@ export function LandingEditorProvider({ options, state, children }) {
         animations,
         setAnimations,
         animationsRun,
+        replay,
         selection,
         select: setSelection,
         editing,

@@ -50,6 +50,13 @@ export function gridColumnClasses(value) {
 export function columnSpanClasses(value) {
     return responsive("col-span", value);
 }
+/** Classes de um campo de tamanho (`h-600`, `lg:w-1/2`); valor fora do formato = nenhuma. */
+export function sizeClasses(property, value) {
+    if (!value || typeof value !== "object")
+        return [];
+    const { base, lg } = value;
+    return responsive(property, { base: typeof base === "string" ? base : null, lg: typeof lg === "string" ? lg : null });
+}
 export const EMPTY_RESPONSIVE = Object.freeze({ base: null, lg: null });
 export const emptyResponsive = () => ({ base: null, lg: null });
 export const emptyTextStyle = () => ({ fonte: null, cor: null, peso: null, tamanho: emptyResponsive(), alturaLinha: null, alinhamento: null });

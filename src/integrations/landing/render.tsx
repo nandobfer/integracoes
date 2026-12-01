@@ -2,7 +2,10 @@
 
 import { Component, createContext, Fragment, useContext, useLayoutEffect, useRef, type ComponentType, type ElementType, type ErrorInfo, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
 import { blockTextClasses, blockWrapperClasses, sectionLayoutClasses, sectionPaddingClasses } from "./document/classes"
-import { LANDING_SLOT_TYPE, type LandingBlock, type LandingDocument, type LandingKitModel, type LandingSection } from "./document/definition"
+import { emptyBlockMotion, emptyPageMotion, emptySectionMotion, LANDING_SLOT_TYPE, type LandingBlock, type LandingBlockMotion, type LandingDocument, type LandingKitModel, type LandingPageMotion, type LandingSection, type LandingSectionMotion } from "./document/definition"
+export { landingVisibleHref } from "./document/rules"
+export { landingSizeClassName } from "./document/classes"
+export { sizeClasses } from "./document/tokens"
 import { cn } from "../../react/lib/utils"
 
 /**
@@ -36,9 +39,16 @@ export interface LandingSectionRenderProps<X = unknown> {
     blocks: ReactNode
     /** Blocos um a um, para seções que posicionam cada um (topo, rodapé). */
     items: { block: LandingBlock; node: ReactNode }[]
-    /** Âncora da seção no menu (`id`), quando ela tem nome no menu. */
+    /** Âncora da seção no menu (`id`): toda seção, com o menu do kit; senão, só as que têm nome no menu. */
     anchorId: string | null
 }
+
+/** Movimento da página com os padrões (`null` = padrão do componente). */
+export const landingPageMotion = (document: LandingDocument): LandingPageMotion => ({ ...emptyPageMotion(), ...document.movimento })
+export const landingSectionMotion = (section: LandingSection): LandingSectionMotion => ({ ...emptySectionMotion(), ...section.movimento })
+export const landingBlockMotion = (block: LandingBlock): LandingBlockMotion => ({ ...emptyBlockMotion(), ...block.movimento })
+/** As animações da página estão ligadas? (só `false` desliga). */
+export const landingMotionEnabled = (document: LandingDocument) => document.movimento?.ativo !== false
 
 export interface LandingPageRenderProps<X = unknown> {
     document: LandingDocument
@@ -77,6 +87,8 @@ export interface LandingEditorBridge {
     HiddenSection: ComponentType<{ section: LandingSection }>
     /** Slot vazio ou com erro: área marcada, só no editor. */
     SlotPlaceholder: ComponentType<{ block: LandingBlock; error: string | null }>
+    /** Muda quando o editor pede "Tocar de novo" num bloco ou seção: o elemento remonta e a animação toca outra vez. */
+    replayKey?(id: string): number
 }
 
 export const LandingEditorBridgeContext = createContext<LandingEditorBridge | null>(null)
@@ -188,7 +200,7 @@ function BlockView<X>({ block, section, index, ownLayout, document, model, view,
     return (
         <div className={cn(blockWrapperClasses(section, block, index, ownLayout))} {...(bridge ? { "data-landing-block": block.id, "data-landing-block-type": block.tipo } : {})}>
             <BlockContext.Provider value={block}>
-                <BlockBoundary fallback={(error) => (SlotPlaceholder ? <SlotPlaceholder block={block} error={error.message || "Falha ao mostrar o elemento"} /> : null)}>
+                <BlockBoundary key={bridge?.replayKey?.(block.id) ?? 0} fallback={(error) => (SlotPlaceholder ? <SlotPlaceholder block={block} error={error.message || "Falha ao mostrar o elemento"} /> : null)}>
                     {empty && SlotPlaceholder ? <SlotPlaceholder block={block} error={null} /> : content}
                 </BlockBoundary>
             </BlockContext.Provider>
@@ -237,7 +249,7 @@ export function LandingDocumentView<X>({ model, view, document, context }: Landi
                 }))
                 const Separator = view.Separator
                 return (
-                    <Fragment key={section.id}>
+                    <Fragment key={`${section.id}:${bridge?.replayKey?.(section.id) ?? 0}`}>
                         {Separator && view.separatorBefore?.(section, index, document) && <Separator section={section} />}
                         <SectionComponent
                             section={section}
@@ -248,7 +260,7 @@ export function LandingDocumentView<X>({ model, view, document, context }: Landi
                             paddingClassName={cn(sectionPaddingClasses(section))}
                             blocks={<div className={cn(sectionLayoutClasses(section))}>{items.map((item) => item.node)}</div>}
                             items={items}
-                            anchorId={model.secoes[section.tipo]?.menu ? section.id : null}
+                            anchorId={model.menu || model.secoes[section.tipo]?.menu ? section.id : null}
                         />
                     </Fragment>
                 )

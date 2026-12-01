@@ -46,10 +46,24 @@ export function factoryBlockSpacing(model, blockId) {
 export function factorySectionSpacing(model, sectionId) {
     return structuredClone(findSection(model.fabrica, sectionId)?.section.espacamento ?? emptySectionSpacing());
 }
-/** Tipos de seção que ainda podem ser (re)adicionados: livres sempre; as únicas e obrigatórias só se faltarem. */
+/**
+ * Tipos de seção que ainda podem ser (re)adicionados: livres sempre; as únicas e as de posição fixa (topo, rodapé)
+ * só se faltarem. As obrigatórias nunca saem, então nunca faltam.
+ */
 export function addableSectionTypes(model, doc) {
     const present = new Set(doc.secoes.map((section) => section.tipo));
     return Object.values(model.secoes)
-        .filter((type) => !type.posicao && !type.obrigatoria && !((type.unica ?? false) && present.has(type.tipo)))
+        .filter((type) => !type.obrigatoria && !((type.unica || type.posicao) && present.has(type.tipo)))
         .map((type) => type.tipo);
+}
+/** Onde uma seção nova entra: as de posição fixa vão para o começo ou o fim; as outras, no ponto pedido. */
+export function sectionInsertIndex(model, doc, tipo, wanted) {
+    const type = model.secoes[tipo];
+    if (type?.posicao === "primeira")
+        return 0;
+    if (type?.posicao === "ultima")
+        return doc.secoes.length;
+    const firstFixed = doc.secoes[0] && model.secoes[doc.secoes[0].tipo]?.posicao === "primeira" ? 1 : 0;
+    const lastFixed = doc.secoes.length && model.secoes[doc.secoes[doc.secoes.length - 1].tipo]?.posicao === "ultima" ? doc.secoes.length - 1 : doc.secoes.length;
+    return Math.max(firstFixed, Math.min(wanted, lastFixed));
 }

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.18.0
+
+- **Landing Page, recursos opcionais do kit (MON-9, nandobfer/monnalisa):** `normalizar` no kit e nos tipos de bloco
+  (documento v2 gravado num formato anterior é completado na leitura, `normalizeLandingDocument`); `unico` nos tipos de
+  bloco; `problemas`/`avisos` do kit; `menu: { bloco, campo }` (menu como lista: "Itens do menu" na aba Página, "Nome da
+  seção" no painel da seção, âncora em toda seção, `landingVisibleHref`); seções de posição fixa não obrigatórias
+  saem e voltam no lugar (`sectionInsertIndex`). Sem esses recursos no kit, nada muda (Zaturno).
+- **Campos `tamanho` e `destino`:** tamanho por token e modo (`sizeClasses`, `landingSizeClassName`, classes no CSS
+  compilado da versão) com alça de redimensionar na prévia; destino de link (seção da página ou endereço, com aviso
+  de âncora que não aparece). `landingLibraryBlocks({ tamanhos })`: largura/alinhamento da imagem, tamanho dos botões e
+  ícone dos cartões; o botão usa `destino`.
+- **Movimento editável:** com `movimentos` (catálogo) no kit, página, seções e blocos ganham `movimento` validado pelo
+  catálogo e por onde cada efeito cabe; operação `set-motion`; aba "Movimento" com "Tocar de novo" (remonta só o
+  elemento), "Animações da página" e "Movimento…" no menu do elemento; diff, histórico e auditoria; guia do MCP com o
+  catálogo; agentes recebem o catálogo e o Designer da página propõe o movimento da página e das seções (aplicar e
+  desfazer cobrem o movimento).
+- **Arrastar blocos:** fantasma que segue o ponteiro, origem esmaecida, faixa acesa com ímã, rótulo do destino e sensor
+  de teclado (`react/editor/drag.ts`).
+
 ## 0.17.0
 
 - **Landing Page, ferramentas MCP (`@nandobfer/integracoes/landing/mcp`, MON-7, nandobfer/monnalisa#12):** catálogo

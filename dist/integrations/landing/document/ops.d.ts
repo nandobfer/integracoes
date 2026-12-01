@@ -1,7 +1,9 @@
 import { z } from "zod";
-import type { LandingDocument } from "./definition";
+import { type LandingDocument } from "./definition";
 export declare const LANDING_STYLE_FIELDS: readonly ["fonte", "cor", "peso", "tamanho", "alturaLinha", "alinhamento"];
 export declare const LANDING_SECTION_FIELDS: readonly ["visivel", "rotuloMenu", "layout.modo", "layout.colunas", "espacamento.topo", "espacamento.base", "espacamento.gap"];
+/** Todos os campos de movimento (os de página, seção e bloco); cada alvo aceita só os seus. */
+export declare const LANDING_MOTION_FIELDS: [string, ...string[]];
 export declare const landingOpSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     op: z.ZodLiteral<"set-field">;
     bloco: z.ZodString;
@@ -11,10 +13,10 @@ export declare const landingOpSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     op: z.ZodLiteral<"set-style">;
     bloco: z.ZodString;
     campo: z.ZodEnum<{
+        tamanho: "tamanho";
         fonte: "fonte";
         cor: "cor";
         peso: "peso";
-        tamanho: "tamanho";
         alturaLinha: "alturaLinha";
         alinhamento: "alinhamento";
     }>;
@@ -78,6 +80,18 @@ export declare const landingOpSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     op: z.ZodLiteral<"move-section">;
     secao: z.ZodString;
     indice: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    op: z.ZodLiteral<"set-motion">;
+    alvo: z.ZodEnum<{
+        secao: "secao";
+        bloco: "bloco";
+        pagina: "pagina";
+    }>;
+    id: z.ZodOptional<z.ZodString>;
+    campo: z.ZodEnum<{
+        [x: string]: string;
+    }>;
+    valor: z.ZodUnknown;
 }, z.core.$strict>], "op">;
 export type LandingOp = z.infer<typeof landingOpSchema>;
 export declare const landingOpsSchema: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -89,10 +103,10 @@ export declare const landingOpsSchema: z.ZodArray<z.ZodDiscriminatedUnion<[z.Zod
     op: z.ZodLiteral<"set-style">;
     bloco: z.ZodString;
     campo: z.ZodEnum<{
+        tamanho: "tamanho";
         fonte: "fonte";
         cor: "cor";
         peso: "peso";
-        tamanho: "tamanho";
         alturaLinha: "alturaLinha";
         alinhamento: "alinhamento";
     }>;
@@ -156,6 +170,18 @@ export declare const landingOpsSchema: z.ZodArray<z.ZodDiscriminatedUnion<[z.Zod
     op: z.ZodLiteral<"move-section">;
     secao: z.ZodString;
     indice: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    op: z.ZodLiteral<"set-motion">;
+    alvo: z.ZodEnum<{
+        secao: "secao";
+        bloco: "bloco";
+        pagina: "pagina";
+    }>;
+    id: z.ZodOptional<z.ZodString>;
+    campo: z.ZodEnum<{
+        [x: string]: string;
+    }>;
+    valor: z.ZodUnknown;
 }, z.core.$strict>], "op">>;
 export declare class LandingOpError extends Error {
     constructor(message: string);

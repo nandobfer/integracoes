@@ -15,6 +15,20 @@ export declare function SpacingControl({ label, value, device, steps, disabled, 
     onChange(next: LandingResponsive<string>): void;
     onDefault(): void;
 }): import("react").JSX.Element;
+/** Tamanho por token (logo, imagem, ícone...), com o valor do modo ativo e o "Padrão". */
+export declare function SizeControl({ label, value, device, options, disabled, onChange, onDefault, hint }: {
+    label: string;
+    value: LandingResponsive<string>;
+    device: LandingDevice;
+    options: readonly {
+        token: string;
+        label: string;
+    }[];
+    disabled?: boolean;
+    onChange(next: LandingResponsive<string>): void;
+    onDefault(): void;
+    hint?: string;
+}): import("react").JSX.Element;
 export declare function OptionSelect<T extends string | number>({ label, value, options, disabled, onChange, hint }: {
     label: string;
     value: T | null;

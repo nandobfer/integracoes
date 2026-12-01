@@ -19,7 +19,7 @@ export function VersionDialog({ versao, onClose, onRestore, restoring }) {
     const [device, setDevice] = useState("desktop");
     const data = query.data;
     const options = editor.options;
-    const { css } = useLandingCss(data?.conteudo);
+    const { css } = useLandingCss(data?.conteudo, editor.model);
     return (_jsx(Dialog, { open: versao !== null, onOpenChange: (open) => !open && onClose(), children: _jsxs(DialogContent, { className: "flex h-[85vh] max-w-6xl flex-col gap-3", children: [_jsxs(DialogHeader, { children: [_jsx(DialogTitle, { children: `Versão ${versao ?? ""}` }), _jsx(DialogDescription, { children: data ? `Publicada em ${new Date(data.publicadoEm).toLocaleString("pt-BR")}${data.publicadoPorNome ? ` por ${data.publicadoPorNome}` : ""}${data.notas ? ` · ${data.notas}` : ""}` : "Carregando…" })] }), _jsxs("div", { className: "flex items-center justify-between gap-2", children: [_jsx(OptionTabs, { options: [
                                 { value: "desktop", label: "Desktop" },
                                 { value: "celular", label: "Celular" },

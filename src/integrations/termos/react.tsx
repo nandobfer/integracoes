@@ -16,7 +16,16 @@ import { cardMotion } from "../../react/central/detail/draft"
 import { EmptyState } from "../../react/feedback/EmptyState"
 import { ErrorState } from "../../react/feedback/ErrorState"
 import { cn } from "../../react/lib/utils"
-import { useMarkdownRenderer, useTargetProps } from "../../react/provider"
+import { useTargetProps } from "../../react/provider"
+import { MarkdownText } from "./react/markdown"
+import { LegalAiButton } from "./react/ai/LegalAiButton"
+
+export { LegalAiButton, LEGAL_AI_READ_ONLY_MESSAGE } from "./react/ai/LegalAiButton"
+export { LegalAiDialog } from "./react/ai/LegalAiDialog"
+export { LegalAiProposalReview } from "./react/ai/LegalAiProposalReview"
+export { LegalAiQuestion, legalAiAnswerBlock } from "./react/ai/LegalAiQuestion"
+export { legalAiKeys, useLegalAiActions, useLegalAiRealtime, useLegalAiState } from "./react/ai/useLegalAi"
+export { termosAiAgentTabs } from "./react/agents"
 import { acquireChannel, apiErrorMessage, integrationsApi, isRealtimeAvailable, releaseChannel, unwrapApi } from "../../react/runtime"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../react/ui/alert-dialog"
 import { Badge } from "../../react/ui/badge"
@@ -40,6 +49,11 @@ export interface TermosClientOptions {
     UnsavedGuard?: LegalUnsavedGuard
     /** Texto quando não há versão publicada. */
     emptyDescription?: string
+    /**
+     * Botão "Construir com IA" (Redator de termos, MON-13). Ligue só com `termosServer({ ai })` no servidor; sem ele,
+     * o card fica como antes.
+     */
+    ai?: boolean
 }
 
 export const legalKeys = { all: ["legal"] as const, overview: () => ["legal", "overview"] as const, version: (versao: number) => ["legal", "version", versao] as const }
@@ -86,11 +100,6 @@ export function useLegalRealtime() {
     }, [queryClient])
 }
 
-/** Markdown pelo renderizador do app (`slots.renderMarkdown`); sem ele, o texto com as quebras de linha. */
-function MarkdownText({ children }: { children: string }) {
-    const render = useMarkdownRenderer()
-    return render ? <>{render(children)}</> : <div className="whitespace-pre-wrap text-sm">{children}</div>
-}
 
 /** Termos de uso e política de privacidade em abas (somente leitura). */
 export function LegalTexts({ termosDeUso, politicaPrivacidade, scrollable = false }: { termosDeUso: string; politicaPrivacidade: string; scrollable?: boolean }) {
@@ -252,13 +261,16 @@ export function LegalVersionModal({ versao, onClose }: { versao: number | null; 
     )
 }
 
-function Section({ title, description, delay, target, children }: { title: string; description?: string; delay: number; target: Record<string, string | undefined>; children: ReactNode }) {
+function Section({ title, description, delay, target, action, children }: { title: string; description?: string; delay: number; target: Record<string, string | undefined>; action?: ReactNode; children: ReactNode }) {
     return (
         <motion.div {...cardMotion} transition={{ ...cardMotion.transition, delay }} {...target}>
             <Card>
-                <CardHeader>
-                    <CardTitle>{title}</CardTitle>
-                    {description && <CardDescription>{description}</CardDescription>}
+                <CardHeader className={action ? "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0" : undefined}>
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                        <CardTitle>{title}</CardTitle>
+                        {description && <CardDescription>{description}</CardDescription>}
+                    </div>
+                    {action}
                 </CardHeader>
                 <CardContent>{children}</CardContent>
             </Card>
@@ -283,7 +295,13 @@ export function LegalTermsCard({ readOnly = false, options = {} }: { readOnly?: 
 
     return (
         <>
-            <Section title="Termos de uso e política de privacidade" description={query.data ? description : undefined} delay={0.05} target={textTarget}>
+            <Section
+                title="Termos de uso e política de privacidade"
+                description={query.data ? description : undefined}
+                delay={0.05}
+                target={textTarget}
+                action={options.ai && query.data ? <LegalAiButton readOnly={readOnly} vigente={vigente} /> : undefined}
+            >
                 <AnimatePresence mode="wait" initial={false}>
                     {query.isLoading ? (
                         <motion.div key="loading">

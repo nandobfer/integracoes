@@ -5,6 +5,7 @@ import { LANDING_BLOCK_MOTION_FIELDS, LANDING_MOTION_NONE, LANDING_SECTION_SEQUE
 import { findBlock, motionEffectsFor, sectionLabel } from "../document/rules"
 import { LANDING_FONT_WEIGHTS, LANDING_LINE_HEIGHTS, LANDING_TEXT_ALIGNS, LANDING_TEXT_SIZES } from "../document/tokens"
 import type { LandingAiAgentSettings } from "../editor-contract"
+import { jsonSchemaOf as agentJsonSchemaOf, parseJsonAnswer, runAgentText } from "../../ia/agents/generate"
 
 /**
  * Geração dos agentes da Landing Page (SOMENTE servidor): monta as instruções e o contexto, roda a corrente de modelos
@@ -50,65 +51,25 @@ export async function assertModelReadsFiles(settings: LandingAiAgentSettings, fi
     if (files.some((file) => file.tipo === "application/pdf") && (await modelReads(settings.provider, settings.model, "pdf", signal)) === false) throw new DomainError(400, "O modelo escolhido para o agente não lê PDF. Remova o PDF ou troque o modelo em Integrações › Agentes.", "AI_MODEL_NO_PDF")
 }
 
-/** Geração padrão: corrente de modelos + `streamAi` (texto inteiro), com o consumo registrado. */
-export const defaultLandingAiGenerate: LandingAiGenerate = async (input) => {
-    const { streamAi } = await import("../../ia/ai/stream")
-    const { modelChainOf, runModelChain } = await import("../../ia/agents/index")
-    const settings = input.settings
-    if (!settings.provider || !settings.model) throw new DomainError(409, "Escolha o provedor e o modelo do agente em Integrações › Agentes.", "AI_NOT_CONFIGURED")
-    const chain = modelChainOf({ model: settings.model, variant: settings.variant }, settings.fallbacks)
-    const run = await runModelChain(
-        chain,
-        async (choice) => {
-            let text = ""
-            let error: string | null = null
-            for await (const event of streamAi({
-                provider: settings.provider as never,
-                model: choice.model!,
-                variant: choice.variant ?? null,
-                agent: settings.agent,
-                temperature: settings.temperature,
-                maxOutputTokens: settings.maxOutputTokens,
-                instructions: input.instructions,
-                prompt: input.prompt,
-                files: input.files.filter((file) => file.tipo.startsWith("image/") || file.tipo === "application/pdf").map((file) => ({ data: file.data, mediaType: file.tipo, filename: file.nome })),
-                signal: input.signal,
-                title: "Landing Page",
-                consumption: { origin: input.agentKey, subject: input.subject },
-            })) {
-                if (event.type === "delta") text += event.text
-                else if (event.type === "error") error = event.message
-            }
-            return { text, error }
-        },
-        { signal: input.signal, shouldFallback: (result) => Boolean(result.error), reason: (result) => result.error },
-    )
-    if (run.result.error) throw new DomainError(502, `A IA não respondeu: ${run.result.error}`, "AI_FAILED")
-    return run.result.text
-}
+/** Geração padrão: corrente de modelos + `streamAi` (texto inteiro), com o consumo registrado (core `/ia/agents`). */
+export const defaultLandingAiGenerate: LandingAiGenerate = (input) =>
+    runAgentText({
+        agentKey: input.agentKey,
+        settings: input.settings,
+        instructions: input.instructions,
+        prompt: input.prompt,
+        files: input.files.filter((file) => file.tipo.startsWith("image/") || file.tipo === "application/pdf").map((file) => ({ data: file.data, mediaType: file.tipo, filename: file.nome })),
+        signal: input.signal,
+        subject: input.subject,
+        title: "Landing Page",
+    })
 
-/** Primeiro objeto JSON da resposta (aceita cercas de código e texto em volta). */
-export function parseJsonAnswer(text: string): unknown {
-    const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text)
-    const body = (fenced?.[1] ?? text).trim()
-    const start = body.indexOf("{")
-    const end = body.lastIndexOf("}")
-    if (start < 0 || end <= start) throw new DomainError(502, "A IA não devolveu uma resposta no formato esperado. Tente de novo.", "AI_INVALID_ANSWER")
-    try {
-        return JSON.parse(body.slice(start, end + 1))
-    } catch {
-        throw new DomainError(502, "A IA não devolveu uma resposta no formato esperado. Tente de novo.", "AI_INVALID_ANSWER")
-    }
-}
+export { parseJsonAnswer }
 
 // ── Contexto e instruções ─────────────────────────────────────────────────────
 
 export function jsonSchemaOf(schema: unknown): unknown {
-    try {
-        return z.toJSONSchema(schema as z.ZodType, { unrepresentable: "any" })
-    } catch {
-        return {}
-    }
+    return agentJsonSchemaOf(schema)
 }
 
 /** Resumo da página: seções e blocos com o texto principal (para o agente entender o todo sem o documento inteiro). */

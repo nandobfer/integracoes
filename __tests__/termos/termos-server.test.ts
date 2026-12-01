@@ -15,7 +15,7 @@ vi.mock('@nandobfer/integracoes/modules/server/runtime', async (original) => ({
 }))
 
 import { termosIntegration } from '@nandobfer/integracoes/modules/integrations/termos'
-import { acceptLegal, getMyLegal, termosServer, testTermos, type StoredLegalVersion } from '@nandobfer/integracoes/modules/integrations/termos/server'
+import { acceptLegal, getMyLegal, publishLegalVersion, termosServer, testTermos, type StoredLegalVersion } from '@nandobfer/integracoes/modules/integrations/termos/server'
 
 let versions: StoredLegalVersion[]
 let acceptance: Map<string, { versao: number; aceitoEm: Date }>
@@ -83,6 +83,15 @@ describe('publicação', () => {
     expect((await call('GET', '?versao=1')).body.data.versao).toBe(1)
     expect((await call('GET', '?versao=9')).status).toBe(404)
     expect((await call('GET', '?versao=abc')).status).toBe(400)
+  })
+
+  it('base esperada (MON-13): outra vigente dá 409 LEGAL_BASE_CHANGED sem gravar; a origem vai só para a auditoria', async () => {
+    await call('POST', '', texts)
+    await expect(publishLegalVersion({ ...texts, termosDeUso: 'novo' }, 'u2', { expectedCurrent: 0 })).rejects.toMatchObject({ status: 409, code: 'LEGAL_BASE_CHANGED' })
+    expect(versions).toHaveLength(1)
+    expect(await publishLegalVersion({ ...texts, termosDeUso: 'novo' }, 'u2', { expectedCurrent: 1, audit: { origem: 'agente', canal: 'mcp', sessaoId: 's1' } })).toEqual({ versao: 2 })
+    expect(versions[1]).not.toHaveProperty('origem')
+    expect(mocks.audit).toHaveBeenLastCalledWith(expect.objectContaining({ acao: 'PUBLICAR', depois: expect.objectContaining({ versao: 2, origem: 'agente', canal: 'mcp', sessaoId: 's1' }) }))
   })
 })
 

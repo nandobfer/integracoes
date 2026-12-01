@@ -1,5 +1,5 @@
 "use client";
-import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,7 +15,15 @@ import { cardMotion } from "../../react/central/detail/draft.js";
 import { EmptyState } from "../../react/feedback/EmptyState.js";
 import { ErrorState } from "../../react/feedback/ErrorState.js";
 import { cn } from "../../react/lib/utils.js";
-import { useMarkdownRenderer, useTargetProps } from "../../react/provider.js";
+import { useTargetProps } from "../../react/provider.js";
+import { MarkdownText } from "./react/markdown.js";
+import { LegalAiButton } from "./react/ai/LegalAiButton.js";
+export { LegalAiButton, LEGAL_AI_READ_ONLY_MESSAGE } from "./react/ai/LegalAiButton.js";
+export { LegalAiDialog } from "./react/ai/LegalAiDialog.js";
+export { LegalAiProposalReview } from "./react/ai/LegalAiProposalReview.js";
+export { LegalAiQuestion, legalAiAnswerBlock } from "./react/ai/LegalAiQuestion.js";
+export { legalAiKeys, useLegalAiActions, useLegalAiRealtime, useLegalAiState } from "./react/ai/useLegalAi.js";
+export { termosAiAgentTabs } from "./react/agents.js";
 import { acquireChannel, apiErrorMessage, integrationsApi, isRealtimeAvailable, releaseChannel, unwrapApi } from "../../react/runtime.js";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../react/ui/alert-dialog.js";
 import { Badge } from "../../react/ui/badge.js";
@@ -67,11 +75,6 @@ export function useLegalRealtime() {
         };
     }, [queryClient]);
 }
-/** Markdown pelo renderizador do app (`slots.renderMarkdown`); sem ele, o texto com as quebras de linha. */
-function MarkdownText({ children }) {
-    const render = useMarkdownRenderer();
-    return render ? _jsx(_Fragment, { children: render(children) }) : _jsx("div", { className: "whitespace-pre-wrap text-sm", children: children });
-}
 /** Termos de uso e política de privacidade em abas (somente leitura). */
 export function LegalTexts({ termosDeUso, politicaPrivacidade, scrollable = false }) {
     const [doc, setDoc] = useState("termos");
@@ -118,8 +121,8 @@ export function LegalVersionModal({ versao, onClose }) {
     const data = query.data;
     return (_jsx(Dialog, { open: versao !== null, onOpenChange: (open) => !open && onClose(), children: _jsxs(DialogContent, { className: "max-w-3xl", children: [_jsxs(DialogHeader, { children: [_jsx(DialogTitle, { children: `Versão ${versao ?? ""}` }), _jsx(DialogDescription, { children: data ? `Publicada em ${formatLegalDateTime(data.publicadoEm)}${data.publicadoPorNome ? ` por ${data.publicadoPorNome}` : ""}` : "Carregando…" })] }), query.isError ? (_jsx("p", { role: "alert", className: "text-sm text-destructive", children: apiErrorMessage(query.error, "Não foi possível carregar a versão") })) : data ? (_jsx(LegalTexts, { termosDeUso: data.termosDeUso, politicaPrivacidade: data.politicaPrivacidade, scrollable: true })) : (_jsx(Skeleton, { className: "h-64 w-full" }))] }) }));
 }
-function Section({ title, description, delay, target, children }) {
-    return (_jsx(motion.div, { ...cardMotion, transition: { ...cardMotion.transition, delay }, ...target, children: _jsxs(Card, { children: [_jsxs(CardHeader, { children: [_jsx(CardTitle, { children: title }), description && _jsx(CardDescription, { children: description })] }), _jsx(CardContent, { children: children })] }) }));
+function Section({ title, description, delay, target, action, children }) {
+    return (_jsx(motion.div, { ...cardMotion, transition: { ...cardMotion.transition, delay }, ...target, children: _jsxs(Card, { children: [_jsxs(CardHeader, { className: action ? "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0" : undefined, children: [_jsxs("div", { className: "flex min-w-0 flex-col gap-1.5", children: [_jsx(CardTitle, { children: title }), description && _jsx(CardDescription, { children: description })] }), action] }), _jsx(CardContent, { children: children })] }) }));
 }
 /**
  * Termos de uso e política de privacidade em Markdown: cada publicação é uma versão imutável que todos precisam
@@ -135,7 +138,7 @@ export function LegalTermsCard({ readOnly = false, options = {} }) {
     const description = vigente
         ? `Versão vigente: ${vigente.versao}, publicada em ${formatLegalDateTime(vigente.publicadoEm)}${vigente.publicadoPorNome ? ` por ${vigente.publicadoPorNome}` : ""}. Publicar gera uma nova versão e exige novo aceite de todos.`
         : (options.emptyDescription ?? "Nenhuma versão publicada: o cadastro de novos usuários fica fechado até a primeira publicação. Textos em Markdown.");
-    return (_jsxs(_Fragment, { children: [_jsx(Section, { title: "Termos de uso e pol\u00EDtica de privacidade", description: query.data ? description : undefined, delay: 0.05, target: textTarget, children: _jsx(AnimatePresence, { mode: "wait", initial: false, children: query.isLoading ? (_jsx(motion.div, { children: _jsx(Skeleton, { className: "h-96 w-full" }) }, "loading")) : query.isError || !query.data ? (_jsx(motion.div, { children: _jsx(ErrorState, { title: "N\u00E3o foi poss\u00EDvel carregar os termos", description: apiErrorMessage(query.error, "Tente novamente."), onRetry: () => void query.refetch() }) }, "error")) : (_jsx(motion.div, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.18 }, children: !readOnly ? (_jsx(LegalTermsEditor, { vigente: vigente, options: options }, vigente?.versao ?? 0)) : vigente ? (_jsx(LegalTexts, { termosDeUso: vigente.termosDeUso, politicaPrivacidade: vigente.politicaPrivacidade })) : (_jsx("p", { className: "text-sm text-muted-foreground", children: "Nenhuma vers\u00E3o publicada." })) }, `ok-${vigente?.versao ?? 0}`)) }) }), query.data && (_jsx(Section, { title: "Hist\u00F3rico de vers\u00F5es", description: "Vers\u00F5es publicadas n\u00E3o mudam; cada aceite registra a vers\u00E3o e a data/hora.", delay: 0.1, target: historyTarget, children: _jsx(LegalHistoryList, { historico: query.data.historico, vigente: vigente?.versao ?? null, onView: setViewing }) })), _jsx(LegalVersionModal, { versao: viewing, onClose: () => setViewing(null) })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(Section, { title: "Termos de uso e pol\u00EDtica de privacidade", description: query.data ? description : undefined, delay: 0.05, target: textTarget, action: options.ai && query.data ? _jsx(LegalAiButton, { readOnly: readOnly, vigente: vigente }) : undefined, children: _jsx(AnimatePresence, { mode: "wait", initial: false, children: query.isLoading ? (_jsx(motion.div, { children: _jsx(Skeleton, { className: "h-96 w-full" }) }, "loading")) : query.isError || !query.data ? (_jsx(motion.div, { children: _jsx(ErrorState, { title: "N\u00E3o foi poss\u00EDvel carregar os termos", description: apiErrorMessage(query.error, "Tente novamente."), onRetry: () => void query.refetch() }) }, "error")) : (_jsx(motion.div, { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.18 }, children: !readOnly ? (_jsx(LegalTermsEditor, { vigente: vigente, options: options }, vigente?.versao ?? 0)) : vigente ? (_jsx(LegalTexts, { termosDeUso: vigente.termosDeUso, politicaPrivacidade: vigente.politicaPrivacidade })) : (_jsx("p", { className: "text-sm text-muted-foreground", children: "Nenhuma vers\u00E3o publicada." })) }, `ok-${vigente?.versao ?? 0}`)) }) }), query.data && (_jsx(Section, { title: "Hist\u00F3rico de vers\u00F5es", description: "Vers\u00F5es publicadas n\u00E3o mudam; cada aceite registra a vers\u00E3o e a data/hora.", delay: 0.1, target: historyTarget, children: _jsx(LegalHistoryList, { historico: query.data.historico, vigente: vigente?.versao ?? null, onView: setViewing }) })), _jsx(LegalVersionModal, { versao: viewing, onClose: () => setViewing(null) })] }));
 }
 /** Adaptador de cliente: o card dos termos no editor padrão. */
 export function termosClient(options = {}) {

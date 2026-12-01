@@ -1,16 +1,20 @@
 import { z } from "zod";
 import { defineLibraryIntegration } from "../../core/definition.js";
+import { LEGAL_NOTES_MAX, LEGAL_TEXT_MAX } from "./constants.js";
+export * from "./ai-contract.js";
+export { LEGAL_AI_INSTRUCTIONS_VERSION, legalAiGuide, legalAiInstructions } from "./ai-instructions.js";
+export { LEGAL_NOTES_MAX, LEGAL_TEXT_MAX };
 /**
  * Integração "Termos e privacidade" (subpath `/termos`) — parte PURA: a definição, os schemas (os mesmos na tela e na
  * API), os DTOs e os textos de regra. Cada publicação gera uma versão imutável; a vigente é a maior publicada e todo
  * usuário precisa aceitá-la. O armazenamento (versões e aceite) é do app (`termosServer({ store })`).
  */
 export const TERMOS_INTEGRATION_ID = "termos";
-export const LEGAL_TEXT_MAX = 100_000;
-export const LEGAL_NOTES_MAX = 500;
 export const LEGAL_VERSION_OUTDATED_CODE = "LEGAL_VERSION_OUTDATED";
 export const LEGAL_VERSION_OUTDATED_MESSAGE = "Há uma versão mais recente dos termos. Leia e aceite a versão atual.";
 export const LEGAL_CONFLICT_MESSAGE = "Outra versão foi publicada ao mesmo tempo. Recarregue e revise.";
+/** A vigente mudou depois da base esperada (`expectedCurrent`): nada é gravado. */
+export const LEGAL_BASE_CHANGED_CODE = "LEGAL_BASE_CHANGED";
 /** Evento no canal `private-integration-termos` (payload `{ versao }`). */
 export const LEGAL_PUBLISHED_EVENT = "legal-published";
 const legalText = (label) => z

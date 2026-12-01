@@ -76,6 +76,18 @@ import { aiClientAdapters } from "@nandobfer/integracoes/ia/react"
 const clients = [...aiClientAdapters({ tabs: [{ id: "resumidor", label: "Resumidor", icon: FileText, component: ResumidorTab }] })]
 ```
 
+### Agente de texto padrão (0.23.0)
+
+Para um agente que responde em JSON (como os da landing e o Redator de termos), o core oferece as peças prontas:
+
+- `aiAgentSettingsSchema`, `AI_AGENT_SETTINGS_DEFAULTS` e `AiAgentSettingsDto` (`/ia/agents`): ligado, provedor e modelo com
+  reservas, temperatura, máximo de tokens e instruções extras.
+- `runAgentText({ agentKey, settings, instructions, prompt, signal, subject, title })` e `parseJsonAnswer(texto)`
+  (`ia/agents/generate`, só servidor): a corrente de modelos pelo `streamAi`, com o consumo na origem `agentKey`.
+- `agentCheck(settings, label)` (`ia/agents/check`): a disponibilidade para o teste do hub "Agentes".
+- `AiAgentSettingsTab` (`ia/features/ai/components/AiAgentSettingsTab`): a aba da configuração, por `GET`/`PUT` numa
+  rota do app. É a aba dos agentes da landing e do Redator de termos (`termosAiAgentTabs()`, ver `termos-ia.md`).
+
 ## Gerar e usar as reservas
 
 - **Uma chamada**: `streamAi({ provider, model, variant, instructions, prompt, consumption: { origin, subject } })` gera

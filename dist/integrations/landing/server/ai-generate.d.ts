@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { LandingBlock, LandingDocument, LandingKitModel } from "../document/definition";
 import type { LandingAiAgentSettings } from "../editor-contract";
+import { parseJsonAnswer } from "../../ia/agents/generate";
 /**
  * Geração dos agentes da Landing Page (SOMENTE servidor): monta as instruções e o contexto, roda a corrente de modelos
  * da configuração do agente (principal + reservas) pelo core de IA da biblioteca e lê a resposta em JSON. O consumo
@@ -24,10 +25,9 @@ export interface LandingAiGenerateInput {
 export type LandingAiGenerate = (input: LandingAiGenerateInput) => Promise<string>;
 /** Recusa ANTES de gerar o que o modelo não lê (imagem ou PDF). */
 export declare function assertModelReadsFiles(settings: LandingAiAgentSettings, files: readonly Pick<LandingAiFile, "tipo">[], signal: AbortSignal): Promise<void>;
-/** Geração padrão: corrente de modelos + `streamAi` (texto inteiro), com o consumo registrado. */
+/** Geração padrão: corrente de modelos + `streamAi` (texto inteiro), com o consumo registrado (core `/ia/agents`). */
 export declare const defaultLandingAiGenerate: LandingAiGenerate;
-/** Primeiro objeto JSON da resposta (aceita cercas de código e texto em volta). */
-export declare function parseJsonAnswer(text: string): unknown;
+export { parseJsonAnswer };
 export declare function jsonSchemaOf(schema: unknown): unknown;
 /** Resumo da página: seções e blocos com o texto principal (para o agente entender o todo sem o documento inteiro). */
 export declare function pageSummary(model: LandingKitModel, doc: LandingDocument): unknown;

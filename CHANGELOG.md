@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.23.0
+
+- **Termos e privacidade, Redator de termos (MON-13, nandobfer/monnalisa#26):** agente próprio que entrevista a pessoa
+  (uma pergunta por turno, alternativas clicáveis, "Não sei" sempre presente) e propõe os dois textos com o resumo das
+  mudanças e as pendências. `termosServer({ ai })` (`mongooseLegalAiStore`, `termosAiCoreSettings`, `contexto`), rotas
+  `termos/ia…`, `termosAiSettingsRoutes()`, `termosAiAgentChecks()`, `reconcileLegalAiSessions()`; no cliente,
+  `termosClient({ ai: true })` (botão "Construir com IA", diálogo, comparação lado a lado) e `termosAiAgentTabs()`.
+  Pendência bloqueia a publicação (tela, rotas e MCP). Sem `ai`, nada muda.
+- **Termos, publicação:** `publishLegalVersion(input, ator, { expectedCurrent, audit })`: 409 `LEGAL_BASE_CHANGED`
+  quando a vigente não é mais a base; a origem (`agente`, canal, sessão) vai só para a auditoria.
+- **Termos, MCP (`./termos/mcp`):** `termos_estado`, `termos_ler_versao`, `termos_guia_da_entrevista`, `termos_propor`,
+  `termos_ver_proposta`, `termos_publicar_proposta` (destrutiva) e `termos_descartar_proposta`, com
+  `TermosAbilities = { ver, propor, publicar }`. O MCP não conversa com o agente da tela: entrega o guia da entrevista.
+- **IA, core de agentes:** `aiAgentSettingsSchema`/`AI_AGENT_SETTINGS_DEFAULTS`/`AiAgentSettingsDto` em `/ia/agents`
+  (a landing reexporta com os nomes antigos), `runAgentText`/`parseJsonAnswer` (`ia/agents/generate`), `agentCheck`
+  e a aba genérica `AiAgentSettingsTab` (agora também a dos agentes da landing, sem mudar a tela).
+  `landingAiAgentsTester({ extraChecks })` e `landingAiAgentChecks()`. `parseJsonAnswer` tenta primeiro o objeto mais
+  externo (Markdown com cercas de código dentro do JSON).
+
 ## 0.22.0
 
 - **Autenticação, "Convite por e-mail" (MON-14, nandobfer/monnalisa#27):** aba nova `convite` (liga/desliga, validade

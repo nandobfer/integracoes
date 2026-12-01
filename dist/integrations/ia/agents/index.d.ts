@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { AiProviderId } from "../ai/providers";
 /**
  * Core de agentes (subpath `/ia/agents`, módulo PURO; OPE-230). O app declara os próprios agentes e features que usam
@@ -42,6 +43,33 @@ export interface AiAgentRegistry<D extends AiAgentDefinition = AiAgentDefinition
 export declare function createAiAgentRegistry<D extends AiAgentDefinition>(agents: readonly D[]): AiAgentRegistry<D>;
 /** Provedores aceitos por um agente, a partir da lista de provedores do app. */
 export declare function providersForAgent<P extends AiProviderId>(providers: readonly P[], requirements?: AiAgentRequirements): P[];
+/**
+ * Configuração de um agente de texto (ligado, provedor e modelo com reservas, amostragem e instruções extras). Escrita
+ * estrita e sem defaults; ligado exige provedor e modelo. Usada pelos agentes da landing e dos termos.
+ */
+export declare const aiAgentSettingsSchema: z.ZodObject<{
+    enabled: z.ZodBoolean;
+    provider: z.ZodNullable<z.ZodString>;
+    model: z.ZodNullable<z.ZodString>;
+    agent: z.ZodNullable<z.ZodString>;
+    variant: z.ZodNullable<z.ZodString>;
+    temperature: z.ZodNullable<z.ZodNumber>;
+    maxOutputTokens: z.ZodNullable<z.ZodNumber>;
+    fallbacks: z.ZodArray<z.ZodObject<{
+        model: z.ZodString;
+        variant: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>>;
+    instrucoes: z.ZodString;
+}, z.core.$strict>;
+export type AiAgentSettings = z.infer<typeof aiAgentSettingsSchema>;
+export declare const AI_AGENT_SETTINGS_DEFAULTS: AiAgentSettings;
+/** Configuração de um agente como a aba lê: o que está gravado e se pode ser usado agora (com o motivo). */
+export interface AiAgentSettingsDto {
+    settings: AiAgentSettings;
+    isDefault: boolean;
+    disponivel: boolean;
+    motivo: string | null;
+}
 /** Escolha de modelo de uma etapa da corrente. */
 export interface AiModelChoiceLike {
     model: string | null;

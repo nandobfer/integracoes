@@ -21,6 +21,7 @@ export function storageS3Integration(overrides: Partial<Omit<IntegrationDefiniti
         name: "Storage S3",
         description: "Armazenamento de arquivos em MinIO/S3 compatível",
         streamsDebugOverPusher: true,
+        apiDocs: false,
         publicFields: [
             { key: "endpoint", label: "Endpoint", kind: "url", required: true },
             {

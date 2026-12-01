@@ -13,10 +13,11 @@ import { SecretFieldsCard } from "./SecretFieldsCard"
 import { SectionDraftContext, useSectionDraftHost } from "./section-draft"
 
 /**
- * A integração tem API para documentar: sem permissões declaradas (Opex) sempre; com permissões, só quando declara a
- * chave de explorar (ex.: Tema, sem API, não mostra o card).
+ * A integração tem API para documentar: `apiDocs: false` nunca (ex.: Tema, SMTP, sem API); senão, sem permissões
+ * declaradas (Opex) sempre e, com permissões, só quando declara a chave de explorar.
  */
-export function hasApiDocs(def: Pick<IntegrationEditorFormProps["def"], "permissions">): boolean {
+export function hasApiDocs(def: Pick<IntegrationEditorFormProps["def"], "permissions" | "apiDocs">): boolean {
+    if (def.apiDocs === false) return false
     return !def.permissions || Boolean(def.permissions.explore)
 }
 

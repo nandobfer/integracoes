@@ -58,6 +58,7 @@ export function landingIntegration(overrides: Partial<Omit<IntegrationDefinition
         name: "Landing Page",
         description: "Conteúdo da página de apresentação, com versões publicadas e histórico",
         streamsDebugOverPusher: true,
+        apiDocs: false,
         publicFields: [],
         secretFields: [],
         ...overrides,

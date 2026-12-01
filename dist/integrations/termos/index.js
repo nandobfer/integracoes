@@ -32,6 +32,7 @@ export function termosIntegration(overrides = {}) {
         name: "Termos e privacidade",
         description: "Termos de uso e política de privacidade, com versões e aceite obrigatório",
         streamsDebugOverPusher: true,
+        apiDocs: false,
         publicFields: [],
         secretFields: [],
         ...overrides,

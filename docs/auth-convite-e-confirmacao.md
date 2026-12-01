@@ -1,4 +1,4 @@
-# Autenticação: "Convite por e-mail" e "Confirmação de cadastro" (0.20.0)
+# Autenticação: "Convite por e-mail" e "Confirmação de cadastro" (0.22.0)
 
 Duas abas novas no editor da Autenticação e dois e-mails com a marca do app (cor primária e logo do Tema). O app cria
 as contas e decide quando chamar cada envio; a biblioteca guarda a configuração, o texto dos e-mails, os links de uso

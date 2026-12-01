@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0
+## 0.22.0
 
 - **Autenticação, "Convite por e-mail" (MON-14, nandobfer/monnalisa#27):** aba nova `convite` (liga/desliga, validade
   do link em horas — padrão 168, de 1 a 720 —, assunto, corpo com `{{nome}}`, `{{email}}`, `{{link}}`, `{{validade}}`,
@@ -15,6 +15,18 @@
   claro ou o nome, filete e botão na cor primária com texto de maior contraste; SVG descartado). Rota
   `auth/emails/status` (`view`) para as abas. Auditoria nova: `ENVIAR_CONVITE`, `ACEITAR_CONVITE` e
   `ENVIAR_CONFIRMACAO_CADASTRO`. Sem `invite`/`signupEmail`, nenhuma rota nova e nada muda (Zaturno).
+
+## 0.21.0
+
+- **Central, card "Documentação da API" (MON-12, nandobfer/monnalisa#25):** campo opcional `apiDocs` na
+  `IntegrationDefinition`; com `false`, `hasApiDocs` esconde o card (URL do Swagger e botão Explorar) em todos os
+  editores (padrão, Autenticação, Crons e Engramind). Sem o campo, o critério continua o de antes. `authIntegration`,
+  `temaIntegration`, `termosIntegration`, `landingIntegration`, `pusherIntegration`, `smtpIntegration` e
+  `storageS3Integration` saem com `apiDocs: false` (não têm API para explorar). O `swaggerUrl` gravado, a rota do
+  explorador e o PATCH não mudam; escondido, o card não envia `swaggerUrl`.
+- **Para os apps:** quem não declara `permissions` (ex.: Opex) deixa de ver o card nessas sete integrações; quem
+  declara `permissions` sem `explore` já não via. Para manter o card numa delas:
+  `extendDefinition(smtpIntegration(), { apiDocs: true })`.
 
 ## 0.19.0
 

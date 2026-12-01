@@ -11,6 +11,7 @@ export function pusherIntegration(overrides = {}) {
         name: "Pusher",
         description: "Eventos em tempo real para as telas do app",
         streamsDebugOverPusher: false,
+        apiDocs: false,
         publicFields: [
             {
                 key: "mode",

@@ -42,6 +42,7 @@ export function pusherIntegration(overrides: Partial<Omit<IntegrationDefinition,
         name: "Pusher",
         description: "Eventos em tempo real para as telas do app",
         streamsDebugOverPusher: false,
+        apiDocs: false,
         publicFields: [
             {
                 key: "mode",

@@ -50,6 +50,7 @@ export function temaIntegration(overrides = {}) {
         name: "Tema",
         description: "Cor e marca da plataforma",
         streamsDebugOverPusher: true,
+        apiDocs: false,
         publicFields: [],
         secretFields: [],
         ...overrides,

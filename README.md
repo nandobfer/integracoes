@@ -21,11 +21,11 @@ O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é ver
 **tag imutável** `vX.Y.Z`:
 
 ```bash
-pnpm add github:nandobfer/integracoes#v0.19.0
+pnpm add github:nandobfer/integracoes#v0.20.0
 ```
 
 ```json
-{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.19.0" } }
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.20.0" } }
 ```
 
 A versão estável atual é a última entrada do `CHANGELOG.md` (e a tag mais recente do repositório); a cada release, os
@@ -139,6 +139,11 @@ consumo e geração vêm da biblioteca. Guia completo: `docs/ia-provedores-e-age
 Cada módulo traz a definição (ids e chaves de campo estáveis), o teste, as rotas próprias e as telas; o que é regra
 do app entra pelas opções do `xxxServer({ ... })` e do `xxxClient({ ... })`, e a definição aceita `permissions`,
 `order`, `icon` e textos por override.
+
+O card "Documentação da API" (URL do Swagger e explorador) segue `apiDocs` na definição: `false` esconde o card em
+todos os editores (Autenticação, Tema, Termos, Landing Page, Pusher, SMTP e Storage S3 já saem assim); sem o campo,
+aparece quando o app não declara `permissions` ou declara a de explorar. O `swaggerUrl` gravado não é apagado. Para
+trazer o card de volta numa delas: `extendDefinition(smtpIntegration(), { apiDocs: true })`.
 
 | Módulo | O app injeta |
 |---|---|

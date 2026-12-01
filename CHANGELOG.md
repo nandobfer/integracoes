@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.20.0
+
+- **Central, card "Documentação da API" (MON-12, nandobfer/monnalisa#25):** campo opcional `apiDocs` na
+  `IntegrationDefinition`; com `false`, `hasApiDocs` esconde o card (URL do Swagger e botão Explorar) em todos os
+  editores (padrão, Autenticação, Crons e Engramind). Sem o campo, o critério continua o de antes. `authIntegration`,
+  `temaIntegration`, `termosIntegration`, `landingIntegration`, `pusherIntegration`, `smtpIntegration` e
+  `storageS3Integration` saem com `apiDocs: false` (não têm API para explorar). O `swaggerUrl` gravado, a rota do
+  explorador e o PATCH não mudam; escondido, o card não envia `swaggerUrl`.
+- **Para os apps:** quem não declara `permissions` (ex.: Opex) deixa de ver o card nessas sete integrações; quem
+  declara `permissions` sem `explore` já não via. Para manter o card numa delas:
+  `extendDefinition(smtpIntegration(), { apiDocs: true })`.
+
 ## 0.19.0
 
 - **Central, integração sem teste de conexão (MON-11, nandobfer/monnalisa#20):** novo estado neutro `untested`

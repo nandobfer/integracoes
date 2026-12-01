@@ -59,3 +59,5 @@ export interface PostOutcome<T> {
 }
 /** Chama uma rota do fluxo e normaliza a resposta (`{ success, data }`) e o erro (axios ou `fetch`). */
 export declare function postPasswordReset<T>(api: PasswordResetApi | undefined, action: string, body: unknown): Promise<PostOutcome<T>>;
+/** Chama uma rota pública da Autenticação (`/integrations/<base>/<ação>`) e normaliza a resposta e o erro. */
+export declare function postAuthAction<T>(api: PasswordResetApi | undefined, base: string, action: string, body: unknown): Promise<PostOutcome<T>>;

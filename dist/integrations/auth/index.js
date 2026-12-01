@@ -1,6 +1,11 @@
 import { defineLibraryIntegration } from "../../core/definition.js";
+import { INVITE_CARDS, INVITE_FIELDS } from "./invite-shared.js";
 import { PASSWORD_RESET_CARDS, PASSWORD_RESET_FIELDS } from "./password-reset-shared.js";
+import { SIGNUP_EMAIL_CARDS, SIGNUP_EMAIL_FIELDS } from "./signup-email-shared.js";
+export * from "./email-layout.js";
+export * from "./invite-shared.js";
 export * from "./password-reset-shared.js";
+export * from "./signup-email-shared.js";
 /**
  * Integração "Autenticação" (subpath `/auth`) — parte PURA: a definição (métodos de entrada, credenciais OAuth do Google,
  * duração da sessão e "Esqueci minha senha"), as abas do editor e a regra dos métodos efetivos. O login (Auth.js ou
@@ -18,12 +23,16 @@ export const AUTH_TABS = [
     { id: "geral", label: "Geral" },
     { id: "google", label: "Google" },
     { id: "recuperacao", label: "Esqueci minha senha" },
+    { id: "convite", label: "Convite por e-mail" },
+    { id: "confirmacao", label: "Confirmação de cadastro" },
 ];
 /** Campos (públicos e privados) de cada aba. Cada campo da definição fica em exatamente uma aba. */
 export const AUTH_TAB_FIELDS = {
     geral: ["emailPasswordEnabled", "googleEnabled", "sessionMaxAgeDays", "sessionUpdateAgeDays"],
     google: ["clientId", "clientSecret"],
     recuperacao: Object.values(PASSWORD_RESET_CARDS).flat(),
+    convite: Object.values(INVITE_CARDS).flat(),
+    confirmacao: Object.values(SIGNUP_EMAIL_CARDS).flat(),
 };
 /**
  * Métodos de entrada efetivos. Ao menos um fica ligado: sem o Google utilizável, e-mail e senha não desligam.
@@ -37,7 +46,7 @@ export function authIntegration(overrides = {}) {
     return defineLibraryIntegration({
         id: AUTH_INTEGRATION_ID,
         name: "Autenticação",
-        description: "Métodos de entrada (e-mail e senha, conta Google), credenciais OAuth do Google, duração da sessão e recuperação de senha",
+        description: "Métodos de entrada (e-mail e senha, conta Google), credenciais OAuth do Google, duração da sessão, recuperação de senha, convite por e-mail e confirmação de cadastro",
         streamsDebugOverPusher: true,
         publicFields: [
             {
@@ -84,6 +93,8 @@ export function authIntegration(overrides = {}) {
                 required: true,
             },
             ...PASSWORD_RESET_FIELDS,
+            ...INVITE_FIELDS,
+            ...SIGNUP_EMAIL_FIELDS,
         ],
         secretFields: [{ key: "clientSecret", label: "Client secret", env: ["GOOGLE_CLIENT_SECRET"] }],
         ...overrides,

@@ -1,7 +1,7 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { KeyRound, Settings2, ShieldQuestion } from "lucide-react"
+import { KeyRound, MailCheck, MailPlus, Settings2, ShieldQuestion } from "lucide-react"
 import type { PublicFieldValue } from "../../../index"
 import type { IntegrationEditorFormProps } from "../../../react/adapter"
 import { ApiDocsCard } from "../../../react/central/detail/ApiDocsCard"
@@ -13,11 +13,12 @@ import { IntegrationTabs, type IntegrationTabDef } from "../../../react/central/
 import { useIntegrationTab } from "../../../react/central/tabs/useIntegrationTab"
 import { useTargetProps } from "../../../react/provider"
 import { AUTH_TAB_FIELDS, AUTH_TABS, type AuthTab } from "../index"
+import { InviteTab, SignupEmailTab } from "./AuthEmailTabs"
 import { AuthMethodsCard } from "./AuthMethodsCard"
 import { GoogleTab } from "./GoogleTab"
 import { PasswordResetTab } from "./PasswordResetTab"
 
-const ICONS = { geral: Settings2, google: KeyRound, recuperacao: ShieldQuestion } as const
+const ICONS = { geral: Settings2, google: KeyRound, recuperacao: ShieldQuestion, convite: MailPlus, confirmacao: MailCheck } as const
 const TABS: readonly IntegrationTabDef<AuthTab>[] = AUTH_TABS.map((tab) => ({ ...tab, icon: ICONS[tab.id] }))
 const TAB_IDS = AUTH_TABS.map((tab) => tab.id)
 const SESSION_KEYS = new Set(["sessionMaxAgeDays", "sessionUpdateAgeDays"])
@@ -41,7 +42,8 @@ function GeneralTab(props: IntegrationEditorFormProps & { onOpenGoogle: () => vo
 
 /**
  * Editor da Autenticação em abas: Geral (provedores de entrada e sessão), Google (credenciais OAuth e redirecionamento)
- * e Esqueci minha senha (toda a configuração da recuperação). Um único rascunho, salvo pelo rodapé de cada aba; trocar
+ * Esqueci minha senha (toda a configuração da recuperação), Convite por e-mail e Confirmação de cadastro (e-mails com
+ * pré-visualização na marca do Tema). Um único rascunho, salvo pelo rodapé de cada aba; trocar
  * de aba com alterações não salvas pede descarte.
  */
 export function AuthEditorForm(props: IntegrationEditorFormProps) {
@@ -61,6 +63,8 @@ export function AuthEditorForm(props: IntegrationEditorFormProps) {
                     {tab === "geral" && <GeneralTab {...props} onOpenGoogle={() => requestTab("google")} />}
                     {tab === "google" && <GoogleTab {...props} />}
                     {tab === "recuperacao" && <PasswordResetTab {...props} />}
+                    {tab === "convite" && <InviteTab {...props} />}
+                    {tab === "confirmacao" && <SignupEmailTab {...props} />}
                     {!readOnly && <DetailActions dirty={dirty} pending={pending} onUndo={onUndo} />}
                 </form>
             </IntegrationTabs>

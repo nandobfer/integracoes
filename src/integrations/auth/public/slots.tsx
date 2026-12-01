@@ -114,8 +114,13 @@ export interface PostOutcome<T> {
 
 /** Chama uma rota do fluxo e normaliza a resposta (`{ success, data }`) e o erro (axios ou `fetch`). */
 export async function postPasswordReset<T>(api: PasswordResetApi | undefined, action: string, body: unknown): Promise<PostOutcome<T>> {
+    return postAuthAction<T>(api, PASSWORD_RESET_ROUTE_BASE, action, body)
+}
+
+/** Chama uma rota pública da Autenticação (`/integrations/<base>/<ação>`) e normaliza a resposta e o erro. */
+export async function postAuthAction<T>(api: PasswordResetApi | undefined, base: string, action: string, body: unknown): Promise<PostOutcome<T>> {
     try {
-        const res = await (api ?? fetchApi).post<{ success: boolean; data: T }>(`/integrations/${PASSWORD_RESET_ROUTE_BASE}/${action}`, body)
+        const res = await (api ?? fetchApi).post<{ success: boolean; data: T }>(`/integrations/${base}/${action}`, body)
         return { ok: true, data: res.data.data }
     } catch (error) {
         const response = (error as { response?: { status?: number; data?: { code?: unknown } } } | null)?.response

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.20.0
+
+- **Autenticação, "Convite por e-mail" (MON-14, nandobfer/monnalisa#27):** aba nova `convite` (liga/desliga, validade
+  do link em horas — padrão 168, de 1 a 720 —, assunto, corpo com `{{nome}}`, `{{email}}`, `{{link}}`, `{{validade}}`,
+  `{{app}}` e `{{convidadoPor}}`, texto do botão e textos da tela) com pré-visualização. `authServer({ invite })` liga
+  `sendInvite` (envio síncrono, nunca lança: `{ sent: false, reason }` com o motivo legível), `getInviteAvailability`,
+  `getInvitePublicSettings` e as rotas públicas `auth/invite/{verify,accept}`; convites em `auth_invites` (só o hash,
+  consumo atômico, TTL). Tela pública `AcceptInviteForm` com as mesmas peças (`slots`) do "Esqueci minha senha".
+- **Autenticação, "Confirmação de cadastro":** aba nova `confirmacao` (liga/desliga, assunto, corpo e texto do botão)
+  com pré-visualização; `authServer({ signupEmail: { signInUrl } })` e `sendSignupConfirmation` para o app chamar a cada
+  conta nova.
+- **E-mails com a marca do app:** `authServer({ emails: { appName, brand } })` e `renderBrandedEmail` (logo para fundo
+  claro ou o nome, filete e botão na cor primária com texto de maior contraste; SVG descartado). Rota
+  `auth/emails/status` (`view`) para as abas. Auditoria nova: `ENVIAR_CONVITE`, `ACEITAR_CONVITE` e
+  `ENVIAR_CONFIRMACAO_CADASTRO`. Sem `invite`/`signupEmail`, nenhuma rota nova e nada muda (Zaturno).
+
 ## 0.19.0
 
 - **Central, integração sem teste de conexão (MON-11, nandobfer/monnalisa#20):** novo estado neutro `untested`

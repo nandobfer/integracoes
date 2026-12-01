@@ -1,7 +1,12 @@
 import { defineLibraryIntegration, type IntegrationDefinition } from "../../core/definition"
+import { INVITE_CARDS, INVITE_FIELDS, type InviteValues } from "./invite-shared"
 import { PASSWORD_RESET_CARDS, PASSWORD_RESET_FIELDS, type PasswordResetValues } from "./password-reset-shared"
+import { SIGNUP_EMAIL_CARDS, SIGNUP_EMAIL_FIELDS, type SignupEmailValues } from "./signup-email-shared"
 
+export * from "./email-layout"
+export * from "./invite-shared"
 export * from "./password-reset-shared"
+export * from "./signup-email-shared"
 
 /**
  * Integração "Autenticação" (subpath `/auth`) — parte PURA: a definição (métodos de entrada, credenciais OAuth do Google,
@@ -22,6 +27,8 @@ export const AUTH_TABS = [
     { id: "geral", label: "Geral" },
     { id: "google", label: "Google" },
     { id: "recuperacao", label: "Esqueci minha senha" },
+    { id: "convite", label: "Convite por e-mail" },
+    { id: "confirmacao", label: "Confirmação de cadastro" },
 ] as const
 export type AuthTab = (typeof AUTH_TABS)[number]["id"]
 
@@ -30,9 +37,11 @@ export const AUTH_TAB_FIELDS: Readonly<Record<AuthTab, readonly string[]>> = {
     geral: ["emailPasswordEnabled", "googleEnabled", "sessionMaxAgeDays", "sessionUpdateAgeDays"],
     google: ["clientId", "clientSecret"],
     recuperacao: Object.values(PASSWORD_RESET_CARDS).flat(),
+    convite: Object.values(INVITE_CARDS).flat(),
+    confirmacao: Object.values(SIGNUP_EMAIL_CARDS).flat(),
 }
 
-export interface AuthValues extends Partial<PasswordResetValues> {
+export interface AuthValues extends Partial<PasswordResetValues>, Partial<InviteValues>, Partial<SignupEmailValues> {
     emailPasswordEnabled: boolean
     googleEnabled: boolean
     clientId?: string
@@ -55,7 +64,7 @@ export function authIntegration(overrides: Partial<Omit<IntegrationDefinition, "
     return defineLibraryIntegration({
         id: AUTH_INTEGRATION_ID,
         name: "Autenticação",
-        description: "Métodos de entrada (e-mail e senha, conta Google), credenciais OAuth do Google, duração da sessão e recuperação de senha",
+        description: "Métodos de entrada (e-mail e senha, conta Google), credenciais OAuth do Google, duração da sessão, recuperação de senha, convite por e-mail e confirmação de cadastro",
         streamsDebugOverPusher: true,
         publicFields: [
             {
@@ -102,6 +111,8 @@ export function authIntegration(overrides: Partial<Omit<IntegrationDefinition, "
                 required: true,
             },
             ...PASSWORD_RESET_FIELDS,
+            ...INVITE_FIELDS,
+            ...SIGNUP_EMAIL_FIELDS,
         ],
         secretFields: [{ key: "clientSecret", label: "Client secret", env: ["GOOGLE_CLIENT_SECRET"] }],
         ...overrides,

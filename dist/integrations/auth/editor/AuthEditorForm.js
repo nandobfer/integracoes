@@ -1,7 +1,7 @@
 "use client";
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import { motion } from "framer-motion";
-import { KeyRound, Settings2, ShieldQuestion } from "lucide-react";
+import { KeyRound, MailCheck, MailPlus, Settings2, ShieldQuestion } from "lucide-react";
 import { ApiDocsCard } from "../../../react/central/detail/ApiDocsCard.js";
 import { DetailActions } from "../../../react/central/detail/DetailActions.js";
 import { DetailHeader } from "../../../react/central/detail/DetailHeader.js";
@@ -11,10 +11,11 @@ import { IntegrationTabs } from "../../../react/central/tabs/IntegrationTabs.js"
 import { useIntegrationTab } from "../../../react/central/tabs/useIntegrationTab.js";
 import { useTargetProps } from "../../../react/provider.js";
 import { AUTH_TAB_FIELDS, AUTH_TABS } from "../index.js";
+import { InviteTab, SignupEmailTab } from "./AuthEmailTabs.js";
 import { AuthMethodsCard } from "./AuthMethodsCard.js";
 import { GoogleTab } from "./GoogleTab.js";
 import { PasswordResetTab } from "./PasswordResetTab.js";
-const ICONS = { geral: Settings2, google: KeyRound, recuperacao: ShieldQuestion };
+const ICONS = { geral: Settings2, google: KeyRound, recuperacao: ShieldQuestion, convite: MailPlus, confirmacao: MailCheck };
 const TABS = AUTH_TABS.map((tab) => ({ ...tab, icon: ICONS[tab.id] }));
 const TAB_IDS = AUTH_TABS.map((tab) => tab.id);
 const SESSION_KEYS = new Set(["sessionMaxAgeDays", "sessionUpdateAgeDays"]);
@@ -28,7 +29,8 @@ function GeneralTab(props) {
 }
 /**
  * Editor da Autenticação em abas: Geral (provedores de entrada e sessão), Google (credenciais OAuth e redirecionamento)
- * e Esqueci minha senha (toda a configuração da recuperação). Um único rascunho, salvo pelo rodapé de cada aba; trocar
+ * Esqueci minha senha (toda a configuração da recuperação), Convite por e-mail e Confirmação de cadastro (e-mails com
+ * pré-visualização na marca do Tema). Um único rascunho, salvo pelo rodapé de cada aba; trocar
  * de aba com alterações não salvas pede descarte.
  */
 export function AuthEditorForm(props) {
@@ -38,5 +40,5 @@ export function AuthEditorForm(props) {
                         event.preventDefault();
                         if (dirty && !readOnly)
                             void onSave();
-                    }, children: [tab === "geral" && _jsx(GeneralTab, { ...props, onOpenGoogle: () => requestTab("google") }), tab === "google" && _jsx(GoogleTab, { ...props }), tab === "recuperacao" && _jsx(PasswordResetTab, { ...props }), !readOnly && _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] }) })] }, "form"));
+                    }, children: [tab === "geral" && _jsx(GeneralTab, { ...props, onOpenGoogle: () => requestTab("google") }), tab === "google" && _jsx(GoogleTab, { ...props }), tab === "recuperacao" && _jsx(PasswordResetTab, { ...props }), tab === "convite" && _jsx(InviteTab, { ...props }), tab === "confirmacao" && _jsx(SignupEmailTab, { ...props }), !readOnly && _jsx(DetailActions, { dirty: dirty, pending: pending, onUndo: onUndo })] }) })] }, "form"));
 }

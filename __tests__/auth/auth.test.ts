@@ -39,8 +39,8 @@ describe('definição', () => {
     expect(def.secretFields.map((field) => field.key)).toEqual(['clientSecret'])
   })
 
-  it('três abas, e cada campo da definição fica em exatamente uma', () => {
-    expect(AUTH_TABS.map((tab) => tab.label)).toEqual(['Geral', 'Google', 'Esqueci minha senha'])
+  it('cinco abas, e cada campo da definição fica em exatamente uma', () => {
+    expect(AUTH_TABS.map((tab) => tab.label)).toEqual(['Geral', 'Google', 'Esqueci minha senha', 'Convite por e-mail', 'Confirmação de cadastro'])
     const def = authIntegration()
     const keys = [...def.publicFields, ...def.secretFields].map((field) => field.key).sort()
     const placed = Object.values(AUTH_TAB_FIELDS).flat()

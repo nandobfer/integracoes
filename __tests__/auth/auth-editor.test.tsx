@@ -23,7 +23,14 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 
 const def = authIntegration()
 const smtp = { configured: true }
-const api = { get: vi.fn(async () => ({ data: { success: true, data: smtp } })), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as IntegrationsHttpClient
+const emails = { inviteConfigured: true, signupEmailConfigured: true, brand: { appName: "Acme", primaryColor: "#603e4b", logoUrl: null as string | null } }
+const api = {
+    get: vi.fn(async (url: string) => ({ data: { success: true, data: url.includes("auth/emails/status") ? { smtpConfigured: smtp.configured, ...emails } : smtp } })),
+    post: vi.fn(),
+    patch: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+} as unknown as IntegrationsHttpClient
 
 const detail = (publicValues: Record<string, unknown> = {}, secretConfigured = true): IntegrationDetailDto => ({
     id: "auth",
@@ -65,13 +72,15 @@ const switchOf = (name: string) => screen.getByRole("checkbox", { name }) as HTM
 beforeEach(() => {
     vi.clearAllMocks()
     smtp.configured = true
+    emails.inviteConfigured = true
+    emails.signupEmailConfigured = true
     window.history.replaceState(null, "", "/admin/integracoes/auth")
 })
 
 describe("AuthEditorForm", () => {
-    it("três abas; a Geral mostra só os provedores (interruptores, sem badge) e a sessão", () => {
+    it("cinco abas; a Geral mostra só os provedores (interruptores, sem badge) e a sessão", () => {
         const { container } = renderEditor()
-        expect(screen.getAllByRole("tab").map((item) => item.textContent)).toEqual(["Geral", "Google", "Esqueci minha senha"])
+        expect(screen.getAllByRole("tab").map((item) => item.textContent)).toEqual(["Geral", "Google", "Esqueci minha senha", "Convite por e-mail", "Confirmação de cadastro"])
         expect(switchOf("E-mail e senha").checked).toBe(true)
         expect(switchOf("Google").checked).toBe(true)
         expect(screen.queryByText("Ativo")).toBeNull()
@@ -119,6 +128,48 @@ describe("AuthEditorForm", () => {
         const notice = await screen.findByTestId("password-reset-unavailable")
         expect(notice.textContent).toContain("SMTP não tem host")
         expect(within(notice).getByRole("link", { name: "Abrir a integração SMTP" }).getAttribute("href")).toBe("/admin/integracoes/smtp")
+    })
+
+    it("Convite por e-mail: cards, pré-visualização com a marca e o rascunho do assunto", async () => {
+        const { container } = renderEditor()
+        fireEvent.click(tab("Convite por e-mail"))
+        await waitFor(() => expect(screen.getByTestId("invite-card-convite")).toBeTruthy())
+        expect(within(screen.getByTestId("invite-card-convite")).getByLabelText(/Validade do convite/)).toBeTruthy()
+        expect(within(screen.getByTestId("invite-card-email")).getByLabelText(/Texto do botão/)).toBeTruthy()
+        expect(within(screen.getByTestId("invite-card-textos")).getByLabelText(/Mensagem de convite inválido/)).toBeTruthy()
+        expect(container.querySelector('[data-guide="auth.convite"]')).toBeTruthy()
+        await waitFor(() => expect(screen.getByTestId("invite-preview-subject").textContent).toBe("Você foi convidado para Acme"))
+        const frame = within(screen.getByTestId("invite-preview")).getByTitle("Pré-visualização do convite")
+        expect(frame.getAttribute("sandbox")).toBe("")
+        expect(frame.getAttribute("srcdoc")).toContain("#603e4b")
+        fireEvent.change(within(screen.getByTestId("invite-card-email")).getByLabelText(/Assunto do e-mail/), { target: { value: "Bem-vindo, {{nome}}" } })
+        expect(screen.getByTestId("invite-preview-subject").textContent).toBe("Bem-vindo, Maria Silva")
+        expect(screen.queryByTestId("invite-unavailable")).toBeNull()
+    })
+
+    it("Convite: SMTP sem host ou app que não liga o convite mostram o motivo em texto", async () => {
+        smtp.configured = false
+        const first = renderEditor()
+        fireEvent.click(tab("Convite por e-mail"))
+        const notice = await screen.findByTestId("invite-unavailable")
+        expect(notice.textContent).toContain("SMTP não tem host")
+        expect(within(notice).getByRole("link", { name: "Abrir a integração SMTP" })).toBeTruthy()
+        first.unmount()
+
+        smtp.configured = true
+        emails.inviteConfigured = false
+        renderEditor()
+        fireEvent.click(tab("Convite por e-mail"))
+        expect((await screen.findByTestId("invite-unavailable")).textContent).toContain("Este app não liga este e-mail")
+    })
+
+    it("Confirmação de cadastro: cards e pré-visualização", async () => {
+        renderEditor()
+        fireEvent.click(tab("Confirmação de cadastro"))
+        await waitFor(() => expect(screen.getByTestId("signup-email-card-confirmacao")).toBeTruthy())
+        expect(within(screen.getByTestId("signup-email-card-email")).getByLabelText(/Corpo do e-mail/)).toBeTruthy()
+        await waitFor(() => expect(screen.getByTestId("signup-email-preview-subject").textContent).toBe("Seu cadastro em Acme está confirmado"))
+        expect(screen.queryByTestId("signup-email-unavailable")).toBeNull()
     })
 
     it("trocar de aba com alterações não salvas pede descarte", async () => {

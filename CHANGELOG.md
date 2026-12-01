@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0
+## 0.21.0
 
 - **Central, card "Documentação da API" (MON-12, nandobfer/monnalisa#25):** campo opcional `apiDocs` na
   `IntegrationDefinition`; com `false`, `hasApiDocs` esconde o card (URL do Swagger e botão Explorar) em todos os

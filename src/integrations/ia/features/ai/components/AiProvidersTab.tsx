@@ -55,7 +55,7 @@ export function AiProvidersTab() {
                         {providers.map((provider) => (
                             <motion.li key={provider.id} variants={{ hidden: { opacity: 0, y: 6 }, visible: { opacity: 1, y: 0 } }} transition={{ duration: 0.2 }} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
                                 <IntegrationStatusDot health={provider.health} />
-                                <Link href={registry.path(provider.id)} className="group flex min-w-0 flex-1 items-center gap-3">
+                                <Link href={provider.path || registry.path(provider.id)} className="group flex min-w-0 flex-1 items-center gap-3">
                                     <span className="min-w-0 flex-1">
                                         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                                             <span className="min-w-0 truncate">{provider.name}</span>

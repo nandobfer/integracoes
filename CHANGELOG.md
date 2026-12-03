@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.1
+
+- **Provedores de IA, link do provedor customizado (OPE-250, nandobfer/opex#486):** a linha de cada provedor em
+  "Provedores de IA" (`AiProvidersTab`) passa a usar o `path` que o servidor manda na lista (`integration.path`, do
+  registro ativo, com os filhos dinâmicos), com o registro do app só como reserva, como a `IntegrationList`. O
+  registro do navegador não conhece os provedores customizados (`ai_custom_<slug>`): o link saía
+  `/<base>/ai_custom_<slug>` e abria a 404, em vez de `/<base>/provedores-ia/custom-<slug>`.
+
 ## 0.24.0
 
 - **Landing Page, altura do editor (MON-15, nandobfer/monnalisa#31):** o editor (e o carregando) ocupa exatamente a

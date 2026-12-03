@@ -47,11 +47,21 @@ const exemploDetail = {
 
 const PlugIcon = (props: { className?: string }) => <svg data-testid="icon-plug" {...props} />
 
+/** Provedores criados em tempo de execução (filhos dinâmicos do hub `ai`, fora do registro do app), como os customizados de IA. */
+const dynamicDefinitions = [
+    defineIntegration({ ...base, id: "ai_custom_a", kind: "ai-custom-provider", name: "Provedor A", description: "Em https://a.exemplo/v1", parent: "ai", path: "ia/custom-a" }),
+    defineIntegration({ ...base, id: "ai_custom_b", kind: "ai-custom-provider", name: "Provedor B", description: "Em https://b.exemplo/v1", parent: "ai", path: "ia/custom-b" }),
+]
+const dynamicItems = dynamicDefinitions.map((def) => item(def.id, def.name, `/integracoes/${def.path}`, { parent: "ai", kind: def.kind }))
+const dynamicDetail = (def: (typeof dynamicDefinitions)[number]) => ({ ...exemploDetail, id: def.id, name: def.name, description: def.description, definition: def })
+
 function renderCentral(slug: string[], clients = [] as ReturnType<typeof defineIntegrationClient>[], extra: Partial<Parameters<typeof IntegrationsProvider>[0]> = {}) {
-    const list = [item("ai", "Inteligência Artificial", "/integracoes/ia"), item("ai_gemini", "Gemini", "/integracoes/ia/gemini", { parent: "ai" }), item("exemplo", "Exemplo", "/integracoes/exemplo", { configured: false, source: "app", icon: "plug" }), item("ai_logo", "Com logo", "/integracoes/ai_logo", { icon: "https://exemplo.com/logo.svg" })]
+    const list = [item("ai", "Inteligência Artificial", "/integracoes/ia"), item("ai_gemini", "Gemini", "/integracoes/ia/gemini", { parent: "ai" }), item("exemplo", "Exemplo", "/integracoes/exemplo", { configured: false, source: "app", icon: "plug" }), item("ai_logo", "Com logo", "/integracoes/ai_logo", { icon: "https://exemplo.com/logo.svg" }), ...dynamicItems]
     const get = vi.fn(async (url: string) => {
         if (url === "/integrations") return { data: { success: true, data: list } }
         if (url === "/integrations/exemplo") return { data: { success: true, data: exemploDetail } }
+        const dynamic = dynamicDefinitions.find((def) => url === `/integrations/${def.id}`)
+        if (dynamic) return { data: { success: true, data: dynamicDetail(dynamic) } }
         return { data: { success: true, data: [] } }
     })
     const api = { get, post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as IntegrationsHttpClient
@@ -140,5 +150,30 @@ describe("IntegrationsCentral", () => {
         renderCentral(["exemplo", "avancado"], [defineIntegrationClient({ id: "exemplo", editor: Editor })], { tabRoute })
         expect(await screen.findByText("Aba avancado")).toBeTruthy()
         expect(requests.at(-1)?.basePath).toBe("/integracoes/exemplo")
+    })
+})
+
+/**
+ * OPE-250: a página de um provedor criado em tempo de execução (`ia/custom-<slug>`) é resolvida pela lista do servidor,
+ * já que o registro do app não o conhece: cada caminho abre o provedor certo, e um slug inexistente continua não encontrado.
+ */
+describe("IntegrationsCentral: integrações criadas em tempo de execução (OPE-250)", () => {
+    it.each([
+        ["custom-a", "Provedor A"],
+        ["custom-b", "Provedor B"],
+    ])("/integracoes/ia/%s abre a página de %s", async (segment, name) => {
+        renderCentral(["ia", segment])
+        expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain(name)
+    })
+
+    it("com o roteador de abas, a aba no caminho (`custom-a/modelos`) abre o provedor dela", async () => {
+        const tabRoute = <T extends string>(request: { tabs: readonly T[]; fallback: T }) => ({ tab: request.fallback, requestTab: vi.fn(), pendingTab: null, confirmDiscard: vi.fn(), cancelDiscard: vi.fn() })
+        renderCentral(["ia", "custom-a", "modelos"], [], { tabRoute })
+        expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Provedor A")
+    })
+
+    it("slug inexistente mostra o aviso de não encontrada depois de a lista carregar", async () => {
+        renderCentral(["ia", "custom-inexistente"])
+        expect(await screen.findByText(/Integração não encontrada/)).toBeTruthy()
     })
 })

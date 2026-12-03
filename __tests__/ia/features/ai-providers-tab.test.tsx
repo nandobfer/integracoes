@@ -27,12 +27,12 @@ const provider = (id: string, name: string, configured: boolean): IntegrationLis
     health: { status: configured ? "ok" : "unknown" } as IntegrationListItemDto["health"],
 })
 
-function setup(get: (url: string) => Promise<unknown>) {
+function setup(get: (url: string) => Promise<unknown>, registry = createIntegrationRegistry({ integrations: [] })) {
     const api = { get: vi.fn(get), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as IntegrationsHttpClient
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     return render(
         <QueryClientProvider client={client}>
-            <IntegrationsProvider registry={createIntegrationRegistry({ integrations: [] })} api={api}>
+            <IntegrationsProvider registry={registry} api={api}>
                 <AiProvidersTab />
             </IntegrationsProvider>
         </QueryClientProvider>,
@@ -90,5 +90,40 @@ describe("AiProvidersTab no celular (ZC-77)", () => {
         })
         expect(await screen.findByText("Não foi possível carregar os provedores")).toBeTruthy()
         expect(screen.getByRole("button", { name: "Adicionar provedor customizado" })).toBeTruthy()
+    })
+})
+
+const custom = (slug: string, name: string): IntegrationListItemDto => ({
+    ...provider(`ai_custom_${slug}`, name, true),
+    kind: "ai-custom-provider",
+    path: `/integracoes/provedores-ia/custom-${slug}`,
+})
+
+const linkOf = async (name: string) => within((await screen.findByText(name)).closest("li")!).getByRole("link").getAttribute("href")
+
+/**
+ * OPE-250: o registro do navegador é o fixo do app e não conhece os provedores customizados (`ai_custom_<slug>`, filhos
+ * dinâmicos do servidor). O link de cada linha vem do `path` calculado pelo servidor; montado pelo registro, saía
+ * `/integracoes/ai_custom_<slug>` e abria a 404.
+ */
+describe("AiProvidersTab: link da página de cada provedor (OPE-250)", () => {
+    it("provedor customizado abre /integracoes/provedores-ia/custom-<slug>, não /integracoes/ai_custom_<slug>", async () => {
+        setup(listing([custom("groq", "Groq")]))
+        expect(await linkOf("Groq")).toBe("/integracoes/provedores-ia/custom-groq")
+    })
+
+    it("com mais de um customizado, cada linha aponta para o próprio provedor", async () => {
+        setup(listing([custom("groq", "Groq"), custom("groq-2", "Groq 2")]))
+        expect(await linkOf("Groq")).toBe("/integracoes/provedores-ia/custom-groq")
+        expect(await linkOf("Groq 2")).toBe("/integracoes/provedores-ia/custom-groq-2")
+    })
+
+    it("provedor fixo segue com o caminho dele; sem `path` no item, o registro é a reserva", async () => {
+        const registry = createIntegrationRegistry({
+            integrations: ["gemini", "openai"].map((slug) => ({ id: `ai_${slug}`, name: slug, description: "", parent: AI_PROVIDERS_HUB_ID, path: `provedores-ia/${slug}`, streamsDebugOverPusher: true, publicFields: [], secretFields: [] })),
+        })
+        setup(listing([{ ...provider("ai_gemini", "Gemini", true), path: "/integracoes/provedores-ia/gemini" }, { ...provider("ai_openai", "OpenAI", true), path: "" }]), registry)
+        expect(await linkOf("Gemini")).toBe("/integracoes/provedores-ia/gemini")
+        expect(await linkOf("OpenAI")).toBe("/integracoes/provedores-ia/openai")
     })
 })

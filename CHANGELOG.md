@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.2
+
+- **Seletor de provedor, nome do provedor customizado (OPE-250, nandobfer/opex#486):** o `AiProviderTabs` passa a rotular
+  cada provedor pelo nome da situação recebida (`providers[].name`, que já traz o nome cadastrado do customizado), com o
+  catálogo (`getAiProvider`) só como reserva. No navegador, o catálogo só conhece o nome de um `custom-<slug>` depois de a
+  lista de customizados ser lida (tela de Provedores de IA); nas abas dos agentes, abertas direto, o seletor mostrava o slug.
+
 ## 0.24.1
 
 - **Provedores de IA, link do provedor customizado (OPE-250, nandobfer/opex#486):** a linha de cada provedor em

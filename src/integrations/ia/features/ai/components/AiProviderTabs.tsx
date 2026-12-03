@@ -44,8 +44,11 @@ export function AiProviderTabs({ id, providers, allowed, value, onChange, extraO
     const options: OptionTabsOption<string>[] = [
         ...extra("start"),
         ...allowed.map((providerId) => {
-            const connected = providers.find((item) => item.id === providerId)?.connected === true
-            const name = getAiProvider(providerId).name
+            const status = providers.find((item) => item.id === providerId)
+            const connected = status?.connected === true
+            // O nome cadastrado do customizado vem na situação: no navegador, `getAiProvider` só o conhece depois de a lista de
+            // customizados ser lida (senão mostraria o slug).
+            const name = status?.name || getAiProvider(providerId).name
             return { value: providerId, label: name, disabled: !connected, title: connected ? undefined : `${name}: não conectado` }
         }),
         ...extra("end"),

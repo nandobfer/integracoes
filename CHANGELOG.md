@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.0
+
+- **Provedor customizado, corpo da requisição (OPE-251, nandobfer/opex#490):** o diálogo ganha a seção "Corpo da
+  requisição", com **parâmetros extras** (objeto JSON de até 8 KB mesclado no corpo de toda geração; chaves do SDK
+  recusadas) e o **identificador do usuário final** (`endUserId: { enabled, field }`, padrão `safety_identifier`), sempre
+  enviado como SHA-256 em hex. O app decide quem é o usuário final: `endUser` em `streamAi`/`prepareModel`, o gancho
+  `configureIaServer({ endUserId })` ou, sem os dois, o id de reserva do provedor (UUID gravado no cadastro). Cadastro
+  aditivo em `ai_custom_providers` (`extraBodyJson`, `endUserId`, `fallbackEndUserId`); a auditoria registra só se há
+  extras e o nome do campo. Desligado e sem extras, nada muda. Ver `docs/ia-provedores-e-agentes.md`.
+
 ## 0.24.2
 
 - **Seletor de provedor, nome do provedor customizado (OPE-250, nandobfer/opex#486):** o `AiProviderTabs` passa a rotular

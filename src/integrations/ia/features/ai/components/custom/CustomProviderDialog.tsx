@@ -9,24 +9,26 @@ import { Button } from "../../../../../../react/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../../../../react/ui/dialog"
 import { Field } from "../../../../../../react/ui/field"
 import { Input } from "../../../../../../react/ui/input"
-import { createAiCustomProviderSchema, type AiCustomProviderDto } from "../../../../custom/pure"
+import { customProviderFormSchema, DEFAULT_AI_CUSTOM_END_USER_ID, parseExtraBodyText, type AiCustomProviderDto } from "../../../../custom/pure"
 import { useCreateAiCustomProvider, useUpdateAiCustomProvider } from "../../hooks/useAiCustomProviders"
+import { CustomProviderRequestFields, type CustomProviderFormValues } from "./CustomProviderRequestFields"
 
-interface FormModel {
-    id: string
-    label?: string
-    inputUsdPerM?: number
-    outputUsdPerM?: number
-}
+type FormValues = CustomProviderFormValues
 
-interface FormValues {
-    name: string
-    baseUrl: string
-    manualModels: FormModel[]
+const EMPTY: FormValues = { name: "", baseUrl: "", manualModels: [], endUserId: { ...DEFAULT_AI_CUSTOM_END_USER_ID }, extraBodyText: "" }
+
+function valuesOf(target: AiCustomProviderDto): FormValues {
+    return {
+        name: target.name,
+        baseUrl: target.baseUrl,
+        manualModels: target.manualModels.map((model) => ({ ...model })),
+        endUserId: { ...target.endUserId },
+        extraBodyText: target.extraBody ? JSON.stringify(target.extraBody, null, 2) : "",
+    }
 }
 
 interface CustomProviderDialogProps {
-    /** `null` = novo provedor; um provedor = editar nome, URL e modelos manuais. */
+    /** `null` = novo provedor; um provedor = editar nome, URL, modelos manuais e o corpo da requisição. */
     target: AiCustomProviderDto | null
     open: boolean
     onOpenChange: (open: boolean) => void
@@ -37,7 +39,8 @@ const price = (value: unknown) => (value === "" || value === null || value === u
 /**
  * Adicionar ou editar um provedor customizado OpenAI compatible: nome, URL base (com `/v1` quando o
  * servidor usa) e modelos cadastrados à mão (para servidores sem `GET /models`), cada um com preço
- * opcional em US$ por 1M de tokens. Sem `<form>`: o diálogo é filho do formulário da página.
+ * opcional em US$ por 1M de tokens, e o corpo da requisição (identificador do usuário final e parâmetros extras). Sem
+ * `<form>`: o diálogo é filho do formulário da página.
  */
 export function CustomProviderDialog({ target, open, onOpenChange }: CustomProviderDialogProps) {
     const editing = target !== null
@@ -45,23 +48,27 @@ export function CustomProviderDialog({ target, open, onOpenChange }: CustomProvi
     const update = useUpdateAiCustomProvider(target?.slug ?? "")
     const pending = create.isPending || update.isPending
     const form = useForm<FormValues>({
-        resolver: zodResolver(createAiCustomProviderSchema) as unknown as Resolver<FormValues>,
+        resolver: zodResolver(customProviderFormSchema) as unknown as Resolver<FormValues>,
         mode: "onChange",
-        defaultValues: { name: "", baseUrl: "", manualModels: [] },
+        defaultValues: EMPTY,
     })
     const models = useFieldArray({ control: form.control, name: "manualModels" })
     const { errors } = form.formState
 
     useEffect(() => {
         if (!open) return
-        form.reset(target ? { name: target.name, baseUrl: target.baseUrl, manualModels: target.manualModels.map((model) => ({ ...model })) } : { name: "", baseUrl: "", manualModels: [] })
+        form.reset(target ? valuesOf(target) : EMPTY)
     }, [open, target, form])
 
     const submit = form.handleSubmit(async (values) => {
+        // O schema do formulário já validou o texto; aqui ele só vira o objeto da API.
+        const extra = parseExtraBodyText(values.extraBodyText)
         const input = {
             name: values.name,
             baseUrl: values.baseUrl,
             manualModels: values.manualModels.map((model) => ({ id: model.id, ...(model.label ? { label: model.label } : {}), inputUsdPerM: price(model.inputUsdPerM), outputUsdPerM: price(model.outputUsdPerM) })),
+            endUserId: values.endUserId,
+            extraBody: extra.ok ? extra.value : null,
         }
         const done = editing ? await update.mutateAsync(input).then(() => true, () => false) : await create.mutateAsync(input).then(() => true, () => false)
         if (done) onOpenChange(false)
@@ -136,6 +143,7 @@ export function CustomProviderDialog({ target, open, onOpenChange }: CustomProvi
                         </ul>
                         {models.fields.length === 0 && <p className="text-xs text-muted-foreground">Nenhum modelo manual: valem os modelos de /models.</p>}
                     </div>
+                    <CustomProviderRequestFields control={form.control} register={form.register} errors={errors} />
                 </div>
                 <DialogFooter>
                     <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>

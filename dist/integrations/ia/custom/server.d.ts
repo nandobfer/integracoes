@@ -23,8 +23,17 @@ export declare function updateCustomProvider(slug: string, raw: unknown, actorId
 export declare function deleteCustomProvider(slug: string, actorId: string): Promise<void>;
 /** Modelos do provedor: os do endpoint mais os manuais (o manual vence pelo rótulo). */
 export declare function listCustomModels(providerId: AiCustomProviderId, signal?: AbortSignal, key?: AiProviderKey): Promise<AiModelDto[]>;
-/** Modelo da AI SDK (Chat Completions) com o rodízio das chaves em uso, ou sem autenticação. */
-export declare function createCustomModel(providerId: AiCustomProviderId, modelId: string): Promise<{
+export interface CustomModelOptions {
+    /** Usuário final da chamada informado pelo app (id cru); vence o gancho `endUserId`. */
+    endUser?: string | null;
+    /** Origem da geração (feature), repassada ao gancho. */
+    origin?: string | null;
+}
+/**
+ * Modelo da AI SDK (Chat Completions) com o rodízio das chaves em uso, ou sem autenticação. Com parâmetros extras ou o
+ * identificador do usuário final ligados, o corpo de toda geração passa por `mergeCustomRequestBody` (OPE-251).
+ */
+export declare function createCustomModel(providerId: AiCustomProviderId, modelId: string, options?: CustomModelOptions): Promise<{
     model: LanguageModel;
     currentKeyId: () => string | null;
 }>;

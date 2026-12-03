@@ -15,6 +15,16 @@ export interface IaServerHooks {
      * a confirmação da exclusão lista esses usos (OPE-230, D4). Sem o gancho, a lista vem vazia.
      */
     customProviderUsages?(providerId: `custom-${string}`): Promise<AiCustomProviderUsage[]>;
+    /**
+     * Usuário final das gerações de um provedor customizado com o identificador ligado (OPE-251): devolve o id **cru** e
+     * estável (por instância, empresa, cliente ou usuário, à escolha do app); a biblioteca envia só o SHA-256 dele. O
+     * `endUser` da chamada (`streamAi`/`prepareModel`) vence o gancho; sem os dois (ou `null`), vale o id de reserva do
+     * provedor, gravado no cadastro. Um erro aqui falha a geração com mensagem genérica, sem o valor.
+     */
+    endUserId?(context: {
+        providerId: `custom-${string}`;
+        origin: string | null;
+    }): string | null | Promise<string | null>;
 }
 export declare function configureIaServer(next: IaServerHooks): void;
 export declare function iaServerHooks(): IaServerHooks;

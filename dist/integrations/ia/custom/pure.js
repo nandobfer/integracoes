@@ -15,6 +15,66 @@ export const AI_CUSTOM_PROVIDERS_UPDATED_EVENT = "ai-custom-providers-updated";
 export const AI_CUSTOM_PROVIDER_AUDIT_ENTITY = "ProvedorIACustomizado";
 export const AI_CUSTOM_NAME_MAX = 60;
 export const AI_CUSTOM_MODELS_MAX = 100;
+export const AI_CUSTOM_END_USER_FIELD_DEFAULT = "safety_identifier";
+export const AI_CUSTOM_EXTRA_BODY_MAX_BYTES = 8 * 1024;
+/** Chaves do corpo que os parâmetros extras não podem trazer (o SDK é quem monta). */
+export const AI_CUSTOM_RESERVED_BODY_KEYS = ["model", "messages", "stream", "stream_options", "tools", "tool_choice"];
+export const AI_CUSTOM_END_USER_FIELD_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+export const DEFAULT_AI_CUSTOM_END_USER_ID = { enabled: false, field: AI_CUSTOM_END_USER_FIELD_DEFAULT };
+const isPlainObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+/**
+ * Valida e normaliza os parâmetros extras: objeto JSON (sem array nem valor solto), até 8 KB serializado; `{}` e
+ * vazio viram `null`. Devolve a mensagem pt-BR do problema.
+ */
+export function normalizeExtraBody(value) {
+    if (value === null || value === undefined)
+        return { ok: true, value: null };
+    if (!isPlainObject(value))
+        return { ok: false, message: 'Os parâmetros extras precisam ser um objeto JSON (ex.: { "metadata": { "app": "x" } })' };
+    const json = JSON.stringify(value);
+    if (new TextEncoder().encode(json).length > AI_CUSTOM_EXTRA_BODY_MAX_BYTES)
+        return { ok: false, message: `Os parâmetros extras passam de ${AI_CUSTOM_EXTRA_BODY_MAX_BYTES / 1024} KB` };
+    const parsed = JSON.parse(json);
+    return { ok: true, value: Object.keys(parsed).length ? parsed : null };
+}
+/** Texto do campo JSON do formulário → parâmetros extras (vazio = nenhum). */
+export function parseExtraBodyText(text) {
+    if (!text.trim())
+        return { ok: true, value: null };
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    }
+    catch {
+        return { ok: false, message: "JSON inválido: confira aspas, vírgulas e chaves" };
+    }
+    return normalizeExtraBody(parsed);
+}
+/** Chave dos parâmetros extras que conflita com o corpo do SDK ou com o campo do identificador; `null` sem conflito. */
+export function extraBodyConflict(extraBody, endUserId) {
+    if (!extraBody)
+        return null;
+    for (const key of Object.keys(extraBody)) {
+        if (AI_CUSTOM_RESERVED_BODY_KEYS.includes(key))
+            return `Os parâmetros extras não podem trazer “${key}”: esse campo é montado pela geração`;
+        if (endUserId?.enabled && key === endUserId.field)
+            return `Os parâmetros extras não podem trazer “${key}”: é o campo do identificador do usuário final`;
+    }
+    return null;
+}
+/**
+ * Corpo final de uma geração: os parâmetros extras, por cima os campos do SDK com valor definido (um `undefined` do
+ * SDK não apaga um extra) e, por último, o identificador do usuário final (já em hash).
+ */
+export function mergeCustomRequestBody(args, options) {
+    const body = { ...(options.extraBody ?? {}) };
+    for (const [key, value] of Object.entries(args))
+        if (value !== undefined)
+            body[key] = value;
+    if (options.identifier)
+        body[options.identifier.field] = options.identifier.value;
+    return body;
+}
 const price = z
     .number({ message: "Informe um número" })
     .min(0, "O preço não pode ser negativo")
@@ -52,8 +112,47 @@ const manualModels = z
         seen.add(model.id);
     });
 });
-export const createAiCustomProviderSchema = z.object({ name, baseUrl, manualModels: manualModels.default([]) });
-export const updateAiCustomProviderSchema = z.object({ name: name.optional(), baseUrl: baseUrl.optional(), manualModels: manualModels.optional() });
+const extraBody = z.unknown().transform((value, ctx) => {
+    const result = normalizeExtraBody(value);
+    if (!result.ok) {
+        ctx.addIssue({ code: "custom", message: result.message });
+        return z.NEVER;
+    }
+    return result.value;
+});
+export const aiCustomEndUserIdSchema = z.object({
+    enabled: z.boolean(),
+    field: z
+        .string()
+        .trim()
+        .regex(AI_CUSTOM_END_USER_FIELD_PATTERN, "Use letras, números e _ (até 64 caracteres), começando por letra ou _")
+        .default(AI_CUSTOM_END_USER_FIELD_DEFAULT),
+});
+function checkBodyConflict(data, ctx) {
+    const conflict = extraBodyConflict(data.extraBody, data.endUserId);
+    if (conflict)
+        ctx.addIssue({ code: "custom", path: ["extraBody"], message: conflict });
+}
+export const createAiCustomProviderSchema = z
+    .object({ name, baseUrl, manualModels: manualModels.default([]), extraBody: extraBody.optional(), endUserId: aiCustomEndUserIdSchema.optional() })
+    .superRefine(checkBodyConflict);
+/** Na edição parcial, o conflito com o campo do identificador gravado é conferido de novo no servidor. */
+export const updateAiCustomProviderSchema = z
+    .object({ name: name.optional(), baseUrl: baseUrl.optional(), manualModels: manualModels.optional(), extraBody: extraBody.optional(), endUserId: aiCustomEndUserIdSchema.optional() })
+    .superRefine(checkBodyConflict);
+/** Formulário do diálogo: o JSON entra como texto (`extraBodyText`) e vira o `extraBody` do mesmo schema da API. */
+export const customProviderFormSchema = z
+    .object({ name, baseUrl, manualModels: manualModels.default([]), endUserId: aiCustomEndUserIdSchema, extraBodyText: z.string() })
+    .superRefine((data, ctx) => {
+    const parsed = parseExtraBodyText(data.extraBodyText);
+    if (!parsed.ok) {
+        ctx.addIssue({ code: "custom", path: ["extraBodyText"], message: parsed.message });
+        return;
+    }
+    const conflict = extraBodyConflict(parsed.value, data.endUserId);
+    if (conflict)
+        ctx.addIssue({ code: "custom", path: ["extraBodyText"], message: conflict });
+});
 /** Slug a partir do nome: minúsculas sem acento, só letras, números e hífen (até 40). */
 export function slugifyCustomProviderName(value) {
     const slug = value

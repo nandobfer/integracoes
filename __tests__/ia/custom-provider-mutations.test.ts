@@ -16,6 +16,13 @@ vi.mock("../../src/integrations/ia/custom/model", () => {
         AiCustomProvider: {
             find: () => ({ lean: async () => store.docs.map((doc) => ({ slug: doc.slug })), sort: () => ({ lean: async () => [...store.docs] }) }),
             findOne: ({ slug }: { slug: string }) => ({ lean: async () => store.docs.find((doc) => doc.slug === slug) ?? null }),
+            findOneAndUpdate: ({ slug }: { slug: string }, update: { $set: Record<string, unknown> }) => ({
+                lean: async () => {
+                    const doc = store.docs.find((item) => item.slug === slug)
+                    if (doc) Object.assign(doc, update.$set, { updatedAt: new Date() })
+                    return doc ?? null
+                },
+            }),
             deleteOne: async ({ slug }: { slug: string }) => {
                 store.docs = store.docs.filter((doc) => doc.slug !== slug)
             },
@@ -31,7 +38,7 @@ vi.mock("../../src/integrations/ia/custom/model", () => {
     }
 })
 
-import { createCustomProvider, deleteCustomProvider, invalidateCustomProviders } from "../../src/integrations/ia/custom/server"
+import { createCustomProvider, deleteCustomProvider, invalidateCustomProviders, updateCustomProvider } from "../../src/integrations/ia/custom/server"
 import { AiCustomProvider } from "../../src/integrations/ia/custom/model"
 
 const hub = defineIntegration({ id: "ai_providers", name: "Provedores de IA", description: "Hub", path: "provedores-ia", streamsDebugOverPusher: true, publicFields: [], secretFields: [] })
@@ -84,6 +91,36 @@ describe("exclusão do provedor customizado", () => {
         // As chaves antigas continuam só na configuração original, sem cadastro que as use.
         expect(rt.persistence.state.configs.get("ai_custom_groq")?.secretValues).toEqual({ apiKey: "chave-antiga" })
         expect(store.docs.map((doc) => doc.slug)).toEqual(["groq-2"])
+    })
+})
+
+describe("corpo da requisição (OPE-251)", () => {
+    it("grava extras e identificador; a auditoria registra só se há extras e o nome do campo, e o DTO não traz o id de reserva", async () => {
+        const created = await createCustomProvider(
+            { name: "Kado", baseUrl: "https://api.kado.so/v1", extraBody: { metadata: { marcador: "valor-extra" } }, endUserId: { enabled: true, field: "safety_identifier" } },
+            "dono",
+        )
+        expect(created.extraBody).toEqual({ metadata: { marcador: "valor-extra" } })
+        expect(created.endUserId).toEqual({ enabled: true, field: "safety_identifier" })
+        expect(store.docs[0]!.extraBodyJson).toBe(JSON.stringify({ metadata: { marcador: "valor-extra" } }))
+        expect(rt.audits[0]!.depois).toMatchObject({ parametrosExtras: true, identificadorUsuarioFinal: "safety_identifier" })
+
+        store.docs[0]!.fallbackEndUserId = "reserva-uuid"
+        invalidateCustomProviders()
+        const updated = await updateCustomProvider("kado", { extraBody: null, endUserId: { enabled: false, field: "safety_identifier" } }, "dono")
+        expect(updated.extraBody).toBeNull()
+        expect(updated).not.toHaveProperty("fallbackEndUserId")
+        expect(rt.audits[1]!.depois).toMatchObject({ parametrosExtras: false, identificadorUsuarioFinal: "desligado" })
+        const audited = JSON.stringify(rt.audits)
+        expect(audited).not.toContain("valor-extra")
+        expect(audited).not.toContain("reserva-uuid")
+        expect(JSON.stringify(rt.realtime.events)).not.toContain("valor-extra")
+    })
+
+    it("edição parcial: extras com o campo do identificador já ligado são recusados sem gravar", async () => {
+        await createCustomProvider({ name: "Kado", baseUrl: "https://api.kado.so/v1", endUserId: { enabled: true, field: "safety_identifier" } }, "dono")
+        await expect(updateCustomProvider("kado", { extraBody: { safety_identifier: "fixo" } }, "dono")).rejects.toThrow(/identificador do usuário final/)
+        expect(store.docs[0]!.extraBodyJson).toBeNull()
     })
 })
 

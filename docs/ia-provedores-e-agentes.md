@@ -106,6 +106,40 @@ Para um agente que responde em JSON (como os da landing e o Redator de termos), 
 provedor customizado (features, agentes, reservas). A confirmação da exclusão lista esses usos e permite excluir; as
 configurações guardam o valor e os seletores mostram **"Provedor removido"** até o usuário trocar.
 
+## Usuário final e parâmetros extras do provedor customizado (0.25.0)
+
+Alguns servidores OpenAI compatible exigem campos fora do padrão do Chat Completions. O Kado, por exemplo, recusa a
+chamada sem um `safety_identifier` estável e opaco por usuário final. O diálogo do provedor customizado tem a seção
+**"Corpo da requisição"**, gravada no cadastro (`ai_custom_providers`):
+
+- **Parâmetros extras** (`extraBody`, gravado como texto JSON em `extraBodyJson`): um objeto JSON de até 8 KB mesclado no
+  corpo de **toda geração** daquele provedor (ex.: `{ "metadata": { "region": "BR" } }`). As chaves `model`, `messages`,
+  `stream`, `stream_options`, `tools` e `tool_choice` são recusadas, assim como o campo do identificador quando ele está
+  ligado. Os campos que o SDK monta com valor (ex.: `temperature` da chamada) vêm por cima; um extra só vale onde o SDK
+  não pôs valor. Não é lugar de segredo: o JSON aparece no diálogo.
+- **Identificador do usuário final** (`endUserId: { enabled, field }`, campo padrão `safety_identifier`): ligado, toda
+  geração leva `[field]: sha256(id)` em hex (64 caracteres). O valor é sempre o hash, nunca o id cru.
+
+Quem é o usuário final quem decide é o **app**, nesta ordem:
+
+1. `endUser` da chamada (`streamAi({ ..., endUser })` ou `prepareModel({ ..., endUser })`): o id cru do usuário final
+   daquela geração;
+2. o gancho `configureIaServer({ endUserId: ({ providerId, origin }) => id | null })`, para um critério único do app
+   (`origin` é a origem do consumo, quando a chamada informa);
+3. sem os dois (ou com `null`), o **id de reserva do provedor**: um UUID aleatório gravado no cadastro na primeira
+   geração que precisa dele (`fallbackEndUserId`). É estável entre sessões, reinícios e trocas de chave e diferente
+   entre bancos; só muda se o provedor for excluído e criado de novo.
+
+O id cru precisa ser estável e não deve trocar por sessão. Exemplos: o Opex usa o id da instância (um UUID gravado no
+banco dele), o mesmo para qualquer agente ou feature. O Zaturno pode escolher depois empresa, cliente ou usuário, pelo
+gancho ou pelo `endUser` de cada chamada. Se o gancho lançar erro, a geração falha com "Não foi possível obter o
+identificador do usuário final de <provedor>.".
+
+Os extras e o identificador não vão para log, auditoria (que registra só `parametrosExtras: boolean` e o nome do campo),
+evento de tempo real nem mensagem de erro. O "Testar conexão" continua só com `GET /models`. Desligado e sem extras, o
+cliente da AI SDK é criado como antes (sem `transformRequestBody`). Limitação: num 429 o rodízio troca de chave e não
+espera o `Retry-After`.
+
 ## Adoção nos outros apps (não executada na 0.8.0)
 
 - **Opex**: aplicação de referência (já na 0.8.0).

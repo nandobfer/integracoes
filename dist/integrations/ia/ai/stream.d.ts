@@ -29,6 +29,11 @@ export interface AiStreamRequest {
     };
     /** Arquivos junto do pedido (imagens e PDF), enviados como partes da mensagem; confira antes se o modelo lê. */
     files?: readonly AiStreamFile[];
+    /**
+     * Provedor customizado com o identificador do usuário final ligado: o id cru do usuário final desta chamada (a
+     * biblioteca envia o SHA-256). Ausente = o gancho `endUserId` de `configureIaServer` ou o id de reserva do provedor.
+     */
+    endUser?: string | null;
 }
 export interface AiStreamFile {
     data: Uint8Array;
@@ -81,7 +86,7 @@ export interface PreparedModel {
     dispose: () => Promise<void>;
 }
 /** Modelo da AI SDK pronto para o provedor (exportado para o loop de ferramentas do Agente Opex). */
-export declare function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal">): Promise<PreparedModel>;
+export declare function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal" | "endUser" | "consumption">): Promise<PreparedModel>;
 /** Temperatura e máximo de tokens só nos provedores com amostragem. A Anthropic não aceita temperatura
  * com raciocínio ligado; nos modelos de raciocínio da OpenAI a AI SDK descarta o que não se aplica. */
 export declare function samplingOptions(request: Pick<AiStreamRequest, "provider" | "variant" | "temperature" | "maxOutputTokens">): Pick<StreamTextOptions, "temperature" | "maxOutputTokens">;

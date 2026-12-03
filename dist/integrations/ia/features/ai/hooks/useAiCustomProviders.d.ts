@@ -13,6 +13,11 @@ export declare function useCreateAiCustomProvider(): import("@tanstack/react-que
         inputUsdPerM?: number | undefined;
         outputUsdPerM?: number | undefined;
     }[] | undefined;
+    extraBody?: unknown;
+    endUserId?: {
+        enabled: boolean;
+        field?: string | undefined;
+    } | undefined;
 }, unknown>;
 export declare function useUpdateAiCustomProvider(slug: string): import("@tanstack/react-query").UseMutationResult<AiCustomProviderDto, Error, {
     name?: string | undefined;
@@ -23,6 +28,11 @@ export declare function useUpdateAiCustomProvider(slug: string): import("@tansta
         inputUsdPerM?: number | undefined;
         outputUsdPerM?: number | undefined;
     }[] | undefined;
+    extraBody?: unknown;
+    endUserId?: {
+        enabled: boolean;
+        field?: string | undefined;
+    } | undefined;
 }, unknown>;
 export declare function useDeleteAiCustomProvider(slug: string): import("@tanstack/react-query").UseMutationResult<{
     slug: string;

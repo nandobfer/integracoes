@@ -102,7 +102,7 @@ export async function prepareModel(request) {
     if (isCustomAiProviderId(request.provider)) {
         // Provedor customizado OpenAI compatible: chaveiro opcional e custo pelo preço manual do modelo.
         const { createCustomModel, customManualModel, meterCustomModel } = await import("../custom/server.js");
-        const { model, currentKeyId } = await createCustomModel(request.provider, request.model);
+        const { model, currentKeyId } = await createCustomModel(request.provider, request.model, { endUser: request.endUser, origin: request.consumption?.origin ?? null });
         const metered = await meterCustomModel(model, await customManualModel(request.provider, request.model));
         return {
             model: metered.model,

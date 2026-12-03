@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { iaModels } from "../models/index.js";
 import { persistence } from "../../../server/persistence.js";
 import { debugFetch, integrationDebug } from "../../../server/debug.js";
@@ -8,7 +9,8 @@ import { describeFetchError, fail, stepSignal, warnResult } from "../../../serve
 import { createKeyFailoverFetch, fetchWithKeyFailover, getAiProviderKeyPool } from "../ai/api-keys.js";
 import { AiProviderError } from "../ai/errors.js";
 import { AI_REASONING_LEVELS, customAiIntegrationId, customAiProviderId, customSlugOf, customSlugOfIntegration, setKnownCustomAiProviders } from "../ai/providers.js";
-import { AI_CUSTOM_PROVIDER_AUDIT_ENTITY, AI_CUSTOM_PROVIDERS_UPDATED_EVENT, createAiCustomProviderSchema, customModelCostUsd, customProviderDefinition, slugifyCustomProviderName, uniqueCustomSlug, updateAiCustomProviderSchema, } from "./pure.js";
+import { iaServerHooks } from "../server-config.js";
+import { AI_CUSTOM_PROVIDER_AUDIT_ENTITY, AI_CUSTOM_PROVIDERS_UPDATED_EVENT, DEFAULT_AI_CUSTOM_END_USER_ID, createAiCustomProviderSchema, customModelCostUsd, extraBodyConflict, mergeCustomRequestBody, normalizeExtraBody, customProviderDefinition, slugifyCustomProviderName, uniqueCustomSlug, updateAiCustomProviderSchema, } from "./pure.js";
 /**
  * Provedores customizados OpenAI compatible — SOMENTE servidor: cadastro (criar, editar, excluir),
  * lista de modelos (`GET {baseUrl}/models` + os manuais), geração pelo `@ai-sdk/openai-compatible`
@@ -18,6 +20,18 @@ const log = loggerFor({ module: "ai-custom-providers" });
 const CACHE_TTL_MS = 10_000;
 let cache = null;
 let inflight = null;
+/** Parâmetros extras gravados (texto JSON) → objeto; texto corrompido vale como nenhum. */
+function readExtraBody(json) {
+    if (!json)
+        return null;
+    try {
+        const result = normalizeExtraBody(JSON.parse(json));
+        return result.ok ? result.value : null;
+    }
+    catch {
+        return null;
+    }
+}
 function toDto(doc) {
     return {
         slug: doc.slug,
@@ -31,6 +45,8 @@ function toDto(doc) {
             ...(typeof model.inputUsdPerM === "number" ? { inputUsdPerM: model.inputUsdPerM } : {}),
             ...(typeof model.outputUsdPerM === "number" ? { outputUsdPerM: model.outputUsdPerM } : {}),
         })),
+        extraBody: readExtraBody(doc.extraBodyJson),
+        endUserId: { enabled: doc.endUserId?.enabled === true, field: doc.endUserId?.field || DEFAULT_AI_CUSTOM_END_USER_ID.field },
         createdAt: new Date(doc.createdAt).toISOString(),
         updatedAt: new Date(doc.updatedAt).toISOString(),
     };
@@ -64,8 +80,15 @@ export async function getCustomProvider(slug) {
 export async function customProviderDefinitions() {
     return (await listCustomProviders()).map(customProviderDefinition);
 }
+/** Auditoria sem os valores do corpo: só se há parâmetros extras e o nome do campo do identificador. */
 function auditView(dto) {
-    return { name: dto.name, baseUrl: dto.baseUrl, modelos: dto.manualModels.map((model) => model.id) };
+    return {
+        name: dto.name,
+        baseUrl: dto.baseUrl,
+        modelos: dto.manualModels.map((model) => model.id),
+        parametrosExtras: dto.extraBody !== null,
+        identificadorUsuarioFinal: dto.endUserId.enabled ? dto.endUserId.field : "desligado",
+    };
 }
 async function changed(slug, action) {
     invalidateCustomProviders();
@@ -89,16 +112,12 @@ async function freeSlug(name, taken) {
         taken.add(slug);
     }
 }
-/**
- * Insere o cadastro com o próximo slug livre. Duas criações simultâneas com o mesmo nome calculam o mesmo slug: o
- * índice único recusa a segunda (E11000), que relê os slugs e tenta o próximo sufixo, até `SLUG_ATTEMPTS` vezes.
- */
 async function insertWithFreeSlug(data, actorId) {
     for (let attempt = 1;; attempt++) {
         const taken = new Set((await iaModels().AiCustomProvider.find({}, { slug: 1 }).lean()).map((doc) => doc.slug));
         const slug = await freeSlug(data.name, taken);
         try {
-            return await iaModels().AiCustomProvider.create({ slug, name: data.name, baseUrl: data.baseUrl, manualModels: data.manualModels, createdBy: actorId, updatedBy: actorId });
+            return await iaModels().AiCustomProvider.create({ slug, ...data, createdBy: actorId, updatedBy: actorId });
         }
         catch (error) {
             if (!isDuplicateKey(error))
@@ -113,7 +132,8 @@ export async function createCustomProvider(raw, actorId) {
     if (!parsed.success)
         throw new DomainError(400, parsed.error.issues[0]?.message ?? "Dados inválidos", "VALIDATION_ERROR", parsed.error.issues);
     await dbConnect();
-    const doc = await insertWithFreeSlug(parsed.data, actorId);
+    const { extraBody, endUserId, ...rest } = parsed.data;
+    const doc = await insertWithFreeSlug({ ...rest, extraBodyJson: extraBody ? JSON.stringify(extraBody) : null, endUserId: endUserId ?? { ...DEFAULT_AI_CUSTOM_END_USER_ID } }, actorId);
     const slug = doc.slug;
     const integrationId = customAiIntegrationId(slug);
     const store = await persistence();
@@ -137,10 +157,21 @@ export async function updateCustomProvider(slug, raw, actorId) {
     const before = await iaModels().AiCustomProvider.findOne({ slug }).lean();
     if (!before)
         throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND");
-    const update = { ...parsed.data, updatedBy: actorId };
+    const { extraBody, endUserId, ...rest } = parsed.data;
+    const beforeDto = toDto(before);
+    // Edição parcial: o conflito vale contra o que fica gravado (ex.: só os extras, com o identificador já ligado).
+    const conflict = extraBodyConflict(extraBody === undefined ? beforeDto.extraBody : extraBody, endUserId ?? beforeDto.endUserId);
+    if (conflict)
+        throw new DomainError(400, conflict, "VALIDATION_ERROR", [{ path: ["extraBody"], message: conflict }]);
+    const update = {
+        ...rest,
+        ...(extraBody !== undefined ? { extraBodyJson: extraBody ? JSON.stringify(extraBody) : null } : {}),
+        ...(endUserId ? { endUserId } : {}),
+        updatedBy: actorId,
+    };
     const after = await iaModels().AiCustomProvider.findOneAndUpdate({ slug }, { $set: update }, { new: true }).lean();
     const dto = toDto(after);
-    await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.ATUALIZAR, antes: auditView(toDto(before)), depois: auditView(dto) });
+    await recordAudit({ userId: actorId, entidade: AI_CUSTOM_PROVIDER_AUDIT_ENTITY, entidadeId: slug, acao: AcaoAuditoria.ATUALIZAR, antes: auditView(beforeDto), depois: auditView(dto) });
     await changed(slug, "updated");
     return dto;
 }
@@ -159,6 +190,7 @@ export async function deleteCustomProvider(slug, actorId) {
     if (!before)
         throw new DomainError(404, "Provedor customizado não encontrado", "AI_CUSTOM_PROVIDER_NOT_FOUND");
     await iaModels().AiCustomProvider.deleteOne({ slug });
+    fallbackEndUserIds.delete(slug);
     try {
         await (await persistence()).configs.remove(customAiIntegrationId(slug));
     }
@@ -220,19 +252,76 @@ export async function listCustomModels(providerId, signal, key) {
     const fromEndpoint = ids.filter((id) => !manual.has(id)).map((id) => ({ id, name: id, variants: [], group: null, contextWindow: null, free: false }));
     return [...provider.manualModels.map(manualModelDto), ...fromEndpoint].sort((a, b) => a.name.localeCompare(b.name));
 }
-/** Modelo da AI SDK (Chat Completions) com o rodízio das chaves em uso, ou sem autenticação. */
-export async function createCustomModel(providerId, modelId) {
+/** Ids de reserva do usuário final por slug (a promise, para que chamadas simultâneas fiquem com um valor só). */
+const fallbackEndUserIds = new Map();
+/**
+ * Id de reserva do usuário final do provedor (D2): um UUID gravado no cadastro na primeira vez (só quando ainda não
+ * existe, então duas gravações simultâneas ficam com o mesmo) e relido. Estável entre sessões, reinícios e chaves;
+ * muda só se o provedor for excluído e criado de novo.
+ */
+function providerFallbackEndUserId(slug) {
+    const cached = fallbackEndUserIds.get(slug);
+    if (cached)
+        return cached;
+    const pending = (async () => {
+        await dbConnect();
+        const model = iaModels().AiCustomProvider;
+        await model.updateOne({ slug, fallbackEndUserId: { $exists: false } }, { $set: { fallbackEndUserId: randomUUID() } });
+        const doc = await model.findOne({ slug }, { fallbackEndUserId: 1 }).lean();
+        if (!doc?.fallbackEndUserId)
+            throw new AiProviderError("Provedor customizado não encontrado: ele foi excluído?");
+        return doc.fallbackEndUserId;
+    })();
+    fallbackEndUserIds.set(slug, pending);
+    pending.catch(() => fallbackEndUserIds.delete(slug));
+    return pending;
+}
+/**
+ * Identificador do usuário final já em hash (SHA-256 em hex): o `endUser` da chamada, senão o gancho do app, senão o id
+ * de reserva do provedor. Nenhum valor (cru ou hash) vai para log, auditoria, evento ou mensagem de erro.
+ */
+async function endUserIdentifier(provider, options) {
+    let raw = options.endUser?.trim() || null;
+    const hook = iaServerHooks().endUserId;
+    if (!raw && hook) {
+        try {
+            raw = (await hook({ providerId: provider.providerId, origin: options.origin ?? null }))?.trim() || null;
+        }
+        catch (error) {
+            log.warn({ slug: provider.slug, reason: error instanceof Error ? error.name : typeof error }, "[ai] provedor customizado: o gancho do usuário final falhou");
+            throw new AiProviderError(`Não foi possível obter o identificador do usuário final de ${provider.name}.`);
+        }
+    }
+    if (!raw)
+        raw = await providerFallbackEndUserId(provider.slug);
+    return createHash("sha256").update(raw).digest("hex");
+}
+/** Transformação do corpo das gerações; `undefined` (desligado e sem extras) = o cliente fica igual ao de antes. */
+async function requestBodyTransform(provider, options) {
+    if (!provider.endUserId.enabled && !provider.extraBody)
+        return undefined;
+    const identifier = provider.endUserId.enabled ? { field: provider.endUserId.field, value: await endUserIdentifier(provider, options) } : null;
+    const extraBody = provider.extraBody;
+    return (args) => mergeCustomRequestBody(args, { extraBody, identifier });
+}
+/**
+ * Modelo da AI SDK (Chat Completions) com o rodízio das chaves em uso, ou sem autenticação. Com parâmetros extras ou o
+ * identificador do usuário final ligados, o corpo de toda geração passa por `mergeCustomRequestBody` (OPE-251).
+ */
+export async function createCustomModel(providerId, modelId, options = {}) {
     const provider = await getCustomProvider(customSlugOf(providerId));
     if (!provider)
         throw new AiProviderError("Provedor customizado não encontrado: ele foi excluído?");
     const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+    const transformRequestBody = await requestBodyTransform(provider, options);
+    const body = transformRequestBody ? { transformRequestBody } : {};
     const pool = await getAiProviderKeyPool(provider.integrationId);
     if (pool.length === 0) {
-        const client = createOpenAICompatible({ name: providerId, baseURL: provider.baseUrl, includeUsage: true });
+        const client = createOpenAICompatible({ name: providerId, baseURL: provider.baseUrl, includeUsage: true, ...body });
         return { model: client.chatModel(modelId), currentKeyId: () => null };
     }
     const keys = createKeyFailoverFetch({ order: pool, label: provider.name });
-    const client = createOpenAICompatible({ name: providerId, baseURL: provider.baseUrl, apiKey: keys.initialApiKey, fetch: keys.fetch, includeUsage: true });
+    const client = createOpenAICompatible({ name: providerId, baseURL: provider.baseUrl, apiKey: keys.initialApiKey, fetch: keys.fetch, includeUsage: true, ...body });
     return { model: client.chatModel(modelId), currentKeyId: () => keys.current().id };
 }
 /** Custo de tabela pelo preço manual do modelo; `null` sem preço. */

@@ -39,6 +39,11 @@ export interface AiStreamRequest {
     consumption?: { origin: string; subject?: string | null }
     /** Arquivos junto do pedido (imagens e PDF), enviados como partes da mensagem; confira antes se o modelo lê. */
     files?: readonly AiStreamFile[]
+    /**
+     * Provedor customizado com o identificador do usuário final ligado: o id cru do usuário final desta chamada (a
+     * biblioteca envia o SHA-256). Ausente = o gancho `endUserId` de `configureIaServer` ou o id de reserva do provedor.
+     */
+    endUser?: string | null
 }
 
 export interface AiStreamFile {
@@ -98,7 +103,7 @@ const DIRECT_PROVIDERS = {
 } as const satisfies Partial<Record<AiProviderId, () => Promise<{ provider: (modelId: string) => LanguageModel; currentKeyId: () => string }>>>
 
 /** Modelo da AI SDK pronto para o provedor (exportado para o loop de ferramentas do Agente Opex). */
-export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal">): Promise<PreparedModel> {
+export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal" | "endUser" | "consumption">): Promise<PreparedModel> {
     if (request.provider === "opencode") {
         const { createOpencodeProvider } = await import("./opencode")
         const { provider, directory } = await createOpencodeProvider()
@@ -174,7 +179,7 @@ export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "
     if (isCustomAiProviderId(request.provider)) {
         // Provedor customizado OpenAI compatible: chaveiro opcional e custo pelo preço manual do modelo.
         const { createCustomModel, customManualModel, meterCustomModel } = await import("../custom/server")
-        const { model, currentKeyId } = await createCustomModel(request.provider, request.model)
+        const { model, currentKeyId } = await createCustomModel(request.provider, request.model, { endUser: request.endUser, origin: request.consumption?.origin ?? null })
         const metered = await meterCustomModel(model, await customManualModel(request.provider, request.model))
         return {
             model: metered.model,

@@ -3,7 +3,16 @@ import { aiProviderIdSchema } from "../../src/integrations/ia/ai/schemas"
 import { aiProviderOfIntegration, getAiProvider, isAiProviderId, isCustomAiProviderId, setKnownCustomAiProviders } from "../../src/integrations/ia/ai/providers"
 import { isAiApiKeyProviderId } from "../../src/integrations/ia/features/ai/api-keys"
 import { isUsageProviderId, usageProviderReportsCost } from "../../src/integrations/ia/features/ai/provider-usage"
-import { createAiCustomProviderSchema, customModelCostUsd, customProviderDefinition, slugifyCustomProviderName, uniqueCustomSlug } from "../../src/integrations/ia/custom/pure"
+import {
+    createAiCustomProviderSchema,
+    customModelCostUsd,
+    customProviderDefinition,
+    customProviderFormSchema,
+    mergeCustomRequestBody,
+    slugifyCustomProviderName,
+    uniqueCustomSlug,
+    updateAiCustomProviderSchema,
+} from "../../src/integrations/ia/custom/pure"
 
 describe("provedor customizado OpenAI compatible", () => {
     it("gera slug único a partir do nome", () => {
@@ -39,6 +48,50 @@ describe("provedor customizado OpenAI compatible", () => {
         expect(isAiApiKeyProviderId("custom-groq")).toBe(true)
         expect(isUsageProviderId("custom-groq")).toBe(true)
         expect(usageProviderReportsCost("custom-groq")).toBe(true)
+    })
+
+    it("corpo da requisição (OPE-251): aceita extras em objeto e o identificador com o campo padrão", () => {
+        const parsed = createAiCustomProviderSchema.parse({ name: "Kado", baseUrl: "https://api.kado.so/v1", extraBody: { metadata: { app: "x" } }, endUserId: { enabled: true } })
+        expect(parsed.extraBody).toEqual({ metadata: { app: "x" } })
+        expect(parsed.endUserId).toEqual({ enabled: true, field: "safety_identifier" })
+        expect(createAiCustomProviderSchema.parse({ name: "Kado", baseUrl: "https://x", extraBody: {} }).extraBody).toBeNull()
+    })
+
+    it("recusa extras que não são objeto, acima de 8 KB, com chave reservada ou com o campo do identificador", () => {
+        const message = (input: Record<string, unknown>) => {
+            const result = updateAiCustomProviderSchema.safeParse(input)
+            return result.success ? null : result.error.issues[0]?.message
+        }
+        expect(message({ extraBody: [1, 2] })).toMatch(/objeto JSON/)
+        expect(message({ extraBody: "texto" })).toMatch(/objeto JSON/)
+        expect(message({ extraBody: { blob: "x".repeat(9000) } })).toMatch(/8 KB/)
+        expect(message({ extraBody: { model: "outro" } })).toMatch(/“model”/)
+        expect(message({ extraBody: { messages: [] } })).toMatch(/“messages”/)
+        expect(message({ extraBody: { safety_identifier: "fixo" }, endUserId: { enabled: true, field: "safety_identifier" } })).toMatch(/identificador do usuário final/)
+        expect(message({ extraBody: { safety_identifier: "fixo" }, endUserId: { enabled: false, field: "safety_identifier" } })).toBeNull()
+        expect(message({ endUserId: { enabled: true, field: "com espaço" } })).toMatch(/letras, números e _/)
+        expect(message({ endUserId: { enabled: true, field: "1campo" } })).toMatch(/letras, números e _/)
+    })
+
+    it("formulário: JSON inválido ou com chave reservada vira erro no campo do texto", () => {
+        const base = { name: "Kado", baseUrl: "https://api.kado.so/v1", manualModels: [], endUserId: { enabled: true, field: "safety_identifier" } }
+        const issue = (extraBodyText: string) => {
+            const result = customProviderFormSchema.safeParse({ ...base, extraBodyText })
+            return result.success ? null : result.error.issues[0]
+        }
+        expect(issue("")).toBeNull()
+        expect(issue('{ "metadata": { "app": "x" } }')).toBeNull()
+        expect(issue("{ metadata: ")).toMatchObject({ path: ["extraBodyText"], message: expect.stringMatching(/JSON inválido/) })
+        expect(issue('{ "tools": [] }')).toMatchObject({ path: ["extraBodyText"], message: expect.stringMatching(/“tools”/) })
+    })
+
+    it("monta o corpo: extras, por cima os campos definidos do SDK, por último o identificador", () => {
+        const body = mergeCustomRequestBody(
+            { model: "kado", temperature: undefined, messages: [{ role: "user", content: "oi" }] },
+            { extraBody: { temperature: 0.2, metadata: { a: 1 } }, identifier: { field: "safety_identifier", value: "hash" } },
+        )
+        expect(body).toEqual({ temperature: 0.2, metadata: { a: 1 }, model: "kado", messages: [{ role: "user", content: "oi" }], safety_identifier: "hash" })
+        expect(mergeCustomRequestBody({ model: "kado", temperature: 0.7 }, { extraBody: { temperature: 0.2 }, identifier: null })).toEqual({ model: "kado", temperature: 0.7 })
     })
 
     it("calcula o custo pelo preço manual por 1M de tokens; sem preço, null", () => {

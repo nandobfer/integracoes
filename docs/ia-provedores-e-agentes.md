@@ -136,7 +136,11 @@ gancho ou pelo `endUser` de cada chamada. Se o gancho lançar erro, a geração 
 identificador do usuário final de <provedor>.".
 
 Os extras e o identificador não vão para log, auditoria (que registra só `parametrosExtras: boolean` e o nome do campo),
-evento de tempo real nem mensagem de erro. O "Testar conexão" continua só com `GET /models`. Desligado e sem extras, o
+evento de tempo real nem mensagem de erro. Com o corpo customizado ligado, os erros do modelo são limpos na fronteira
+(0.25.1): o `APICallError` vira um novo com o status, os cabeçalhos e o `isRetryable`, sem `requestBodyValues`, `data` nem
+causa, e com a mensagem e a resposta trocando o hash e os textos dos extras por `[valor oculto]` (o provedor pode ecoá-los);
+o `request.body` do resultado também não segue adiante. Assim o `console.error` do `streamText` sem `onError` e o erro
+entregue ao usuário não carregam esses valores. O "Testar conexão" continua só com `GET /models`. Desligado e sem extras, o
 cliente da AI SDK é criado como antes (sem `transformRequestBody`). Limitação: num 429 o rodízio troca de chave e não
 espera o `Retry-After`.
 

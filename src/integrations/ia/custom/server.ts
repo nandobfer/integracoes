@@ -18,9 +18,11 @@ import {
     DEFAULT_AI_CUSTOM_END_USER_ID,
     createAiCustomProviderSchema,
     customModelCostUsd,
+    customRequestSensitiveValues,
     extraBodyConflict,
     mergeCustomRequestBody,
     normalizeExtraBody,
+    redactCustomRequestValues,
     customProviderDefinition,
     slugifyCustomProviderName,
     uniqueCustomSlug,
@@ -335,12 +337,83 @@ async function endUserIdentifier(provider: AiCustomProviderDto, options: CustomM
     return createHash("sha256").update(raw).digest("hex")
 }
 
+interface RequestBodyTransform {
+    transform: (args: Record<string, unknown>) => Record<string, unknown>
+    /** Valores que não podem sair nos erros (hash e textos dos extras). */
+    sensitive: string[]
+}
+
 /** Transformação do corpo das gerações; `undefined` (desligado e sem extras) = o cliente fica igual ao de antes. */
-async function requestBodyTransform(provider: AiCustomProviderDto, options: CustomModelOptions): Promise<((args: Record<string, unknown>) => Record<string, unknown>) | undefined> {
+async function requestBodyTransform(provider: AiCustomProviderDto, options: CustomModelOptions): Promise<RequestBodyTransform | undefined> {
     if (!provider.endUserId.enabled && !provider.extraBody) return undefined
     const identifier = provider.endUserId.enabled ? { field: provider.endUserId.field, value: await endUserIdentifier(provider, options) } : null
     const extraBody = provider.extraBody
-    return (args) => mergeCustomRequestBody(args, { extraBody, identifier })
+    return { transform: (args) => mergeCustomRequestBody(args, { extraBody, identifier }), sensitive: customRequestSensitiveValues(extraBody, identifier?.value ?? null) }
+}
+
+/**
+ * Erro seguro de uma geração com corpo customizado: o `APICallError` do SDK guarda o corpo enviado
+ * (`requestBodyValues`), a resposta bruta, os dados e a causa, e o `streamText` sem `onError` registra o erro inteiro.
+ * Vira um `APICallError` novo com o status, os cabeçalhos, o `isRetryable` e a mensagem e a resposta sem os valores
+ * sensíveis (o provedor pode ecoá-los), sem corpo, dados nem causa. Outros erros mantêm só o nome e a mensagem limpa.
+ */
+function sanitizeCustomError(error: unknown, sensitive: readonly string[], APICallError: typeof import("ai").APICallError): unknown {
+    const clean = (text: string) => redactCustomRequestValues(text, sensitive)
+    if (APICallError.isInstance(error)) {
+        return new APICallError({
+            message: clean(error.message),
+            url: error.url,
+            requestBodyValues: {},
+            statusCode: error.statusCode,
+            responseHeaders: error.responseHeaders,
+            responseBody: error.responseBody === undefined ? undefined : clean(error.responseBody),
+            isRetryable: error.isRetryable,
+        })
+    }
+    if (error instanceof Error) {
+        const safe = new Error(clean(error.message))
+        safe.name = error.name
+        return safe
+    }
+    return new Error("Falha do provedor de IA")
+}
+
+/** Aplica `sanitizeCustomError` na fronteira do modelo (geração, abertura do stream e erros no meio do stream). */
+async function withSafeErrors(model: LanguageModel, sensitive: readonly string[]): Promise<LanguageModel> {
+    if (typeof model === "string") return model
+    const { wrapLanguageModel, APICallError } = await import("ai")
+    const sanitize = (error: unknown) => sanitizeCustomError(error, sensitive, APICallError)
+    return wrapLanguageModel({
+        model: model as Parameters<typeof wrapLanguageModel>[0]["model"],
+        middleware: {
+            specificationVersion: "v4",
+            async wrapGenerate({ doGenerate }) {
+                try {
+                    const result = await doGenerate()
+                    // O corpo enviado também volta no resultado (`request.body`): não segue adiante.
+                    return { ...result, request: undefined }
+                } catch (error) {
+                    throw sanitize(error)
+                }
+            },
+            async wrapStream({ doStream }) {
+                let result: Awaited<ReturnType<typeof doStream>>
+                try {
+                    result = await doStream()
+                } catch (error) {
+                    throw sanitize(error)
+                }
+                const stream = result.stream.pipeThrough(
+                    new TransformStream({
+                        transform(chunk, controller) {
+                            controller.enqueue(chunk.type === "error" ? { ...chunk, error: sanitize(chunk.error) } : chunk)
+                        },
+                    }),
+                )
+                return { ...result, request: undefined, stream }
+            },
+        },
+    })
 }
 
 /**
@@ -351,16 +424,17 @@ export async function createCustomModel(providerId: AiCustomProviderId, modelId:
     const provider = await getCustomProvider(customSlugOf(providerId))
     if (!provider) throw new AiProviderError("Provedor customizado não encontrado: ele foi excluído?")
     const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible")
-    const transformRequestBody = await requestBodyTransform(provider, options)
-    const body = transformRequestBody ? { transformRequestBody } : {}
+    const custom = await requestBodyTransform(provider, options)
+    const body = custom ? { transformRequestBody: custom.transform } : {}
+    const safe = (model: LanguageModel) => (custom ? withSafeErrors(model, custom.sensitive) : Promise.resolve(model))
     const pool = await getAiProviderKeyPool(provider.integrationId)
     if (pool.length === 0) {
         const client = createOpenAICompatible({ name: providerId, baseURL: provider.baseUrl, includeUsage: true, ...body })
-        return { model: client.chatModel(modelId), currentKeyId: () => null }
+        return { model: await safe(client.chatModel(modelId)), currentKeyId: () => null }
     }
     const keys = createKeyFailoverFetch({ order: pool, label: provider.name })
     const client = createOpenAICompatible({ name: providerId, baseURL: provider.baseUrl, apiKey: keys.initialApiKey, fetch: keys.fetch, includeUsage: true, ...body })
-    return { model: client.chatModel(modelId), currentKeyId: () => keys.current().id }
+    return { model: await safe(client.chatModel(modelId)), currentKeyId: () => keys.current().id }
 }
 
 /** Custo de tabela pelo preço manual do modelo; `null` sem preço. */

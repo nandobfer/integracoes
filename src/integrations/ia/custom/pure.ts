@@ -103,6 +103,30 @@ export function extraBodyConflict(extraBody: Record<string, unknown> | null | un
     return null
 }
 
+export const AI_CUSTOM_REDACTED = "[valor oculto]"
+
+/**
+ * Valores do corpo que não podem sair em erro nem log: o identificador (hash) e os textos dos parâmetros extras (folhas
+ * de texto com 4+ caracteres, para não apagar palavras comuns de uma mensagem). Do maior para o menor.
+ */
+export function customRequestSensitiveValues(extraBody: Record<string, unknown> | null, identifier: string | null): string[] {
+    const values = new Set<string>()
+    if (identifier) values.add(identifier)
+    const visit = (node: unknown) => {
+        if (typeof node === "string") {
+            if (node.length >= 4) values.add(node)
+        } else if (Array.isArray(node)) node.forEach(visit)
+        else if (isPlainObject(node)) Object.values(node).forEach(visit)
+    }
+    visit(extraBody)
+    return [...values].sort((a, b) => b.length - a.length)
+}
+
+/** Troca cada valor sensível do texto por `[valor oculto]`. */
+export function redactCustomRequestValues(text: string, values: readonly string[]): string {
+    return values.reduce((acc, value) => acc.split(value).join(AI_CUSTOM_REDACTED), text)
+}
+
 /**
  * Corpo final de uma geração: os parâmetros extras, por cima os campos do SDK com valor definido (um `undefined` do
  * SDK não apaga um extra) e, por último, o identificador do usuário final (já em hash).

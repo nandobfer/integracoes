@@ -76,6 +76,14 @@ export declare function parseExtraBodyText(text: string): {
 };
 /** Chave dos parâmetros extras que conflita com o corpo do SDK ou com o campo do identificador; `null` sem conflito. */
 export declare function extraBodyConflict(extraBody: Record<string, unknown> | null | undefined, endUserId: AiCustomEndUserId | null | undefined): string | null;
+export declare const AI_CUSTOM_REDACTED = "[valor oculto]";
+/**
+ * Valores do corpo que não podem sair em erro nem log: o identificador (hash) e os textos dos parâmetros extras (folhas
+ * de texto com 4+ caracteres, para não apagar palavras comuns de uma mensagem). Do maior para o menor.
+ */
+export declare function customRequestSensitiveValues(extraBody: Record<string, unknown> | null, identifier: string | null): string[];
+/** Troca cada valor sensível do texto por `[valor oculto]`. */
+export declare function redactCustomRequestValues(text: string, values: readonly string[]): string;
 /**
  * Corpo final de uma geração: os parâmetros extras, por cima os campos do SDK com valor definido (um `undefined` do
  * SDK não apaga um extra) e, por último, o identificador do usuário final (já em hash).

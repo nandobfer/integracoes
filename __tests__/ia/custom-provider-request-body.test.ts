@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
+import { inspect } from "node:util"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { generateText, streamText } from "ai"
+import { APICallError, generateText, streamText } from "ai"
 import { defineIntegration } from "../../src/core/definition"
 import { createTestRuntime, type TestRuntime } from "../../src/testing"
 
@@ -180,6 +181,42 @@ describe("parâmetros extras", () => {
         const logged = JSON.stringify(rt.logger.lines)
         expect(logged).not.toContain(sha256("instancia-dona"))
         expect(logged).not.toContain("extra-secreto")
+    })
+
+    it("recusa que ecoa o hash e os extras: o erro entregue e o log do streamText não carregam corpo, resposta bruta nem valores", async () => {
+        setup("kado-eco", { extraBodyJson: JSON.stringify({ metadata: { user_ip: "203.0.113.9" } }), endUserId: { enabled: true, field: "safety_identifier" } })
+        configureIaServer({ endUserId: () => "instancia-dona" })
+        const hash = sha256("instancia-dona")
+        vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+            Response.json({ error: { message: `safety_identifier ${hash} recusado para user_ip 203.0.113.9`, param: hash } }, { status: 400 }),
+        )
+        const leaks = (value: unknown) => {
+            const text = inspect(value, { depth: 10 })
+            return text.includes(hash) || text.includes("203.0.113.9") || text.includes("instancia-dona")
+        }
+
+        const prepared = await prepareModel({ provider: "custom-kado-eco", model: "kado" })
+        const error = await generateText({ model: prepared.model, prompt: "olá", maxRetries: 0 }).catch((caught: unknown) => caught)
+        expect(APICallError.isInstance(error)).toBe(true)
+        const apiError = error as InstanceType<typeof APICallError>
+        expect(apiError.statusCode).toBe(400)
+        expect(apiError.requestBodyValues).toEqual({})
+        expect(apiError.message).toContain("[valor oculto]")
+        expect(apiError.responseBody).toContain("[valor oculto]")
+        expect(leaks(error)).toBe(false)
+        expect(leaks(describeAiError(error, "custom-kado-eco", "kado"))).toBe(false)
+
+        // O streamText sem onError registra o erro inteiro com console.error.
+        const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
+        const streamed = await prepareModel({ provider: "custom-kado-eco", model: "kado" })
+        const parts: unknown[] = []
+        for await (const part of streamText({ model: streamed.model, prompt: "olá", maxRetries: 0 }).fullStream) parts.push(part)
+        const errorPart = parts.find((part) => (part as { type?: string }).type === "error")
+        expect(errorPart).toBeTruthy()
+        expect(leaks(errorPart)).toBe(false)
+        expect(consoleError).toHaveBeenCalled()
+        expect(leaks(consoleError.mock.calls)).toBe(false)
+        expect(leaks(rt.logger.lines)).toBe(false)
     })
 
     it("o Testar conexão continua só com GET /models", async () => {

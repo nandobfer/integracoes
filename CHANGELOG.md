@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.1
+
+- **Provedor customizado, erros sem os valores do corpo (OPE-251, nandobfer/opex#490):** com parâmetros extras ou o
+  identificador ligados, os erros do modelo são limpos na fronteira: o `APICallError` vira um novo com status, cabeçalhos
+  e `isRetryable`, sem `requestBodyValues`, `data` nem causa, e com a mensagem e a resposta trocando o hash e os textos dos
+  extras por `[valor oculto]`; erros no meio do stream também, e o `request.body` do resultado não segue adiante. O
+  `console.error` do `streamText` sem `onError` e o erro entregue ao usuário deixam de carregar esses valores.
+
 ## 0.25.0
 
 - **Provedor customizado, corpo da requisição (OPE-251, nandobfer/opex#490):** o diálogo ganha a seção "Corpo da

@@ -10,7 +10,7 @@ import { createKeyFailoverFetch, fetchWithKeyFailover, getAiProviderKeyPool } fr
 import { AiProviderError } from "../ai/errors.js";
 import { AI_REASONING_LEVELS, customAiIntegrationId, customAiProviderId, customSlugOf, customSlugOfIntegration, setKnownCustomAiProviders } from "../ai/providers.js";
 import { iaServerHooks } from "../server-config.js";
-import { AI_CUSTOM_PROVIDER_AUDIT_ENTITY, AI_CUSTOM_PROVIDERS_UPDATED_EVENT, DEFAULT_AI_CUSTOM_END_USER_ID, createAiCustomProviderSchema, customModelCostUsd, customRequestSensitiveValues, extraBodyConflict, mergeCustomRequestBody, normalizeExtraBody, redactCustomRequestValues, customProviderDefinition, slugifyCustomProviderName, uniqueCustomSlug, updateAiCustomProviderSchema, } from "./pure.js";
+import { AI_CUSTOM_PROVIDER_AUDIT_ENTITY, AI_CUSTOM_PROVIDERS_UPDATED_EVENT, DEFAULT_AI_CUSTOM_END_USER_ID, createAiCustomProviderSchema, customModelCostUsd, extraBodyConflict, mergeCustomRequestBody, normalizeExtraBody, customProviderDefinition, slugifyCustomProviderName, uniqueCustomSlug, updateAiCustomProviderSchema, } from "./pure.js";
 /**
  * Provedores customizados OpenAI compatible — SOMENTE servidor: cadastro (criar, editar, excluir),
  * lista de modelos (`GET {baseUrl}/models` + os manuais), geração pelo `@ai-sdk/openai-compatible`
@@ -302,40 +302,49 @@ async function requestBodyTransform(provider, options) {
         return undefined;
     const identifier = provider.endUserId.enabled ? { field: provider.endUserId.field, value: await endUserIdentifier(provider, options) } : null;
     const extraBody = provider.extraBody;
-    return { transform: (args) => mergeCustomRequestBody(args, { extraBody, identifier }), sensitive: customRequestSensitiveValues(extraBody, identifier?.value ?? null) };
+    return (args) => mergeCustomRequestBody(args, { extraBody, identifier });
+}
+/** Erros que o próprio app provoca (cancelamento e prazo): mantêm a mensagem, que não vem do provedor. */
+const LOCAL_ERROR_NAMES = new Set(["AbortError", "TimeoutError"]);
+/** Só os cabeçalhos de espera (`retry-after`/`retry-after-ms`) com valor numérico, que as novas tentativas da AI SDK leem. */
+function retryHeadersOnly(headers) {
+    if (!headers)
+        return undefined;
+    const kept = Object.entries(headers).filter(([name, value]) => /^retry-after(-ms)?$/i.test(name) && /^\d+(\.\d+)?$/.test(value.trim()));
+    return kept.length ? Object.fromEntries(kept) : undefined;
 }
 /**
- * Erro seguro de uma geração com corpo customizado: o `APICallError` do SDK guarda o corpo enviado
- * (`requestBodyValues`), a resposta bruta, os dados e a causa, e o `streamText` sem `onError` registra o erro inteiro.
- * Vira um `APICallError` novo com o status, os cabeçalhos, o `isRetryable` e a mensagem e a resposta sem os valores
- * sensíveis (o provedor pode ecoá-los), sem corpo, dados nem causa. Outros erros mantêm só o nome e a mensagem limpa.
+ * Erro seguro de uma geração com corpo customizado. O `APICallError` do SDK guarda o corpo enviado
+ * (`requestBodyValues`), a resposta bruta, os cabeçalhos, os dados e a causa, e o texto livre do provedor pode ecoar o
+ * identificador ou qualquer extra (inclusive números); o `streamText` sem `onError` registra o erro inteiro. Por isso vira
+ * um `APICallError` novo só com o status, o `isRetryable` e os cabeçalhos de espera numéricos, com uma mensagem local
+ * ("<provedor> recusou a geração (HTTP <status>)."), sem corpo, resposta, dados nem causa. Os demais erros ficam com o
+ * nome e uma mensagem local; cancelamento e prazo mantêm a mensagem deles.
  */
-function sanitizeCustomError(error, sensitive, APICallError) {
-    const clean = (text) => redactCustomRequestValues(text, sensitive);
+function sanitizeCustomError(error, providerName, APICallError) {
     if (APICallError.isInstance(error)) {
         return new APICallError({
-            message: clean(error.message),
+            message: `${providerName} recusou a geração${error.statusCode ? ` (HTTP ${error.statusCode})` : ""}.`,
             url: error.url,
             requestBodyValues: {},
             statusCode: error.statusCode,
-            responseHeaders: error.responseHeaders,
-            responseBody: error.responseBody === undefined ? undefined : clean(error.responseBody),
+            responseHeaders: retryHeadersOnly(error.responseHeaders),
             isRetryable: error.isRetryable,
         });
     }
     if (error instanceof Error) {
-        const safe = new Error(clean(error.message));
+        const safe = new Error(LOCAL_ERROR_NAMES.has(error.name) ? error.message : `Falha na geração de ${providerName} (${error.name}).`);
         safe.name = error.name;
         return safe;
     }
-    return new Error("Falha do provedor de IA");
+    return new Error(`Falha na geração de ${providerName}.`);
 }
 /** Aplica `sanitizeCustomError` na fronteira do modelo (geração, abertura do stream e erros no meio do stream). */
-async function withSafeErrors(model, sensitive) {
+async function withSafeErrors(model, providerName) {
     if (typeof model === "string")
         return model;
     const { wrapLanguageModel, APICallError } = await import("ai");
-    const sanitize = (error) => sanitizeCustomError(error, sensitive, APICallError);
+    const sanitize = (error) => sanitizeCustomError(error, providerName, APICallError);
     return wrapLanguageModel({
         model: model,
         middleware: {
@@ -377,9 +386,9 @@ export async function createCustomModel(providerId, modelId, options = {}) {
     if (!provider)
         throw new AiProviderError("Provedor customizado não encontrado: ele foi excluído?");
     const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
-    const custom = await requestBodyTransform(provider, options);
-    const body = custom ? { transformRequestBody: custom.transform } : {};
-    const safe = (model) => (custom ? withSafeErrors(model, custom.sensitive) : Promise.resolve(model));
+    const transformRequestBody = await requestBodyTransform(provider, options);
+    const body = transformRequestBody ? { transformRequestBody } : {};
+    const safe = (model) => (transformRequestBody ? withSafeErrors(model, provider.name) : Promise.resolve(model));
     const pool = await getAiProviderKeyPool(provider.integrationId);
     if (pool.length === 0) {
         const client = createOpenAICompatible({ name: providerId, baseURL: provider.baseUrl, includeUsage: true, ...body });

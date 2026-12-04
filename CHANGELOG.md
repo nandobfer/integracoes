@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.2
+
+- **Provedor customizado, erros reconstruídos sem texto do provedor (OPE-251, nandobfer/opex#490):** com parâmetros extras
+  ou o identificador ligados, o `APICallError` da geração vira um novo só com status, `isRetryable` e os cabeçalhos de
+  espera numéricos, e a mensagem local "<provedor> recusou a geração (HTTP <status>)."; resposta, demais cabeçalhos e o
+  texto livre do provedor (que podiam ecoar o hash ou um extra numérico) saem. Os demais erros ficam com o nome e uma
+  mensagem local. Sai a máscara por valor da 0.25.1 (`customRequestSensitiveValues`, `redactCustomRequestValues`).
+
 ## 0.25.1
 
 - **Provedor customizado, erros sem os valores do corpo (OPE-251, nandobfer/opex#490):** com parâmetros extras ou o

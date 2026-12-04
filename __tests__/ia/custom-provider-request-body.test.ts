@@ -175,7 +175,7 @@ describe("parâmetros extras", () => {
         const prepared = await prepareModel({ provider: "custom-kado-erro", model: "kado" })
         const error = await generateText({ model: prepared.model, prompt: "olá", maxRetries: 0 }).catch((caught: unknown) => caught)
         const message = describeAiError(error, "custom-kado-erro", "kado")
-        expect(message).toContain("safety_identifier")
+        expect(message).toBe("Kado recusou a geração (HTTP 400).")
         expect(message).not.toContain(sha256("instancia-dona"))
         expect(message).not.toContain("extra-secreto")
         const logged = JSON.stringify(rt.logger.lines)
@@ -183,16 +183,19 @@ describe("parâmetros extras", () => {
         expect(logged).not.toContain("extra-secreto")
     })
 
-    it("recusa que ecoa o hash e os extras: o erro entregue e o log do streamText não carregam corpo, resposta bruta nem valores", async () => {
-        setup("kado-eco", { extraBodyJson: JSON.stringify({ metadata: { user_ip: "203.0.113.9" } }), endUserId: { enabled: true, field: "safety_identifier" } })
+    it("recusa que ecoa o hash (mensagem, resposta e cabeçalho) e um extra numérico: o erro entregue e o log do streamText não carregam nada disso", async () => {
+        setup("kado-eco", { extraBodyJson: JSON.stringify({ metadata: { user_ip: "203.0.113.9", tenant_id: 987654 } }), endUserId: { enabled: true, field: "safety_identifier" } })
         configureIaServer({ endUserId: () => "instancia-dona" })
         const hash = sha256("instancia-dona")
         vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-            Response.json({ error: { message: `safety_identifier ${hash} recusado para user_ip 203.0.113.9`, param: hash } }, { status: 400 }),
+            Response.json(
+                { error: { message: `safety_identifier ${hash} recusado para user_ip 203.0.113.9 e tenant 987654`, param: hash } },
+                { status: 400, headers: { "x-debug-safety-identifier": hash, "x-tenant": "987654", "retry-after": "2" } },
+            ),
         )
         const leaks = (value: unknown) => {
             const text = inspect(value, { depth: 10 })
-            return text.includes(hash) || text.includes("203.0.113.9") || text.includes("instancia-dona")
+            return [hash, "203.0.113.9", "987654", "instancia-dona"].some((secret) => text.includes(secret))
         }
 
         const prepared = await prepareModel({ provider: "custom-kado-eco", model: "kado" })
@@ -200,9 +203,11 @@ describe("parâmetros extras", () => {
         expect(APICallError.isInstance(error)).toBe(true)
         const apiError = error as InstanceType<typeof APICallError>
         expect(apiError.statusCode).toBe(400)
+        expect(apiError.isRetryable).toBe(false)
+        expect(apiError.message).toBe("Kado recusou a geração (HTTP 400).")
         expect(apiError.requestBodyValues).toEqual({})
-        expect(apiError.message).toContain("[valor oculto]")
-        expect(apiError.responseBody).toContain("[valor oculto]")
+        expect(apiError.responseBody).toBeUndefined()
+        expect(apiError.responseHeaders).toEqual({ "retry-after": "2" })
         expect(leaks(error)).toBe(false)
         expect(leaks(describeAiError(error, "custom-kado-eco", "kado"))).toBe(false)
 

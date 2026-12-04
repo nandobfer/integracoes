@@ -190,7 +190,7 @@ describe("parâmetros extras", () => {
         vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
             Response.json(
                 { error: { message: `safety_identifier ${hash} recusado para user_ip 203.0.113.9 e tenant 987654`, param: hash } },
-                { status: 400, headers: { "x-debug-safety-identifier": hash, "x-tenant": "987654", "retry-after": "2" } },
+                { status: 400, headers: { "x-debug-safety-identifier": hash, "x-tenant": "987654", "retry-after-ms": "987654", "retry-after": "987654" } },
             ),
         )
         const leaks = (value: unknown) => {
@@ -207,7 +207,7 @@ describe("parâmetros extras", () => {
         expect(apiError.message).toBe("Kado recusou a geração (HTTP 400).")
         expect(apiError.requestBodyValues).toEqual({})
         expect(apiError.responseBody).toBeUndefined()
-        expect(apiError.responseHeaders).toEqual({ "retry-after": "2" })
+        expect(apiError.responseHeaders).toBeUndefined()
         expect(leaks(error)).toBe(false)
         expect(leaks(describeAiError(error, "custom-kado-eco", "kado"))).toBe(false)
 

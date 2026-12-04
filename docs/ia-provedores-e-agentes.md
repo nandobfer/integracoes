@@ -137,10 +137,10 @@ identificador do usuário final de <provedor>.".
 
 Os extras e o identificador não vão para log, auditoria (que registra só `parametrosExtras: boolean` e o nome do campo),
 evento de tempo real nem mensagem de erro. Com o corpo customizado ligado, os erros do modelo são reconstruídos na
-fronteira (0.25.2), porque o texto livre, a resposta e os cabeçalhos do provedor podem ecoar o identificador ou qualquer
-extra (inclusive números): o `APICallError` vira um novo só com o status, o `isRetryable` e os cabeçalhos de espera
-numéricos (`retry-after`/`retry-after-ms`), com a mensagem local "<provedor> recusou a geração (HTTP <status>).", sem
-`requestBodyValues`, resposta, demais cabeçalhos, `data` nem causa. Outros erros ficam com o nome e uma mensagem local
+fronteira (0.25.3), porque o texto livre, a resposta e qualquer cabeçalho do provedor (inclusive `Retry-After`) podem ecoar
+o identificador ou um extra (até numérico): o `APICallError` vira um novo só com o status e o `isRetryable`, com a
+mensagem local "<provedor> recusou a geração (HTTP <status>).", sem `requestBodyValues`, resposta, cabeçalhos, `data` nem
+causa (as novas tentativas da AI SDK usam o recuo padrão, sem o `Retry-After`). Outros erros ficam com o nome e uma mensagem local
 (cancelamento e prazo mantêm a deles), e o `request.body` do resultado não segue adiante. Assim o `console.error` do
 `streamText` sem `onError` e o erro entregue ao usuário não carregam esses valores; o diagnóstico do provedor fica de fora
 (desligue a opção para ver a mensagem original). O "Testar conexão" continua só com `GET /models`. Desligado e sem extras, o

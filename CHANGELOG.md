@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.3
+
+- **Provedor customizado, erros sem cabeçalhos (OPE-251, nandobfer/opex#490):** o `APICallError` reconstruído da geração
+  (corpo customizado ligado) não leva mais nenhum cabeçalho da resposta, nem os de espera (`Retry-After`/`Retry-After-Ms`),
+  que podiam ecoar um extra numérico no log do `streamText`; as novas tentativas da AI SDK seguem pelo recuo padrão.
+
 ## 0.25.2
 
 - **Provedor customizado, erros reconstruídos sem texto do provedor (OPE-251, nandobfer/opex#490):** com parâmetros extras

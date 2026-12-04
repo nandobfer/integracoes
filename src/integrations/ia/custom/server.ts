@@ -346,20 +346,14 @@ async function requestBodyTransform(provider: AiCustomProviderDto, options: Cust
 /** Erros que o próprio app provoca (cancelamento e prazo): mantêm a mensagem, que não vem do provedor. */
 const LOCAL_ERROR_NAMES = new Set(["AbortError", "TimeoutError"])
 
-/** Só os cabeçalhos de espera (`retry-after`/`retry-after-ms`) com valor numérico, que as novas tentativas da AI SDK leem. */
-function retryHeadersOnly(headers: Record<string, string> | undefined): Record<string, string> | undefined {
-    if (!headers) return undefined
-    const kept = Object.entries(headers).filter(([name, value]) => /^retry-after(-ms)?$/i.test(name) && /^\d+(\.\d+)?$/.test(value.trim()))
-    return kept.length ? Object.fromEntries(kept) : undefined
-}
-
 /**
  * Erro seguro de uma geração com corpo customizado. O `APICallError` do SDK guarda o corpo enviado
- * (`requestBodyValues`), a resposta bruta, os cabeçalhos, os dados e a causa, e o texto livre do provedor pode ecoar o
- * identificador ou qualquer extra (inclusive números); o `streamText` sem `onError` registra o erro inteiro. Por isso vira
- * um `APICallError` novo só com o status, o `isRetryable` e os cabeçalhos de espera numéricos, com uma mensagem local
- * ("<provedor> recusou a geração (HTTP <status>)."), sem corpo, resposta, dados nem causa. Os demais erros ficam com o
- * nome e uma mensagem local; cancelamento e prazo mantêm a mensagem deles.
+ * (`requestBodyValues`), a resposta bruta, os cabeçalhos, os dados e a causa, e o texto livre ou qualquer cabeçalho do
+ * provedor (inclusive os de espera) pode ecoar o identificador ou um extra, até numérico; o `streamText` sem `onError`
+ * registra o erro inteiro. Por isso vira um `APICallError` novo só com o status e o `isRetryable`, com uma mensagem local
+ * ("<provedor> recusou a geração (HTTP <status>)."), sem corpo, resposta, cabeçalhos, dados nem causa: as novas
+ * tentativas da AI SDK seguem pelo recuo padrão, sem o `Retry-After`. Os demais erros ficam com o nome e uma mensagem
+ * local; cancelamento e prazo mantêm a mensagem deles.
  */
 function sanitizeCustomError(error: unknown, providerName: string, APICallError: typeof import("ai").APICallError): unknown {
     if (APICallError.isInstance(error)) {
@@ -368,7 +362,6 @@ function sanitizeCustomError(error: unknown, providerName: string, APICallError:
             url: error.url,
             requestBodyValues: {},
             statusCode: error.statusCode,
-            responseHeaders: retryHeadersOnly(error.responseHeaders),
             isRetryable: error.isRetryable,
         })
     }

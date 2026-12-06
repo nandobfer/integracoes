@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0
+
+- **Ferramentas nativas de web (ZC-85, nandobfer/zaturno-crm#179):** `nativeWebTools(provider, model)` em `ia/server`
+  devolve `{ busca, leitura }` com as ferramentas oficiais da AI SDK de cada provedor — Gemini (`googleSearch` e
+  `urlContext`), OpenAI (`webSearch`, sem leitura) e Anthropic (`webSearch_20250305` e `webFetch_20250910`); no Vercel AI
+  Gateway, as do provedor de origem pelo prefixo do modelo. Os demais provedores devolvem `null`. Não há tabela de
+  modelos: o modelo decide na hora, e a recusa da API fica com quem chama. `nativeWebFamily` diz a família.
+
 ## 0.25.3
 
 - **Provedor customizado, erros sem cabeçalhos (OPE-251, nandobfer/opex#490):** o `APICallError` reconstruído da geração

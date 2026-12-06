@@ -21,11 +21,11 @@ O pacote é instalado direto do GitHub, sem token nem registry. O `dist/` é ver
 **tag imutável** `vX.Y.Z`:
 
 ```bash
-pnpm add github:nandobfer/integracoes#v0.25.3
+pnpm add github:nandobfer/integracoes#v0.26.0
 ```
 
 ```json
-{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.25.3" } }
+{ "dependencies": { "@nandobfer/integracoes": "github:nandobfer/integracoes#v0.26.0" } }
 ```
 
 A versão estável atual é a última entrada do `CHANGELOG.md` (e a tag mais recente do repositório); a cada release, os

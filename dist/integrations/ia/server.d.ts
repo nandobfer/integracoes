@@ -18,3 +18,4 @@ export declare function aiServerAdapters(options?: AiServerOptions): Integration
 export declare function aiCostServerAdapters(): IntegrationServerAdapter[];
 export { streamAi, prepareModel, samplingOptions, describeAiError, type AiStreamFile, type AiStreamRequest, type AiUsage, type AiStreamEvent, type PreparedModel } from "./ai/stream";
 export { configureIaServer, type IaServerHooks } from "./server-config";
+export { nativeWebTools, nativeWebFamily, type NativeWebTools, type NativeWebFamily } from "./ai/native-web";

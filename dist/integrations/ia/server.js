@@ -274,3 +274,4 @@ export function aiCostServerAdapters() {
 }
 export { streamAi, prepareModel, samplingOptions, describeAiError } from "./ai/stream.js";
 export { configureIaServer } from "./server-config.js";
+export { nativeWebTools, nativeWebFamily } from "./ai/native-web.js";

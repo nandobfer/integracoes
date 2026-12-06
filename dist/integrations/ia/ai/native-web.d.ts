@@ -22,3 +22,16 @@ export declare function nativeWebFamily(provider: string, model: string): Native
  * que alcança a geração). O nome da ferramenta no `ToolSet` é livre; o provedor reconhece pelo id da ferramenta.
  */
 export declare function nativeWebTools(provider: string, model: string): Promise<NativeWebTools>;
+/** Página que o PROVEDOR comprovou ter lido (não o que o modelo escreveu); `texto` = o conteúdo literal, quando ele vem. */
+export interface NativeReadEvidence {
+    url: string;
+    texto: string | null;
+}
+/**
+ * Evidência da leitura nativa nos passos da geração (AI SDK): só o que o provedor devolveu como lido.
+ * - Anthropic `web_fetch`: resultado da ferramenta executada pelo provedor (`web_fetch_result`), com a URL e, quando o
+ *   documento é texto, o conteúdo literal da página;
+ * - Gemini `url_context`: `urlContextMetadata` com o status de recuperação de cada URL (sem o texto).
+ * Erro de leitura, status diferente de sucesso ou texto do modelo não contam.
+ */
+export declare function nativeReadEvidence(steps: readonly unknown[] | null | undefined): NativeReadEvidence[];

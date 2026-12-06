@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.1
+
+- **Evidência da leitura nativa (ZC-85, nandobfer/zaturno-crm#179):** `nativeReadEvidence(steps)` em `ia/server` devolve
+  só as páginas que o PROVEDOR comprovou ter lido nos passos da geração — Anthropic `web_fetch` (resultado executado pelo
+  provedor, com o texto literal quando a página é texto) e Gemini `url_context` (`urlContextMetadata` com status de
+  sucesso, sem texto). O texto escrito pelo modelo nunca conta como leitura.
+
 ## 0.26.0
 
 - **Ferramentas nativas de web (ZC-85, nandobfer/zaturno-crm#179):** `nativeWebTools(provider, model)` em `ia/server`

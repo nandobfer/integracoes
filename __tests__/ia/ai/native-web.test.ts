@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { nativeWebFamily, nativeWebTools } from "../../../src/integrations/ia/ai/native-web"
+import { nativeReadEvidence, nativeWebFamily, nativeWebTools } from "../../../src/integrations/ia/ai/native-web"
 
 const idOf = (tool: unknown) => (tool as { id?: string } | null)?.id ?? null
 
@@ -34,5 +34,34 @@ describe("ferramentas nativas de web por provedor", () => {
         for (const provider of ["deepseek", "opencode", "opencode-go", "command-code", "jev", "custom-meu"]) {
             expect(await nativeWebTools(provider, "qualquer")).toEqual({ busca: null, leitura: null })
         }
+    })
+})
+
+describe("evidência da leitura nativa", () => {
+    it("Anthropic web_fetch: URL e texto literal do resultado executado pelo provedor; erro não conta", () => {
+        const steps = [
+            {
+                content: [
+                    { type: "text", text: "WhatsApp +55 31 99876-5432 (inventado)" },
+                    { type: "tool-result", providerExecuted: true, output: { type: "web_fetch_result", url: "https://wa.me/5531998765432", content: { source: { type: "text", data: "Conversar com +55 31 99876-5432 no WhatsApp" } } } },
+                    { type: "tool-result", providerExecuted: true, output: { type: "web_fetch_result", url: "https://a.com/doc.pdf", content: { source: { type: "base64", data: "JVBER" } } } },
+                    { type: "tool-result", isError: true, output: { type: "web_fetch_tool_result_error", errorCode: "url_not_accessible" } },
+                ],
+            },
+        ]
+        expect(nativeReadEvidence(steps)).toEqual([
+            { url: "https://wa.me/5531998765432", texto: "Conversar com +55 31 99876-5432 no WhatsApp" },
+            { url: "https://a.com/doc.pdf", texto: null },
+        ])
+    })
+
+    it("Gemini url_context: só as URLs recuperadas com sucesso, sem texto", () => {
+        const steps = [{ content: [], providerMetadata: { google: { urlContextMetadata: { urlMetadata: [{ retrievedUrl: "https://a.com", urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }, { retrievedUrl: "https://b.com", urlRetrievalStatus: "URL_RETRIEVAL_STATUS_ERROR" }] } } } }]
+        expect(nativeReadEvidence(steps)).toEqual([{ url: "https://a.com", texto: null }])
+    })
+
+    it("só texto do modelo, sem resultado do provedor: nenhuma evidência", () => {
+        expect(nativeReadEvidence([{ content: [{ type: "text", text: "Li a página https://a.com" }] }])).toEqual([])
+        expect(nativeReadEvidence(null)).toEqual([])
     })
 })

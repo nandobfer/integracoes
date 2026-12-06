@@ -36,3 +36,33 @@ export async function nativeWebTools(provider, model) {
     }
     return NONE;
 }
+const GOOGLE_RETRIEVAL_SUCCESS = "URL_RETRIEVAL_STATUS_SUCCESS";
+/**
+ * Evidência da leitura nativa nos passos da geração (AI SDK): só o que o provedor devolveu como lido.
+ * - Anthropic `web_fetch`: resultado da ferramenta executada pelo provedor (`web_fetch_result`), com a URL e, quando o
+ *   documento é texto, o conteúdo literal da página;
+ * - Gemini `url_context`: `urlContextMetadata` com o status de recuperação de cada URL (sem o texto).
+ * Erro de leitura, status diferente de sucesso ou texto do modelo não contam.
+ */
+export function nativeReadEvidence(steps) {
+    const out = new Map();
+    for (const raw of steps ?? []) {
+        const step = raw;
+        for (const part of step.content ?? []) {
+            const item = part;
+            if (item.type !== "tool-result" || item.isError)
+                continue;
+            const result = (item.output ?? item.result);
+            if (result?.type !== "web_fetch_result" || typeof result.url !== "string")
+                continue;
+            const source = result.content?.source;
+            out.set(result.url, { url: result.url, texto: source?.type === "text" && typeof source.data === "string" ? source.data : null });
+        }
+        const google = step.providerMetadata?.google;
+        for (const meta of google?.urlContextMetadata?.urlMetadata ?? []) {
+            if (typeof meta.retrievedUrl === "string" && meta.urlRetrievalStatus === GOOGLE_RETRIEVAL_SUCCESS && !out.has(meta.retrievedUrl))
+                out.set(meta.retrievedUrl, { url: meta.retrievedUrl, texto: null });
+        }
+    }
+    return [...out.values()];
+}

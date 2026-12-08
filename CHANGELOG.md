@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.27.1
+
+- **Abas hospedadas, revisão da OPE-263:**
+  - o `HostedIntegrationPanel` mantém a **Documentação da API** (`ApiDocsCard`, pelo mesmo critério do `hasApiDocs`):
+    a URL do Swagger salva continua editável e o "Explorar" abre o `ExplorerPane` da integração dentro da aba (o
+    voltar retorna ao formulário, com o rascunho);
+  - gravação em andamento segura a troca de aba: o painel avisa `onPendingChange` e "Provedores de IA" recusa a troca
+    ("Aguarde o salvamento terminar para trocar de aba.") em vez de oferecer um descarte que não cancelaria o PATCH;
+  - o skeleton reproduz o painel: resumo no `CardHeaderWithActions` com o espaço do "Testar conexão", Documentação
+    da API (quando houver), um campo por campo público e o rodapé (`DETAIL_ACTIONS_CLASS`, exportado pelo
+    `DetailActions`).
+
 ## 0.27.0
 
 - **Integração hospedada como aba da mãe (OPE-263, nandobfer/opex#512):** campo opcional `hostTab` na definição (com

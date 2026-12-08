@@ -34,7 +34,8 @@ chaveiro, fallback, consumo e geração são da biblioteca. A biblioteca não co
   dólar (PTAX)" (`fx_ptax`) e "Preços de modelos (models.dev)" (`models_dev`) como as abas "Cotação do dólar"
   (`?aba=cotacao-dolar`) e "Preços de modelos" (`?aba=precos-modelos`) de "Provedores de IA", ao lado de "Provedores"
   (padrão). Elas saem da lista principal, `/integracoes/fx_ptax` e `/integracoes/models_dev` redirecionam para a aba, e
-  cada aba (`HostedIntegrationPanel`) tem os campos, o "Testar conexão" e os logs pelo botão do título. Ids, valores
+  cada aba (`HostedIntegrationPanel`) tem os campos, a Documentação da API com o explorador, o "Testar conexão" e os
+  logs pelo botão do título; com uma gravação em andamento, a troca de aba espera ela terminar. Ids, valores
   salvos, testers e a rotina `fx-ptax-daily` não mudam. Sem a opção, continuam integrações próprias (e os subpaths
   `/fx-ptax` e `/models-dev` seguem exportados como antes).
 

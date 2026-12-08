@@ -17,14 +17,18 @@ import { aiCostIntegrations, aiIntegrationList } from "../../src/integrations/ia
  */
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), usePathname: () => "/integracoes/provedores-ia", useSearchParams: () => new URLSearchParams() }))
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+vi.mock("sonner", () => ({ toast }))
 vi.mock("../../src/react/central/detail/DetailHeader", () => ({ DetailHeader: () => null }))
 vi.mock("../../src/react/central/detail/HostedIntegrationPanel", () => ({
-    HostedIntegrationPanel: ({ id, onDirtyChange }: { id: string; onDirtyChange?: (dirty: boolean) => void }) => (
+    HostedIntegrationPanel: ({ id, onDirtyChange, onPendingChange }: { id: string; onDirtyChange?: (dirty: boolean) => void; onPendingChange?: (pending: boolean) => void }) => (
         <div>
             <p>painel de {id}</p>
             <button type="button" onClick={() => onDirtyChange?.(true)}>
                 editar {id}
+            </button>
+            <button type="button" onClick={() => onPendingChange?.(true)}>
+                salvando {id}
             </button>
         </div>
     ),
@@ -86,6 +90,18 @@ describe("Provedores de IA com as fontes de custo", () => {
         expect(await screen.findByText("Descartar alterações?")).toBeTruthy()
         fireEvent.click(screen.getByRole("button", { name: "Descartar" }))
         await waitFor(() => expect(window.location.search).toBe(""))
+    })
+
+    it("com uma gravação em andamento, a troca de aba espera (sem oferecer descarte)", async () => {
+        window.history.replaceState(null, "", "/integracoes/provedores-ia?aba=cotacao-dolar")
+        wrap(hosted)
+        fireEvent.click(await screen.findByRole("button", { name: "editar fx_ptax" }))
+        fireEvent.click(screen.getByRole("button", { name: "salvando fx_ptax" }))
+        fireEvent.click(screen.getByRole("tab", { name: /Provedores/ }))
+        expect(toast.info).toHaveBeenCalledWith("Aguarde o salvamento terminar para trocar de aba.")
+        expect(screen.queryByText("Descartar alterações?")).toBeNull()
+        expect(window.location.search).toBe("?aba=cotacao-dolar")
+        expect(screen.getByText("painel de fx_ptax")).toBeTruthy()
     })
 
     it("sem integrações hospedadas, a página fica como antes, sem barra de abas", async () => {

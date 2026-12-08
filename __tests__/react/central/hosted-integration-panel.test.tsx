@@ -18,6 +18,18 @@ import { aiCostIntegrations, aiIntegrationList } from "../../../src/integrations
  */
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("../../../src/react/central/detail/ExplorerPane", () => ({
+    ExplorerPane: ({ id, swaggerUrl, onBack }: { id: string; swaggerUrl: string; onBack: () => void }) => (
+        <div>
+            <p>
+                explorador de {id} em {swaggerUrl}
+            </p>
+            <button type="button" onClick={onBack}>
+                voltar do explorador
+            </button>
+        </div>
+    ),
+}))
 vi.mock("../../../src/react/central/IntegrationTestDialog", () => ({
     IntegrationTestDialog: ({ integrationId }: { integrationId: string | null }) => (integrationId ? <p>teste de {integrationId}</p> : null),
 }))
@@ -27,7 +39,7 @@ import { IntegrationDebugTargetProvider } from "../../../src/react/central/detai
 
 const registry = createIntegrationRegistry({ integrations: [...aiIntegrationList(), ...aiCostIntegrations({ inProvidersHub: true })] })
 
-const detail = (baseUrl: string): IntegrationDetailDto =>
+const detail = (baseUrl: string, swaggerUrl: string | null = null): IntegrationDetailDto =>
     ({
         id: "fx_ptax",
         definition: registry.require("fx_ptax"),
@@ -35,7 +47,7 @@ const detail = (baseUrl: string): IntegrationDetailDto =>
         secrets: {},
         encryptionKeyConfigured: true,
         health: { status: "ok" },
-        swaggerUrl: null,
+        swaggerUrl,
         testable: true,
         capabilities: { edit: true, explore: true, test: true, logs: true, run: true, reveal: true },
     }) as unknown as IntegrationDetailDto
@@ -93,10 +105,24 @@ describe("HostedIntegrationPanel", () => {
         await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true))
     })
 
-    it("mostra o skeleton ao carregar e o erro com Tentar novamente", async () => {
+    it("mantém a Documentação da API: a URL salva abre o explorador na aba e o voltar retorna ao formulário", async () => {
+        wrap(<HostedIntegrationPanel id="fx_ptax" />, { get: vi.fn(async () => ({ data: { data: detail("https://olinda.example/odata", "https://olinda.example/openapi.json") } })) as never })
+        expect(await screen.findByText("Documentação da API")).toBeTruthy()
+        expect(screen.getByDisplayValue("https://olinda.example/openapi.json")).toBeTruthy()
+        fireEvent.click(screen.getByRole("button", { name: /Explorar/ }))
+        expect(await screen.findByText("explorador de fx_ptax em https://olinda.example/openapi.json")).toBeTruthy()
+        fireEvent.click(screen.getByRole("button", { name: "voltar do explorador" }))
+        expect(await screen.findByDisplayValue("https://olinda.example/odata")).toBeTruthy()
+    })
+
+    it("mostra o skeleton ao carregar (com as ações, a documentação e o rodapé) e o erro com Tentar novamente", async () => {
         const get = vi.fn().mockRejectedValueOnce(new Error("falhou")).mockResolvedValueOnce({ data: { data: detail("https://olinda.example/odata") } })
         wrap(<HostedIntegrationPanel id="fx_ptax" />, { get: get as never })
-        expect(screen.getByRole("status", { name: "Carregando integração" })).toBeTruthy()
+        const skeleton = screen.getByRole("status", { name: "Carregando integração" })
+        expect(skeleton.querySelector('[data-slot="card-header-actions"]')).toBeTruthy()
+        // Resumo, Documentação da API e campos públicos, como no painel carregado.
+        expect(skeleton.querySelectorAll(".bg-card").length).toBe(3)
+        expect(skeleton.querySelector(".border-t.pt-6")).toBeTruthy()
         fireEvent.click(await screen.findByRole("button", { name: /Tentar novamente/ }))
         expect(await screen.findByDisplayValue("https://olinda.example/odata")).toBeTruthy()
     })

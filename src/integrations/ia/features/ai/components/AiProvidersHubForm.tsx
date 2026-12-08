@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { motion } from "framer-motion"
+import { toast } from "sonner"
 import { DollarSign, Plug, Settings2, Tags, type LucideIcon } from "lucide-react"
 import { isHostedIntegration } from "../../../../../core/definition"
 import type { IntegrationEditorFormProps } from "../../../../../react/adapter"
@@ -36,12 +37,21 @@ export function AiProvidersHubForm({ def, data }: IntegrationEditorFormProps) {
     )
     const tabIds = useMemo(() => tabs.map((tab) => tab.id), [tabs])
     const [tabDirty, setTabDirty] = useState(false)
+    const [tabPending, setTabPending] = useState(false)
     const [resetKey, setResetKey] = useState(0)
     const { tab, requestTab, pendingTab, confirmDiscard, cancelDiscard } = useIntegrationTab<string>(tabIds, AI_PROVIDERS_LIST_TAB_ID, tabDirty, () => {
         setTabDirty(false)
         setResetKey((value) => value + 1)
     })
     const active = hosted.find((item) => item.hostTab === tab)
+    // Com uma gravação em andamento, a troca de aba espera: descartar não cancelaria o envio já feito.
+    const selectTab = (next: string) => {
+        if (tabPending && next !== tab) {
+            toast.info("Aguarde o salvamento terminar para trocar de aba.")
+            return
+        }
+        requestTab(next)
+    }
 
     return (
         <motion.div
@@ -56,8 +66,8 @@ export function AiProvidersHubForm({ def, data }: IntegrationEditorFormProps) {
             {hosted.length === 0 ? (
                 <AiProvidersTab />
             ) : (
-                <IntegrationTabs tabs={tabs} active={tab} onSelect={requestTab} pendingTab={pendingTab} onConfirmDiscard={confirmDiscard} onCancelDiscard={cancelDiscard} label="Seções dos provedores de IA">
-                    {active ? <HostedIntegrationPanel key={`${active.id}-${resetKey}`} id={active.id} onDirtyChange={setTabDirty} /> : <AiProvidersTab />}
+                <IntegrationTabs tabs={tabs} active={tab} onSelect={selectTab} pendingTab={pendingTab} onConfirmDiscard={confirmDiscard} onCancelDiscard={cancelDiscard} label="Seções dos provedores de IA">
+                    {active ? <HostedIntegrationPanel key={`${active.id}-${resetKey}`} id={active.id} onDirtyChange={setTabDirty} onPendingChange={setTabPending} /> : <AiProvidersTab />}
                 </IntegrationTabs>
             )}
         </motion.div>

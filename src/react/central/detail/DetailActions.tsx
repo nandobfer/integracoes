@@ -9,10 +9,13 @@ interface DetailActionsProps {
     onUndo: () => void
 }
 
+/** Leiaute do rodapé (o skeleton reaproveita para reservar o mesmo espaço). */
+export const DETAIL_ACTIONS_CLASS = "flex justify-end gap-2 border-t border-gray-200 pt-6 dark:border-gray-700"
+
 /** Rodapé do formulário: desfazer e salvar. */
 export function DetailActions({ dirty, pending, onUndo }: DetailActionsProps) {
     return (
-        <div className="flex justify-end gap-2 border-t border-gray-200 pt-6 dark:border-gray-700">
+        <div className={DETAIL_ACTIONS_CLASS}>
             <Button type="button" variant="outline" onClick={onUndo} disabled={!dirty || pending}>
                 <Undo2 className="mr-2 h-4 w-4" /> Desfazer
             </Button>

@@ -104,6 +104,20 @@ describe("Provedores de IA com as fontes de custo", () => {
         expect(screen.getByText("painel de fx_ptax")).toBeTruthy()
     })
 
+    it("descarte já aberto é recusado se a gravação começou depois: a aba fica e nada é descartado", async () => {
+        window.history.replaceState(null, "", "/integracoes/provedores-ia?aba=cotacao-dolar")
+        wrap(hosted)
+        fireEvent.click(await screen.findByRole("button", { name: "editar fx_ptax" }))
+        fireEvent.click(screen.getByRole("tab", { name: /Provedores/ }))
+        expect(await screen.findByText("Descartar alterações?")).toBeTruthy()
+        fireEvent.click(screen.getByRole("button", { name: "salvando fx_ptax", hidden: true }))
+        fireEvent.click(screen.getByRole("button", { name: "Descartar" }))
+        expect(toast.info).toHaveBeenCalledWith("Aguarde o salvamento terminar para trocar de aba.")
+        await waitFor(() => expect(screen.queryByText("Descartar alterações?")).toBeNull())
+        expect(window.location.search).toBe("?aba=cotacao-dolar")
+        expect(screen.getByText("painel de fx_ptax")).toBeTruthy()
+    })
+
     it("sem integrações hospedadas, a página fica como antes, sem barra de abas", async () => {
         wrap(own)
         expect(await screen.findByText("Gemini")).toBeTruthy()

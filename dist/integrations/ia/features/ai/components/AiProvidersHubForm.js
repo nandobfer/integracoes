@@ -1,6 +1,6 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { DollarSign, Plug, Settings2, Tags } from "lucide-react";
@@ -30,7 +30,11 @@ export function AiProvidersHubForm({ def, data }) {
     const tabs = useMemo(() => [PROVIDERS_TAB, ...hosted.map((item) => ({ id: item.hostTab, label: HOSTED_TAB_LOOK[item.hostTab]?.label ?? item.name, icon: HOSTED_TAB_LOOK[item.hostTab]?.icon ?? Settings2 }))], [hosted]);
     const tabIds = useMemo(() => tabs.map((tab) => tab.id), [tabs]);
     const [tabDirty, setTabDirty] = useState(false);
-    const [tabPending, setTabPending] = useState(false);
+    // Gravação em andamento na aba: ref atualizada no próprio envio (síncrona), lida na seleção e na confirmação do descarte.
+    const savingRef = useRef(false);
+    const setTabPending = useCallback((pending) => {
+        savingRef.current = pending;
+    }, []);
     const [resetKey, setResetKey] = useState(0);
     const { tab, requestTab, pendingTab, confirmDiscard, cancelDiscard } = useIntegrationTab(tabIds, AI_PROVIDERS_LIST_TAB_ID, tabDirty, () => {
         setTabDirty(false);
@@ -38,12 +42,22 @@ export function AiProvidersHubForm({ def, data }) {
     });
     const active = hosted.find((item) => item.hostTab === tab);
     // Com uma gravação em andamento, a troca de aba espera: descartar não cancelaria o envio já feito.
+    const waitForSave = () => toast.info("Aguarde o salvamento terminar para trocar de aba.");
     const selectTab = (next) => {
-        if (tabPending && next !== tab) {
-            toast.info("Aguarde o salvamento terminar para trocar de aba.");
+        if (savingRef.current && next !== tab) {
+            waitForSave();
             return;
         }
         requestTab(next);
     };
-    return (_jsxs(motion.div, { initial: { opacity: 0, x: -24 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -24 }, transition: { duration: 0.22, ease: "easeOut" }, className: "flex min-w-0 flex-col gap-6", children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: false }), hosted.length === 0 ? (_jsx(AiProvidersTab, {})) : (_jsx(IntegrationTabs, { tabs: tabs, active: tab, onSelect: selectTab, pendingTab: pendingTab, onConfirmDiscard: confirmDiscard, onCancelDiscard: cancelDiscard, label: "Se\u00E7\u00F5es dos provedores de IA", children: active ? _jsx(HostedIntegrationPanel, { id: active.id, onDirtyChange: setTabDirty, onPendingChange: setTabPending }, `${active.id}-${resetKey}`) : _jsx(AiProvidersTab, {}) }))] }, "form"));
+    // Um descarte já aberto também revalida: se a gravação começou depois, a confirmação é recusada e a aba fica.
+    const confirmTabDiscard = () => {
+        if (savingRef.current) {
+            cancelDiscard();
+            waitForSave();
+            return;
+        }
+        confirmDiscard();
+    };
+    return (_jsxs(motion.div, { initial: { opacity: 0, x: -24 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -24 }, transition: { duration: 0.22, ease: "easeOut" }, className: "flex min-w-0 flex-col gap-6", children: [_jsx(DetailHeader, { def: def, data: data, hasAnySecret: false }), hosted.length === 0 ? (_jsx(AiProvidersTab, {})) : (_jsx(IntegrationTabs, { tabs: tabs, active: tab, onSelect: selectTab, pendingTab: pendingTab, onConfirmDiscard: confirmTabDiscard, onCancelDiscard: cancelDiscard, label: "Se\u00E7\u00F5es dos provedores de IA", children: active ? _jsx(HostedIntegrationPanel, { id: active.id, onDirtyChange: setTabDirty, onPendingChange: setTabPending }, `${active.id}-${resetKey}`) : _jsx(AiProvidersTab, {}) }))] }, "form"));
 }

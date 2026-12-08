@@ -3,7 +3,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, notifyManager } from "@tanstack/react-query"
 import { createIntegrationRegistry } from "../../src/core/registry"
 import type { IntegrationDetailDto } from "../../src/core/dto"
 import { IntegrationsProvider } from "../../src/react/provider"
@@ -67,7 +67,18 @@ function open(patch: IntegrationsHttpClient["patch"] = vi.fn() as never) {
 beforeEach(() => {
     vi.clearAllMocks()
     media.narrow = false
+    notifyManager.setScheduler((callback: () => void) => setTimeout(callback, 0))
 })
+
+/** Segura as notificações do TanStack Query (o `isPending` da mutação não chega à tela) até `release`. */
+function holdQueryNotifications() {
+    const held: Array<() => void> = []
+    notifyManager.setScheduler((callback: () => void) => void held.push(callback))
+    return () => {
+        notifyManager.setScheduler((callback: () => void) => setTimeout(callback, 0))
+        for (const callback of held.splice(0)) callback()
+    }
+}
 
 describe("logs do título nas abas de custo", () => {
     it.each([
@@ -115,5 +126,39 @@ describe("gravação em andamento na aba", () => {
         fireEvent.click(screen.getByRole("tab", { name: /Provedores/ }))
         await waitFor(() => expect(window.location.search).toBe(""))
         expect(screen.queryByText("Descartar alterações?")).toBeNull()
+    })
+
+    it("a seleção que chega antes da notificação da mutação também espera (PATCH sem resposta)", async () => {
+        window.history.replaceState(null, "", "/integracoes/provedores-ia?aba=cotacao-dolar")
+        const patch = vi.fn(() => new Promise(() => undefined))
+        open(patch as never)
+        fireEvent.change(await screen.findByDisplayValue("https://olinda.example/odata"), { target: { value: "https://nova.example/odata" } })
+        const release = holdQueryNotifications()
+        fireEvent.submit(screen.getByRole("form", { name: "Cotação do dólar (PTAX)" }))
+        // O botão Salvar ainda não mostra o envio: a mutação não notificou a tela.
+        expect(screen.getByRole("button", { name: /Salvar/ }).hasAttribute("disabled")).toBe(false)
+        fireEvent.click(screen.getByRole("tab", { name: /Provedores/ }))
+        expect(toast.info).toHaveBeenCalledWith("Aguarde o salvamento terminar para trocar de aba.")
+        expect(screen.queryByText("Descartar alterações?")).toBeNull()
+        expect(window.location.search).toBe("?aba=cotacao-dolar")
+        release()
+        await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
+    })
+
+    it("descarte aberto antes do envio é recusado ao confirmar com o PATCH sem resposta", async () => {
+        window.history.replaceState(null, "", "/integracoes/provedores-ia?aba=cotacao-dolar")
+        const patch = vi.fn(() => new Promise(() => undefined))
+        open(patch as never)
+        fireEvent.change(await screen.findByDisplayValue("https://olinda.example/odata"), { target: { value: "https://nova.example/odata" } })
+        fireEvent.click(screen.getByRole("tab", { name: /Provedores/ }))
+        expect(await screen.findByText("Descartar alterações?")).toBeTruthy()
+        const release = holdQueryNotifications()
+        fireEvent.submit(screen.getByRole("form", { name: "Cotação do dólar (PTAX)", hidden: true }))
+        fireEvent.click(screen.getByRole("button", { name: "Descartar" }))
+        expect(toast.info).toHaveBeenCalledWith("Aguarde o salvamento terminar para trocar de aba.")
+        expect(window.location.search).toBe("?aba=cotacao-dolar")
+        release()
+        await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
+        expect(screen.getByDisplayValue("https://nova.example/odata")).toBeTruthy()
     })
 })

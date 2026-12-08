@@ -107,8 +107,8 @@ describe("HostedIntegrationPanel", () => {
 
     it("mantém a Documentação da API: a URL salva abre o explorador na aba e o voltar retorna ao formulário", async () => {
         wrap(<HostedIntegrationPanel id="fx_ptax" />, { get: vi.fn(async () => ({ data: { data: detail("https://olinda.example/odata", "https://olinda.example/openapi.json") } })) as never })
-        expect(await screen.findByText("Documentação da API")).toBeTruthy()
-        expect(screen.getByDisplayValue("https://olinda.example/openapi.json")).toBeTruthy()
+        expect(await screen.findByDisplayValue("https://olinda.example/openapi.json")).toBeTruthy()
+        expect(screen.getByText("Documentação da API")).toBeTruthy()
         fireEvent.click(screen.getByRole("button", { name: /Explorar/ }))
         expect(await screen.findByText("explorador de fx_ptax em https://olinda.example/openapi.json")).toBeTruthy()
         fireEvent.click(screen.getByRole("button", { name: "voltar do explorador" }))

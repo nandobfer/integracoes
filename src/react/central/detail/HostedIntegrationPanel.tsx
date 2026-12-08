@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { PlugZap } from "lucide-react"
-import { isCardManagedField, type IntegrationDef, type IntegrationId, type PublicFieldValue } from "../../../index"
+import { isCardManagedField, SWAGGER_URL_DESCRIPTION, type IntegrationDef, type IntegrationId, type PublicFieldValue } from "../../../index"
 import { FULL_CAPABILITIES, INTEGRATION_UNTESTED_MESSAGE, type IntegrationDetailDto } from "../../../core/dto"
 import { formatLogTimestamp } from "../../../core/log-format"
 import { Button } from "../../ui/button"
@@ -21,7 +21,8 @@ import { DETAIL_ACTIONS_CLASS, DetailActions } from "./DetailActions"
 import { cardMotion, FIELD_GRID } from "./draft"
 import { hasApiDocs } from "./EditorForm"
 import { ExplorerPane } from "./ExplorerPane"
-import { PublicFieldsCard } from "./PublicFieldsCard"
+import { PUBLIC_FIELDS_DESCRIPTION, PublicFieldsCard } from "./PublicFieldsCard"
+import { Label } from "../../ui/label"
 import { SecretFieldsCard } from "./SecretFieldsCard"
 import { useIntegrationDraft } from "./useIntegrationDraft"
 
@@ -41,58 +42,109 @@ const formMotion = {
     transition: { duration: 0.22, ease: "easeOut" },
 } as const
 
-/** Cabeçalho de card (título e descrição) no skeleton. */
-function SkeletonCardHeader() {
+const SKELETON_FILL = "pointer-events-none absolute inset-0 animate-pulse rounded-md bg-muted"
+
+/**
+ * Texto do skeleton: o mesmo texto do painel, invisível, sob o bloco pulsante. Ocupa as mesmas linhas em qualquer
+ * largura (quebra igual à do conteúdo carregado), então nada pula quando os dados chegam.
+ */
+function SkeletonText({ text }: { text: string }) {
     return (
-        <CardHeader>
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-4 w-full" />
-        </CardHeader>
+        <>
+            <span className="invisible">{text}</span>
+            <span aria-hidden className={SKELETON_FILL} />
+        </>
     )
 }
 
+/** Bloco do skeleton com a altura de um controle (campo, botão). */
+function SkeletonBlock({ className }: { className: string }) {
+    return <Skeleton className={className} />
+}
+
+/** Mesmo texto das descrições do card "Documentação da API" sem autenticação automática e do Última alteração. */
+const API_DOCS_DESCRIPTION = "Sem autenticação automática: o explorador chama a API sem credenciais."
+const UPDATED_AT_SAMPLE = "Última alteração em 00/00/0000 00:00"
+
 /**
- * Mesma estrutura do painel carregado: o resumo no leiaute responsivo do `CardHeaderWithActions` (o "Testar conexão"
- * desce para a própria linha em card estreito), a Documentação da API (quando a integração tem), os campos públicos e
- * o rodapé Desfazer/Salvar.
+ * Mesma estrutura e os mesmos textos (invisíveis) do painel carregado: o resumo no leiaute responsivo do
+ * `CardHeaderWithActions` (o "Testar conexão" desce para a própria linha em card estreito), a Documentação da API
+ * (rótulo, linha da URL com o Explorar e o texto de ajuda), os campos públicos (rótulo, campo e descrição de cada um)
+ * e o rodapé Desfazer/Salvar. Sem a definição, um campo genérico.
  */
-export function HostedIntegrationPanelSkeleton({ apiDocs = true, fields = 1, actions = true }: { apiDocs?: boolean; fields?: number; actions?: boolean }) {
+export function HostedIntegrationPanelSkeleton({ def, actions = true }: { def?: IntegrationDef; actions?: boolean }) {
+    const fields = def ? visiblePublicFields(def) : []
+    const apiDocs = def ? hasApiDocs(def) : true
     return (
         <div className="flex min-w-0 flex-col gap-6" role="status" aria-label="Carregando integração">
             <Card>
-                <CardHeaderWithActions actions={<Skeleton className="h-8 w-36" />}>
-                    <Skeleton className="h-5 w-56" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-3 w-40" />
+                <CardHeaderWithActions actions={<SkeletonBlock className="h-8 w-40" />}>
+                    <CardTitle className="relative flex items-center gap-2 text-base">
+                        <SkeletonText text={def?.name ?? "Integração"} />
+                    </CardTitle>
+                    <CardDescription className="relative">
+                        <SkeletonText text={def?.description ?? "Carregando a integração"} />
+                    </CardDescription>
+                    <p className="relative text-xs text-muted-foreground">
+                        <SkeletonText text={UPDATED_AT_SAMPLE} />
+                    </p>
                 </CardHeaderWithActions>
             </Card>
             {apiDocs && (
                 <Card>
-                    <SkeletonCardHeader />
-                    <CardContent className="space-y-2">
-                        <Skeleton className="h-4 w-48" />
-                        <Skeleton className="h-9 w-full" />
-                    </CardContent>
-                </Card>
-            )}
-            {fields > 0 && (
-                <Card>
-                    <SkeletonCardHeader />
-                    <CardContent className={FIELD_GRID}>
-                        {Array.from({ length: fields }, (_, index) => (
-                            <div key={index} className="space-y-2">
-                                <Skeleton className="h-4 w-32" />
-                                <Skeleton className="h-9 w-full" />
-                                <Skeleton className="h-3 w-48" />
+                    <CardHeader>
+                        <CardTitle className="relative text-base">
+                            <SkeletonText text="Documentação da API" />
+                        </CardTitle>
+                        <CardDescription className="relative">
+                            <SkeletonText text={API_DOCS_DESCRIPTION} />
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="space-y-1.5">
+                            <Label className="relative flex items-center gap-1.5">
+                                <SkeletonText text="Documentação Swagger (OpenAPI)" />
+                            </Label>
+                            <div className="flex gap-2">
+                                <SkeletonBlock className="h-9 min-w-0 flex-1" />
+                                <SkeletonBlock className="h-9 w-28 shrink-0" />
                             </div>
-                        ))}
+                            <p className="relative text-xs text-muted-foreground">
+                                <SkeletonText text={SWAGGER_URL_DESCRIPTION} />
+                            </p>
+                        </div>
                     </CardContent>
                 </Card>
             )}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="relative text-base">
+                        <SkeletonText text="Campos públicos" />
+                    </CardTitle>
+                    <CardDescription className="relative">
+                        <SkeletonText text={PUBLIC_FIELDS_DESCRIPTION} />
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className={FIELD_GRID}>
+                    {(fields.length > 0 ? fields : [{ key: "campo", label: "Campo", description: undefined, required: false }]).map((field) => (
+                        <div key={field.key} className="space-y-1.5">
+                            <Label className="relative">
+                                <SkeletonText text={`${field.label}${field.required ? " *" : ""}`} />
+                            </Label>
+                            <SkeletonBlock className="h-9 w-full" />
+                            {field.description && (
+                                <p className="relative text-xs text-muted-foreground">
+                                    <SkeletonText text={field.description} />
+                                </p>
+                            )}
+                        </div>
+                    ))}
+                </CardContent>
+            </Card>
             {actions && (
                 <div className={DETAIL_ACTIONS_CLASS}>
-                    <Skeleton className="h-9 w-28" />
-                    <Skeleton className="h-9 w-24" />
+                    <SkeletonBlock className="h-9 w-28" />
+                    <SkeletonBlock className="h-9 w-24" />
                 </div>
             )}
         </div>
@@ -111,8 +163,7 @@ export function HostedIntegrationPanel({ id, onDirtyChange, onPendingChange }: H
     const { data, isLoading, isError, refetch } = useIntegration(id)
     useIntegrationStatusLive([id])
     if (isLoading) {
-        const known = registry.get(id)
-        return <HostedIntegrationPanelSkeleton apiDocs={known ? hasApiDocs(known) : true} fields={known ? Math.max(visiblePublicFields(known).length, 1) : 1} />
+        return <HostedIntegrationPanelSkeleton def={registry.get(id)} />
     }
     if (isError || !data) return <ErrorState title="Não foi possível carregar a integração" description="Tente novamente." onRetry={() => void refetch()} />
     return <HostedIntegrationForm id={id} data={data} onDirtyChange={onDirtyChange} onPendingChange={onPendingChange} />
@@ -134,10 +185,21 @@ function HostedIntegrationForm({ id, data, onDirtyChange, onPendingChange }: Hos
         onDirtyChange?.(dirty)
     }, [dirty, onDirtyChange])
     useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
-    useEffect(() => {
-        onPendingChange?.(pending)
-    }, [pending, onPendingChange])
     useEffect(() => () => onPendingChange?.(false), [onPendingChange])
+    // A página fica sabendo da gravação no próprio envio (síncrono), não depois da notificação da mutação: uma troca de
+    // aba (ou um descarte já aberto) que chegue nesse intervalo também espera.
+    const saving = useRef(false)
+    const submit = async () => {
+        if (saving.current) return
+        saving.current = true
+        onPendingChange?.(true)
+        try {
+            await save()
+        } finally {
+            saving.current = false
+            onPendingChange?.(false)
+        }
+    }
 
     const setPublic = (key: string, value: PublicFieldValue | "") => setDraft((prev) => ({ ...prev, publicValues: { ...prev.publicValues, [key]: value } }))
     const publicFields = visiblePublicFields(def)
@@ -156,7 +218,7 @@ function HostedIntegrationForm({ id, data, onDirtyChange, onPendingChange }: Hos
                     aria-label={def.name}
                     onSubmit={(event) => {
                         event.preventDefault()
-                        if (dirty && !readOnly) void save()
+                        if (dirty && !readOnly) void submit()
                     }}
                 >
                     <motion.div {...cardMotion}>

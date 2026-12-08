@@ -1,4 +1,4 @@
-import { type IntegrationId } from "../../../index";
+import { type IntegrationDef, type IntegrationId } from "../../../index";
 export interface HostedIntegrationPanelProps {
     /** Integração hospedada (ex.: `fx_ptax` como aba de "Provedores de IA"). */
     id: IntegrationId;
@@ -8,13 +8,13 @@ export interface HostedIntegrationPanelProps {
     onPendingChange?: (pending: boolean) => void;
 }
 /**
- * Mesma estrutura do painel carregado: o resumo no leiaute responsivo do `CardHeaderWithActions` (o "Testar conexão"
- * desce para a própria linha em card estreito), a Documentação da API (quando a integração tem), os campos públicos e
- * o rodapé Desfazer/Salvar.
+ * Mesma estrutura e os mesmos textos (invisíveis) do painel carregado: o resumo no leiaute responsivo do
+ * `CardHeaderWithActions` (o "Testar conexão" desce para a própria linha em card estreito), a Documentação da API
+ * (rótulo, linha da URL com o Explorar e o texto de ajuda), os campos públicos (rótulo, campo e descrição de cada um)
+ * e o rodapé Desfazer/Salvar. Sem a definição, um campo genérico.
  */
-export declare function HostedIntegrationPanelSkeleton({ apiDocs, fields, actions }: {
-    apiDocs?: boolean;
-    fields?: number;
+export declare function HostedIntegrationPanelSkeleton({ def, actions }: {
+    def?: IntegrationDef;
     actions?: boolean;
 }): import("react").JSX.Element;
 /**

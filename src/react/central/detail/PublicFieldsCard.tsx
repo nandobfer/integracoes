@@ -24,6 +24,9 @@ interface PublicFieldsCardProps {
     delay?: number
 }
 
+/** Descrição padrão do card "Campos públicos" (o skeleton das abas hospedadas reserva o mesmo texto). */
+export const PUBLIC_FIELDS_DESCRIPTION = "Salvos em texto simples; visíveis para quem acessa esta integração."
+
 /** Entrada/saída dos campos condicionais (ex.: Cluster ↔ URL ao trocar a "Conexão" do Pusher). */
 const conditionalFieldMotion = {
     initial: { opacity: 0, y: -6 },
@@ -36,7 +39,7 @@ const conditionalFieldMotion = {
  * Card "Campos públicos": campos em texto simples (tokens com campo próprio). Campos com
  * `visibleWhen` só aparecem quando a condição vale no rascunho; o valor escondido é preservado.
  */
-export function PublicFieldsCard({ fields, data, publicValues, setPublic, readOnly, title = "Campos públicos", description = "Salvos em texto simples; visíveis para quem acessa esta integração.", target, delay = 0.05 }: PublicFieldsCardProps) {
+export function PublicFieldsCard({ fields, data, publicValues, setPublic, readOnly, title = "Campos públicos", description = PUBLIC_FIELDS_DESCRIPTION, target, delay = 0.05 }: PublicFieldsCardProps) {
     const visibleFields = fields.filter((field) => isPublicFieldVisible(field, fields, publicValues))
     return (
         <motion.div {...cardMotion} transition={{ ...cardMotion.transition, delay }} {...target}>

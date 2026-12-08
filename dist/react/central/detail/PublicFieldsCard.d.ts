@@ -16,6 +16,8 @@ interface PublicFieldsCardProps {
     /** Atraso da entrada (cards empilhados). */
     delay?: number;
 }
+/** Descrição padrão do card "Campos públicos" (o skeleton das abas hospedadas reserva o mesmo texto). */
+export declare const PUBLIC_FIELDS_DESCRIPTION = "Salvos em texto simples; vis\u00EDveis para quem acessa esta integra\u00E7\u00E3o.";
 /**
  * Card "Campos públicos": campos em texto simples (tokens com campo próprio). Campos com
  * `visibleWhen` só aparecem quando a condição vale no rascunho; o valor escondido é preservado.

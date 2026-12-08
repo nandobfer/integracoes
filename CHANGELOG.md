@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.27.2
+
+- **Abas hospedadas, segunda revisão da OPE-263:**
+  - a gravação pendente chega à página no próprio envio (síncrono), não depois da notificação da mutação:
+    "Provedores de IA" guarda o estado numa ref e o consulta ao selecionar a aba e também ao confirmar um descarte já
+    aberto (recusado com "Aguarde o salvamento terminar para trocar de aba.", a aba e o rascunho ficam). Envio repetido
+    durante a gravação é ignorado;
+  - o skeleton usa os mesmos textos do painel, invisíveis sob o bloco pulsante (títulos, descrições, rótulos, a linha
+    da URL com o Explorar e o texto de ajuda do Swagger, a descrição de cada campo), então quebra as linhas igual em
+    qualquer largura: os cards e o rodapé não se movem quando os dados chegam (teste no Chromium em 360 e 1024 px).
+    `PUBLIC_FIELDS_DESCRIPTION` exportado pelo `PublicFieldsCard`.
+
 ## 0.27.1
 
 - **Abas hospedadas, revisão da OPE-263:**

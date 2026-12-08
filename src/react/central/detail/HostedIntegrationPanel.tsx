@@ -65,6 +65,8 @@ function SkeletonBlock({ className }: { className: string }) {
 /** Mesmo texto das descrições do card "Documentação da API" sem autenticação automática e do Última alteração. */
 const API_DOCS_DESCRIPTION = "Sem autenticação automática: o explorador chama a API sem credenciais."
 const UPDATED_AT_SAMPLE = "Última alteração em 00/00/0000 00:00"
+/** Linha do resumo sem configuração salva (valores padrão): curta, cabe numa linha como a da data. */
+const NEVER_SAVED_TEXT = "Usando os valores padrão"
 
 /**
  * Mesma estrutura e os mesmos textos (invisíveis) do painel carregado: o resumo no leiaute responsivo do
@@ -239,7 +241,8 @@ function HostedIntegrationForm({ id, data, onDirtyChange, onPendingChange }: Hos
                                 </CardTitle>
                                 <CardDescription>{def.description}</CardDescription>
                                 {data.health.status === "untested" && <p className="text-xs text-muted-foreground">{INTEGRATION_UNTESTED_MESSAGE}.</p>}
-                                {data.updatedAt && <p className="text-xs text-muted-foreground">Última alteração em {formatLogTimestamp(data.updatedAt).slice(0, 16)}</p>}
+                                {/* Sempre uma linha (com ou sem data), a mesma que o skeleton reserva: nada sobe quando os dados chegam. */}
+                                <p className="text-xs text-muted-foreground">{data.updatedAt ? `Última alteração em ${formatLogTimestamp(data.updatedAt).slice(0, 16)}` : NEVER_SAVED_TEXT}</p>
                             </CardHeaderWithActions>
                         </Card>
                     </motion.div>

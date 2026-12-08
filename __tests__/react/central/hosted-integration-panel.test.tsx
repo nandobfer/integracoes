@@ -73,6 +73,8 @@ describe("HostedIntegrationPanel", () => {
         wrap(<HostedIntegrationPanel id="fx_ptax" />, { get: vi.fn(async () => ({ data: { data: detail("https://olinda.example/odata") } })) as never, patch: patch as never })
         const input = (await screen.findByDisplayValue("https://olinda.example/odata")) as HTMLInputElement
         expect(screen.getByText("Cotação do dólar (PTAX)")).toBeTruthy()
+        // Sem configuração salva (sem `updatedAt`), a linha do resumo continua lá, como no skeleton.
+        expect(screen.getByText("Usando os valores padrão")).toBeTruthy()
         fireEvent.change(input, { target: { value: "https://novo.example/odata" } })
         fireEvent.click(screen.getByRole("button", { name: /Salvar/ }))
         await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))

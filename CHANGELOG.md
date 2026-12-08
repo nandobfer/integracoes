@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.3
+
+- **Abas hospedadas, terceira revisão da OPE-263:** o resumo do `HostedIntegrationPanel` sempre tem a linha de
+  alteração: "Última alteração em …" com configuração salva e "Usando os valores padrão" sem ela (o servidor não manda
+  `updatedAt`). A linha que o skeleton reserva existe nos dois casos, então os cards e o rodapé não sobem quando os
+  dados chegam (teste no Chromium em 360 e 1024 px, com e sem configuração salva).
+
 ## 0.27.2
 
 - **Abas hospedadas, segunda revisão da OPE-263:**

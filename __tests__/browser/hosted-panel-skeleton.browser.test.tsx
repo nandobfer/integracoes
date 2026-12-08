@@ -36,7 +36,7 @@ afterEach(cleanup)
 
 const registry = createIntegrationRegistry({ integrations: [...aiIntegrationList(), ...aiCostIntegrations({ inProvidersHub: true })] })
 
-const detail = {
+const saved = {
     id: "fx_ptax",
     definition: registry.require("fx_ptax"),
     publicValues: { baseUrl: "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata" },
@@ -49,7 +49,10 @@ const detail = {
     capabilities: { edit: true, explore: true, test: true, logs: true, run: true, reveal: true },
 } as unknown as IntegrationDetailDto
 
-async function measure(width: number) {
+/** Sem configuração salva (valores padrão): o servidor não manda `updatedAt`. */
+const defaults = { ...saved, updatedAt: undefined } as IntegrationDetailDto
+
+async function measure(width: number, detail: IntegrationDetailDto) {
     await page.viewport(width, 900)
     document.body.style.margin = "0"
     let respond: (value: unknown) => void = () => undefined
@@ -79,9 +82,9 @@ async function measure(width: number) {
 }
 
 describe("skeleton da aba hospedada: mesmo espaço do painel carregado", () => {
-    for (const width of [360, 1024]) {
-        it(`${width} px: cards e rodapé não se movem quando os dados chegam`, async () => {
-            const { before, after } = await measure(width)
+    for (const [label, detail] of [["com alteração salva", saved], ["sem configuração salva", defaults]] as const) for (const width of [360, 1024]) {
+        it(`${width} px, ${label}: cards e rodapé não se movem quando os dados chegam`, async () => {
+            const { before, after } = await measure(width, detail)
             expect(after.cards).toHaveLength(3)
             expect(before.cards).toHaveLength(3)
             for (let index = 0; index < 3; index++) {

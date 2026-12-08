@@ -2,21 +2,18 @@
 
 import { useId, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "framer-motion"
-import { toast } from "sonner"
 import { cn } from "../../lib/utils"
-import { findMissingConditionalField, type IntegrationId } from "../../../index"
-import { buildIntegrationUpdateSchema } from "../../../core/schemas"
-import { integrationErrorMessage, useUpdateIntegration } from "../../hooks/useIntegrations"
+import type { IntegrationId } from "../../../index"
 import { useScrollViewportHeight } from "../../hooks/useScrollViewportHeight"
 import { useMediaQuery } from "../../hooks/useMediaQuery"
 import { FULL_CAPABILITIES, type IntegrationDetailDto } from "../../../core/dto"
 import { clientDefinition, integrationPagePath, useClientAdapter, useIntegrationsContext } from "../../provider"
 import { IntegrationTabRouteProvider } from "../tabs/useIntegrationTab"
-import { buildIntegrationPatch, draftFrom, type Draft } from "./draft"
+import { useIntegrationDraft } from "./useIntegrationDraft"
 import { EditorForm } from "./EditorForm"
 import { ExplorerPane } from "./ExplorerPane"
 import { IntegrationDebugDialog } from "../IntegrationDebugDialog"
-import { DEBUG_DIALOG_MEDIA_QUERY, IntegrationDebugToggleProvider } from "./debug-toggle-context"
+import { DEBUG_DIALOG_MEDIA_QUERY, IntegrationDebugTargetProvider, IntegrationDebugToggleProvider, type IntegrationDebugTarget } from "./debug-toggle-context"
 import { LogsPanel } from "./LogsPanel"
 import { useLogsMaximized } from "./useLogsMaximized"
 
@@ -28,17 +25,19 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
     const tabRouteValue = useMemo(() => ({ hook: tabRoute, basePath: integrationPagePath(registry, def) }), [tabRoute, registry, def])
     const Editor = useClientAdapter(def)?.editor ?? EditorForm
     const capabilities = data.capabilities ?? FULL_CAPABILITIES
-    const mutation = useUpdateIntegration(id)
-    const [draft, setDraft] = useState<Draft>(() => draftFrom(data))
+    const { draft, setDraft, dirty, pending, save, undo } = useIntegrationDraft(id, def, data)
     // Explorador substitui o formulário na coluna da esquerda (o debug segue à direita).
     const [exploring, setExploring] = useState(false)
     const gridRef = useRef<HTMLDivElement>(null)
     // Logs de debug (sempre ativos) abertos pelo botão do título: começam fechados e abrir/fechar não grava nada.
     const [debugOpen, setDebugOpen] = useState(false)
-    const [openFor, setOpenFor] = useState(id)
-    // Ajuste durante o render (sem efeito): outra integração fecha os logs.
-    if (openFor !== id) {
-        setOpenFor(id)
+    // Aba hospedada ativa (ex.: Cotação do dólar em Provedores de IA): o botão do título mostra os logs dela.
+    const [hostedTarget, setHostedTarget] = useState<IntegrationDebugTarget | null>(null)
+    const debugId = hostedTarget?.id ?? id
+    const [openFor, setOpenFor] = useState(debugId)
+    // Ajuste durante o render (sem efeito): outra integração (ou outro alvo dos logs) fecha os logs.
+    if (openFor !== debugId) {
+        setOpenFor(debugId)
         setDebugOpen(false)
     }
     // Tela estreita: os logs abrem na janela; a coluna ao lado do formulário só existe a partir de `xl`.
@@ -48,40 +47,15 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
     // Debug ocupa exatamente a área visível do <main> rolável: a última linha sempre aparece.
     const debugHeight = useScrollViewportHeight(gridRef, columnOpen)
     const { logsCardRef, logsMaximized, setLogsMaximized } = useLogsMaximized(columnOpen)
+    const debugAvailable = hostedTarget ? hostedTarget.available : capabilities.logs
     const debugToggle = useMemo(
-        () => ({ available: capabilities.logs, open: debugOpen, toggle: () => setDebugOpen((open) => !open), panelId }),
-        [capabilities.logs, debugOpen, panelId],
+        () => ({ available: debugAvailable, open: debugOpen, toggle: () => setDebugOpen((open) => !open), panelId }),
+        [debugAvailable, debugOpen, panelId],
     )
-
-    const patch = useMemo(() => buildIntegrationPatch(def.publicFields, data, draft), [data, def.publicFields, draft])
-    const dirty = Object.keys(patch).length > 0
-
-    /** Salva o rascunho; `true` se salvou. */
-    const save = async (): Promise<boolean> => {
-        const parsed = buildIntegrationUpdateSchema(def).safeParse(patch)
-        if (!parsed.success) {
-            toast.error(parsed.error.issues[0]?.message ?? "Revise os campos destacados")
-            return false
-        }
-        // Mesma regra do servidor: o modo escolhido exige o próprio campo obrigatório.
-        const missing = findMissingConditionalField(def.publicFields, draft.publicValues, Object.keys(patch.publicValues ?? {}))
-        if (missing) {
-            toast.error(`${missing.label}: preenchimento obrigatório`)
-            return false
-        }
-        try {
-            const saved = await mutation.mutateAsync(patch)
-            setDraft(draftFrom(saved))
-            toast.success(`${def.name} salva`)
-            return true
-        } catch (error) {
-            toast.error(integrationErrorMessage(error, "Não foi possível salvar a integração"))
-            return false
-        }
-    }
 
     return (
         <IntegrationTabRouteProvider value={tabRouteValue}>
+        <IntegrationDebugTargetProvider value={setHostedTarget}>
         <IntegrationDebugToggleProvider value={debugToggle}>
             {/* Sem `layout` aqui de propósito: a projeção de layout do framer-motion dentro do
                 <motion.main> que anima a troca de rota (e rola) media errado quando o editor montava
@@ -110,9 +84,9 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
                             draft={draft}
                             setDraft={setDraft}
                             dirty={dirty}
-                            pending={mutation.isPending}
+                            pending={pending}
                             onSave={save}
-                            onUndo={() => setDraft(draftFrom(data))}
+                            onUndo={undo}
                             onExplore={() => setExploring(true)}
                             readOnly={!capabilities.edit}
                             capabilities={capabilities}
@@ -121,7 +95,8 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
                 </AnimatePresence>
 
                 <LogsPanel
-                    id={id}
+                    id={debugId}
+                    name={hostedTarget?.name}
                     visible={columnOpen}
                     debugHeight={debugHeight}
                     logsCardRef={logsCardRef}
@@ -133,10 +108,11 @@ export function IntegrationEditor({ id, data }: { id: IntegrationId; data: Integ
             </div>
             {/* Tela estreita: os logs abrem na mesma janela da lista de integrações. */}
             <IntegrationDebugDialog
-                integrationId={debugOpen && narrow ? id : null}
+                integrationId={debugOpen && narrow ? debugId : null}
                 onOpenChange={(open) => !open && setDebugOpen(false)}
             />
         </IntegrationDebugToggleProvider>
+        </IntegrationDebugTargetProvider>
         </IntegrationTabRouteProvider>
     )
 }

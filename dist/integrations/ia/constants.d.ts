@@ -14,6 +14,10 @@ export declare const AI_PROVIDERS_HUB_ID = "ai_providers";
 export declare const AI_AGENTS_PATH = "ia";
 /** Caminho do hub dos provedores (`/integracoes/provedores-ia`); cada provedor fica em `provedores-ia/<provedor>`. */
 export declare const AI_PROVIDERS_PATH = "provedores-ia";
+/** Abas de "Provedores de IA" que hospedam as fontes de custo (`aiCostIntegrations({ inProvidersHub: true })`, OPE-263). */
+export declare const AI_PROVIDERS_LIST_TAB_ID = "provedores";
+export declare const AI_FX_PTAX_TAB_ID = "cotacao-dolar";
+export declare const AI_MODELS_DEV_TAB_ID = "precos-modelos";
 /** Caminho relativo da página de um provedor (`opencode`, `gemini`, `custom-<slug>`...). */
 export declare const aiProviderPagePath: (slug: string) => string;
 /** Caminho antigo (antes da OPE-230) da página de um provedor, que redireciona para o novo. */

@@ -1,7 +1,8 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { HOST_TAB_PARAM } from "../../../core/definition.js";
 /** Parâmetro da URL com a aba ativa da página da integração. */
-export const TAB_PARAM = "aba";
+export const TAB_PARAM = HOST_TAB_PARAM;
 const TAB_CHANGE_EVENT = "integration-tab-change";
 /** Parâmetro da URL com a seção a destacar dentro da aba (preenchido ao resolver um id antigo). */
 export const SECTION_PARAM = "secao";

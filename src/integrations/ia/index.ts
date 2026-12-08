@@ -2,7 +2,7 @@ import type { CronJobDeclaration } from "../../core/crons"
 import { defineLibraryIntegration, extendDefinition, type IntegrationDefinition, type IntegrationPermissions } from "../../core/definition"
 import type { PublicFieldDef, SecretFieldDef } from "../../core/fields"
 import { DEEPSEEK_DEFAULT_HOLIDAYS_TEXT } from "./ai/pricing/deepseek"
-import { AI_AGENTS_PATH, AI_HUB_ID, AI_PROVIDERS_HUB_ID, AI_PROVIDERS_PATH, OPENCODE_DEFAULT_URL, aiProviderPagePath, legacyAiProviderPagePath } from "./constants"
+import { AI_AGENTS_PATH, AI_FX_PTAX_TAB_ID, AI_HUB_ID, AI_MODELS_DEV_TAB_ID, AI_PROVIDERS_HUB_ID, AI_PROVIDERS_PATH, OPENCODE_DEFAULT_URL, aiProviderPagePath, legacyAiProviderPagePath } from "./constants"
 import { FX_PTAX_JOB_ID, fxPtaxIntegration } from "../fx-ptax"
 import { modelsDevIntegration } from "../models-dev"
 
@@ -250,7 +250,21 @@ export function aiIntegrationList(options: AiIntegrationsOptions = {}): Integrat
     return [providersHub, agentsHub, ...providers]
 }
 
-/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev (integrações próprias). */
-export function aiCostIntegrations(): IntegrationDefinition[] {
-    return [fxPtaxIntegration(), modelsDevIntegration()]
+export interface AiCostIntegrationsOptions {
+    /**
+     * As duas fontes viram abas da página "Provedores de IA" ("Cotação do dólar" e "Preços de modelos", OPE-263): saem da
+     * lista principal e os caminhos próprios (`fx_ptax`, `models_dev`) redirecionam para
+     * `provedores-ia?aba=cotacao-dolar|precos-modelos`. Ids, valores salvos e testers não mudam. Padrão: integrações
+     * próprias na lista, como antes.
+     */
+    inProvidersHub?: boolean
+}
+
+/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev. */
+export function aiCostIntegrations(options: AiCostIntegrationsOptions = {}): IntegrationDefinition[] {
+    if (!options.inProvidersHub) return [fxPtaxIntegration(), modelsDevIntegration()]
+    return [
+        fxPtaxIntegration({ parent: AI_PROVIDERS_HUB_ID, hostTab: AI_FX_PTAX_TAB_ID }),
+        modelsDevIntegration({ parent: AI_PROVIDERS_HUB_ID, hostTab: AI_MODELS_DEV_TAB_ID }),
+    ]
 }

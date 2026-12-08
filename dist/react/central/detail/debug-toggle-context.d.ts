@@ -14,3 +14,18 @@ export interface IntegrationDebugToggle {
 export declare const IntegrationDebugToggleProvider: import("react").Provider<IntegrationDebugToggle | null>;
 /** Liga/desliga da visualização dos logs; `null` fora do editor da integração. */
 export declare function useIntegrationDebugToggle(): IntegrationDebugToggle | null;
+/** Integração cujos logs o botão do título mostra no lugar da própria página (a da aba hospedada ativa). */
+export interface IntegrationDebugTarget {
+    id: string;
+    name: string;
+    /** Quem pediu pode ver os logs dela. */
+    available: boolean;
+}
+/** Uso interno: o editor da página entrega quem troca o alvo dos logs. */
+export declare const IntegrationDebugTargetProvider: import("react").Provider<((target: IntegrationDebugTarget | null) => void) | null>;
+/**
+ * Integração hospedada como aba: enquanto montada, o botão de logs do título da página mostra os logs dela (coluna ao
+ * lado no `xl`, janela abaixo); ao desmontar, volta para a integração da página. Fora do editor de uma página, não
+ * faz nada.
+ */
+export declare function useHostedDebugTarget(target: IntegrationDebugTarget | null): void;

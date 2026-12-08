@@ -1,5 +1,5 @@
 import type { CronJobDeclaration, CronJobCapabilities } from "./crons";
-import type { IntegrationDefinition } from "./definition";
+import { type IntegrationDefinition } from "./definition";
 /**
  * Registro de integrações de um app: a lista ordenada das definições (da biblioteca e do próprio
  * app). É o ponto único que a central, as rotas, a autorização dos canais e o agendador consomem.

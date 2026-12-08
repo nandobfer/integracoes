@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createIntegrationRegistry } from "../../src/core/registry"
-import { AI_CRON_JOBS, AI_HUB_ID, AI_PROVIDERS_HUB_ID, aiIntegrationList, aiIntegrations, customProviderDefinition } from "../../src/integrations/ia"
+import { AI_CRON_JOBS, AI_HUB_ID, AI_PROVIDERS_HUB_ID, aiCostIntegrations, aiIntegrationList, aiIntegrations, customProviderDefinition } from "../../src/integrations/ia"
 
 /**
  * OPE-230: "Provedores de IA" (`ai_providers`) é a mãe dos provedores; "Agentes" (`ai`, caminho `ia`) só tem os agentes
@@ -55,5 +55,21 @@ describe("hubs de IA", () => {
         expect(withPermissions.providersHub.permissions).toEqual(permissions)
         expect(withPermissions.providers.every((def) => def.permissions === permissions)).toBe(true)
         expect(withPermissions.agentsHub.permissions).toEqual({ view: "integrations.ai.view" })
+    })
+
+    it("fontes de custo: sem opção, integrações próprias como antes; com inProvidersHub, abas de Provedores de IA (OPE-263)", () => {
+        const own = aiCostIntegrations()
+        expect(own.map((def) => def.id)).toEqual(["fx_ptax", "models_dev"])
+        expect(own.every((def) => def.parent === undefined && def.hostTab === undefined)).toBe(true)
+
+        const hosted = createIntegrationRegistry({ integrations: [...aiIntegrationList(), ...aiCostIntegrations({ inProvidersHub: true })] })
+        expect(hosted.topLevel().map((def) => def.id)).toEqual(["ai_providers", "ai"])
+        expect(hosted.get("fx_ptax")).toMatchObject({ parent: AI_PROVIDERS_HUB_ID, hostTab: "cotacao-dolar", name: "Cotação do dólar (PTAX)" })
+        expect(hosted.get("models_dev")).toMatchObject({ parent: AI_PROVIDERS_HUB_ID, hostTab: "precos-modelos" })
+        expect(hosted.path("fx_ptax")).toBe("/integracoes/provedores-ia?aba=cotacao-dolar")
+        expect(hosted.match(["fx_ptax"])).toEqual({ kind: "redirect", to: "/integracoes/provedores-ia?aba=cotacao-dolar" })
+        expect(hosted.match(["models_dev"])).toEqual({ kind: "redirect", to: "/integracoes/provedores-ia?aba=precos-modelos" })
+        // A rotina da PTAX continua declarada pelo hub, visível em Crons.
+        expect(hosted.cronJobs().map((item) => item.job.id)).toContain("fx-ptax-daily")
     })
 })

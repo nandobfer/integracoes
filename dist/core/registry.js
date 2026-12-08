@@ -1,3 +1,4 @@
+import { HOST_TAB_PARAM, isHostedIntegration } from "./definition.js";
 /**
  * Registro de integrações de um app: a lista ordenada das definições (da biblioteca e do próprio
  * app). É o ponto único que a central, as rotas, a autorização dos canais e o agendador consomem.
@@ -29,8 +30,9 @@ export function createIntegrationRegistry(options) {
     const active = all.filter((def) => def.status !== "in-development");
     const byId = new Map(active.map((def) => [def.id, def]));
     const relative = (def) => trimSlashes(def.path ?? def.id);
-    // Caminhos mais longos primeiro: `ia/gemini` antes de `ia`.
-    const byPath = [...active].sort((a, b) => relative(b).split("/").length - relative(a).split("/").length);
+    // Caminhos mais longos primeiro: `ia/gemini` antes de `ia`. Hospedadas (aba da mãe) não têm página própria.
+    const hosted = (def) => isHostedIntegration(def) && byId.has(def.parent);
+    const byPath = active.filter((def) => !hosted(def)).sort((a, b) => relative(b).split("/").length - relative(a).split("/").length);
     const registry = {
         basePath,
         all: () => active,
@@ -47,6 +49,9 @@ export function createIntegrationRegistry(options) {
         children: (parentId) => active.filter((def) => def.parent === parentId),
         path(id) {
             const def = byId.get(id);
+            const host = def && isHostedIntegration(def) ? byId.get(def.parent) : undefined;
+            if (def?.hostTab && host)
+                return `${basePath}/${relative(host)}?${HOST_TAB_PARAM}=${encodeURIComponent(def.hostTab)}`;
             return `${basePath}/${def ? relative(def) : id}`;
         },
         hasCustomPath(id) {
@@ -58,7 +63,18 @@ export function createIntegrationRegistry(options) {
             if (segments.length === 0)
                 return { kind: "list" };
             const joined = segments.join("/");
+            const matches = (prefix) => joined === prefix || joined.startsWith(`${prefix}/`);
+            // Hospedada (aba da mãe): o caminho próprio, os subcaminhos e os antigos levam à aba.
             for (const def of active) {
+                if (!hosted(def))
+                    continue;
+                const prefixes = [relative(def), ...(def.legacyPaths ?? []).map((legacy) => trimSlashes(legacy.replace(/\*$/, "")))];
+                if (prefixes.some(matches))
+                    return { kind: "redirect", to: registry.path(def.id) };
+            }
+            for (const def of active) {
+                if (hosted(def))
+                    continue;
                 for (const legacy of def.legacyPaths ?? []) {
                     if (legacy.endsWith("*")) {
                         // `ia/custom-*`: o último segmento começa com o prefixo; ele e o resto seguem depois do `path`.

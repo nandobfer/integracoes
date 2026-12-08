@@ -66,6 +66,7 @@ export async function listIntegrations(check) {
             health: healthOf(def, statusById.get(def.id)),
             testable: isIntegrationTestable(def),
             ...(def.parent ? { parent: def.parent } : {}),
+            ...(def.parent && def.hostTab ? { hostTab: def.hostTab } : {}),
             ...(def.kind ? { kind: def.kind } : {}),
             path: registry.path(def.id),
             configured: isIntegrationConfigured(def, resolved),

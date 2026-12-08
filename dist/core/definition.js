@@ -1,5 +1,11 @@
 /** `baseUrlField` especial: URL interna da aplicação. */
 export const EXPLORER_INTERNAL_BASE_URL = "internal";
+/** Parâmetro da URL com a aba ativa da página de uma integração (o mesmo `TAB_PARAM` da interface). */
+export const HOST_TAB_PARAM = "aba";
+/** A integração é exibida como aba da página da mãe (sem página própria). */
+export function isHostedIntegration(definition) {
+    return Boolean(definition.parent && definition.hostTab);
+}
 export function defineIntegration(definition) {
     return definition;
 }

@@ -17,10 +17,12 @@ interface LogsPanelProps {
     onClose: () => void
     /** `id` do painel, alvo do `aria-controls` do botão do título. */
     panelId: string
+    /** Nome da integração dos logs quando não é a da própria página (aba hospedada). */
+    name?: string
 }
 
 /** Painel lateral de logs da integração (modo debug), sobre o `DebugLogsPanel` compartilhado. */
-export function LogsPanel({ id, visible, debugHeight, logsCardRef, maximized, onMaximizedChange, onClose, panelId }: LogsPanelProps) {
+export function LogsPanel({ id, visible, debugHeight, logsCardRef, maximized, onMaximizedChange, onClose, panelId, name }: LogsPanelProps) {
     return (
         <DebugLogsPanel visible={visible} debugHeight={debugHeight} logsCardRef={logsCardRef} panelId={panelId} testId="integration-debug-panel">
             <IntegrationDebugConsole
@@ -32,7 +34,7 @@ export function LogsPanel({ id, visible, debugHeight, logsCardRef, maximized, on
                 actions={<DebugConsoleCloseButton onClick={onClose} />}
                 title={
                     <h2 className="flex items-center gap-2 text-base font-semibold">
-                        <Bug className="h-4 w-4 text-amber-600" /> Logs
+                        <Bug className="h-4 w-4 text-amber-600" /> {name ? `Logs · ${name}` : "Logs"}
                     </h2>
                 }
             />

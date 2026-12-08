@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.27.0
+
+- **Integração hospedada como aba da mãe (OPE-263, nandobfer/opex#512):** campo opcional `hostTab` na definição (com
+  `parent`): a integração não tem página própria, `registry.path` devolve `<caminho da mãe>?aba=<hostTab>` e
+  `registry.match` redireciona o caminho próprio, os subcaminhos e os `legacyPaths` para lá. A lista leva `hostTab` no
+  DTO. `HostedIntegrationPanel` (react) edita a integração dentro de uma aba (resumo com status e "Testar conexão",
+  campos, Desfazer/Salvar, skeleton e erro) e, enquanto aberto, o botão de logs do título da página mostra os logs
+  dela (`useHostedDebugTarget`; "Logs · <nome>"). O rascunho da página saiu para o hook `useIntegrationDraft`, usado
+  pelo `IntegrationEditor` e pelo painel. Constante `HOST_TAB_PARAM` (`TAB_PARAM` passa a reexportá-la).
+- **Fontes de custo em Provedores de IA:** `aiCostIntegrations({ inProvidersHub: true })` hospeda "Cotação do dólar
+  (PTAX)" e "Preços de modelos (models.dev)" como as abas "Cotação do dólar" (`cotacao-dolar`) e "Preços de modelos"
+  (`precos-modelos`) da página "Provedores de IA", ao lado de "Provedores" (padrão). Ids, valores salvos, testers e a
+  rotina `fx-ptax-daily` não mudam. Sem a opção, nada muda (a página segue sem abas; Zaturno e subpaths `/fx-ptax` e
+  `/models-dev` intactos).
+
 ## 0.26.1
 
 - **Evidência da leitura nativa (ZC-85, nandobfer/zaturno-crm#179):** `nativeReadEvidence(steps)` em `ia/server` devolve

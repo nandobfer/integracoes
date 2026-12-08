@@ -61,6 +61,9 @@ export default async function Page({ params }: { params: Promise<{ slug?: string
 - a lista;
 - uma integração, pelo caminho próprio ou pelo `id`, com o resto do caminho;
 - um redirecionamento, quando o caminho é legado ou é o `id` de uma integração que tem caminho próprio;
+- um redirecionamento para a aba da mãe (`<caminho da mãe>?aba=<hostTab>`), quando o caminho é de uma integração
+  hospedada (`parent` + `hostTab`), inclusive subcaminhos e `legacyPaths`. Como o destino já traz `?aba=`, ao repassar a
+  query recebida, mescle-a com a do destino (a `aba` do destino vale);
 - `null`, quando nada casa.
 
 Integrações criadas em tempo de execução, como `ia/custom-<slug>`, são resolvidas no navegador pela lista da API.

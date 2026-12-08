@@ -53,5 +53,14 @@ export declare const AI_CRON_JOBS: readonly CronJobDeclaration[];
 export declare function aiIntegrations(options?: AiIntegrationsOptions): AiIntegrations;
 /** Lista na ordem padrão: "Provedores de IA", "Agentes" e os provedores fixos (os filhos não aparecem na lista principal). */
 export declare function aiIntegrationList(options?: AiIntegrationsOptions): IntegrationDefinition[];
-/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev (integrações próprias). */
-export declare function aiCostIntegrations(): IntegrationDefinition[];
+export interface AiCostIntegrationsOptions {
+    /**
+     * As duas fontes viram abas da página "Provedores de IA" ("Cotação do dólar" e "Preços de modelos", OPE-263): saem da
+     * lista principal e os caminhos próprios (`fx_ptax`, `models_dev`) redirecionam para
+     * `provedores-ia?aba=cotacao-dolar|precos-modelos`. Ids, valores salvos e testers não mudam. Padrão: integrações
+     * próprias na lista, como antes.
+     */
+    inProvidersHub?: boolean;
+}
+/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev. */
+export declare function aiCostIntegrations(options?: AiCostIntegrationsOptions): IntegrationDefinition[];

@@ -22,7 +22,8 @@ import { AI_PROVIDERS_HUB_ID } from "../../../constants.js";
 export function AiProvidersTab() {
     const registry = useIntegrationsRegistry();
     const { data = [], isLoading, isError, refetch } = useIntegrations();
-    const providers = data.filter((integration) => integration.parent === AI_PROVIDERS_HUB_ID);
+    // Integrações hospedadas como aba (Cotação do dólar, Preços de modelos) não são provedores.
+    const providers = data.filter((integration) => integration.parent === AI_PROVIDERS_HUB_ID && !integration.hostTab);
     const [testing, setTesting] = useState(null);
     const [adding, setAdding] = useState(false);
     useIntegrationStatusLive(providers.map((provider) => provider.id));

@@ -62,6 +62,13 @@ export interface IntegrationDefinition {
      * a `provedores-ia/custom-x/modelos`).
      */
     readonly legacyPaths?: readonly string[];
+    /**
+     * Integração hospedada como aba da página da mãe (exige `parent`): não tem página própria. O caminho dela vira
+     * `<caminho da mãe>?aba=<hostTab>`, e o caminho próprio (o `id`), os subcaminhos e os `legacyPaths` redirecionam
+     * para lá. Ex.: a PTAX e o models.dev como abas de "Provedores de IA". O parâmetro é o `?aba=` padrão
+     * (`HOST_TAB_PARAM`): apps com roteador de abas no caminho tratam o redirecionamento por conta própria.
+     */
+    readonly hostTab?: string;
     readonly explorer?: ExplorerAdapterDef;
     /** Documentação servida pela própria aplicação: caminho relativo à URL interna (travada na tela). */
     readonly managedSwaggerPath?: string;
@@ -84,6 +91,13 @@ export interface IntegrationDefinition {
     /** Rotinas internas que esta integração declara para o agendador (aparecem em Crons). */
     readonly cronJobs?: readonly CronJobDeclaration[];
 }
+/** Parâmetro da URL com a aba ativa da página de uma integração (o mesmo `TAB_PARAM` da interface). */
+export declare const HOST_TAB_PARAM = "aba";
+/** A integração é exibida como aba da página da mãe (sem página própria). */
+export declare function isHostedIntegration(definition: Pick<IntegrationDefinition, "parent" | "hostTab">): definition is Pick<IntegrationDefinition, "parent" | "hostTab"> & {
+    parent: string;
+    hostTab: string;
+};
 export declare function defineIntegration<const D extends IntegrationDefinition>(definition: D): D;
 /** Definição publicada pela biblioteca (uso interno): marca a origem `library`. */
 export declare function defineLibraryIntegration<const D extends IntegrationDefinition>(definition: D): D & {

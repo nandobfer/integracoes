@@ -38,6 +38,26 @@ describe("createIntegrationRegistry", () => {
         expect(registry.match(["ai_gemini"])).toEqual({ kind: "redirect", to: "/integracoes/ia/gemini" })
     })
 
+    it("integração hospedada como aba da mãe: sem página própria, caminho e antigos levam à aba (OPE-263)", () => {
+        const hosting = createIntegrationRegistry({
+            integrations: [
+                defineIntegration({ ...base, id: "hub", name: "Hub", description: "Mãe", path: "provedores" }),
+                defineIntegration({ ...base, id: "fx", name: "FX", description: "Aba", parent: "hub", hostTab: "cotacao", legacyPaths: ["cambio"] }),
+                defineIntegration({ ...base, id: "orfa", name: "Órfã", description: "Mãe ausente", parent: "sumiu", hostTab: "x" }),
+            ],
+        })
+        expect(hosting.topLevel().map((def) => def.id)).toEqual(["hub"])
+        expect(hosting.children("hub").map((def) => def.id)).toEqual(["fx"])
+        expect(hosting.path("fx")).toBe("/integracoes/provedores?aba=cotacao")
+        expect(hosting.match(["fx"])).toEqual({ kind: "redirect", to: "/integracoes/provedores?aba=cotacao" })
+        expect(hosting.match(["fx", "logs"])).toEqual({ kind: "redirect", to: "/integracoes/provedores?aba=cotacao" })
+        expect(hosting.match(["cambio"])).toEqual({ kind: "redirect", to: "/integracoes/provedores?aba=cotacao" })
+        expect(hosting.match(["provedores"])).toEqual({ kind: "integration", id: "hub", rest: [] })
+        // Sem a mãe no registro, continua com página própria.
+        expect(hosting.path("orfa")).toBe("/integracoes/orfa")
+        expect(hosting.match(["orfa"])).toEqual({ kind: "integration", id: "orfa", rest: [] })
+    })
+
     it("acrescenta integrações dinâmicas sem mudar o original e lê as capacidades das rotinas", () => {
         const dynamic = registry.withDynamic([defineIntegration({ ...base, id: "ai_custom_x", kind: "ai-custom-provider", name: "X", description: "Custom", parent: "ai", path: "ia/custom-x" })])
         expect(dynamic.match(["ia", "custom-x"])).toEqual({ kind: "integration", id: "ai_custom_x", rest: [] })

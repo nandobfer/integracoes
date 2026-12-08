@@ -48,6 +48,8 @@ export interface IntegrationListItemDto {
     health: IntegrationHealthDto;
     /** Integração-filha (ex.: provedor de IA): fora da lista principal, dentro da página da mãe. */
     parent?: string;
+    /** Integração hospedada como aba da página da mãe (`hostTab` da definição): fora também da lista dos filhos. */
+    hostTab?: string;
     /** Família (integrações criadas em tempo de execução, ex.: `ai-custom-provider`). */
     kind?: string;
     /** Caminho da página da integração (já com a base da central). */

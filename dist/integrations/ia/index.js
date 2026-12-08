@@ -1,6 +1,6 @@
 import { defineLibraryIntegration, extendDefinition } from "../../core/definition.js";
 import { DEEPSEEK_DEFAULT_HOLIDAYS_TEXT } from "./ai/pricing/deepseek.js";
-import { AI_AGENTS_PATH, AI_HUB_ID, AI_PROVIDERS_HUB_ID, AI_PROVIDERS_PATH, OPENCODE_DEFAULT_URL, aiProviderPagePath, legacyAiProviderPagePath } from "./constants.js";
+import { AI_AGENTS_PATH, AI_FX_PTAX_TAB_ID, AI_HUB_ID, AI_MODELS_DEV_TAB_ID, AI_PROVIDERS_HUB_ID, AI_PROVIDERS_PATH, OPENCODE_DEFAULT_URL, aiProviderPagePath, legacyAiProviderPagePath } from "./constants.js";
 import { FX_PTAX_JOB_ID, fxPtaxIntegration } from "../fx-ptax/index.js";
 import { modelsDevIntegration } from "../models-dev/index.js";
 /**
@@ -177,7 +177,12 @@ export function aiIntegrationList(options = {}) {
     const { providersHub, agentsHub, providers } = aiIntegrations(options);
     return [providersHub, agentsHub, ...providers];
 }
-/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev (integrações próprias). */
-export function aiCostIntegrations() {
-    return [fxPtaxIntegration(), modelsDevIntegration()];
+/** Fontes públicas do custo de IA (sem credencial): PTAX do Banco Central e preços do models.dev. */
+export function aiCostIntegrations(options = {}) {
+    if (!options.inProvidersHub)
+        return [fxPtaxIntegration(), modelsDevIntegration()];
+    return [
+        fxPtaxIntegration({ parent: AI_PROVIDERS_HUB_ID, hostTab: AI_FX_PTAX_TAB_ID }),
+        modelsDevIntegration({ parent: AI_PROVIDERS_HUB_ID, hostTab: AI_MODELS_DEV_TAB_ID }),
+    ];
 }

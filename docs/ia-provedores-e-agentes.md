@@ -155,6 +155,29 @@ causa (as novas tentativas da AI SDK usam o recuo padrão, sem o `Retry-After`).
 cliente da AI SDK é criado como antes (sem `transformRequestBody`). Limitação: num 429 o rodízio troca de chave e não
 espera o `Retry-After`.
 
+## Ferramentas sob demanda e cache de prompt (0.28.0)
+
+Núcleo genérico do padrão "lista fixa com ferramenta-proxy" (origem: Zaturno ZC-88/ZC-91; trazido para a lib na OPE-267).
+Puro: só `fuse.js` (peer opcional), sem zod, Mongoose nem código do app. Quem adota continua dono da política (quem pode
+usar o quê), da execução pela proxy e da persistência.
+
+- `@nandobfer/integracoes/modules/integrations/ia/ai/dynamic-tools/index`:
+  - `searchTools(entries, { consulta, dominio?, preferirDominio?, limite })`: busca tolerante (fuse.js) no título,
+    resumo, nome, descrição e rótulo do domínio. Recebe **só** as entradas permitidas no turno; devolve nome, título,
+    resumo e risco (nunca o esquema). `oneLineSummary(descrição)` gera o resumo de uma linha.
+  - `dynamicToolsPromptBlock({ domains, coreDescription, searchTool, executeTool })`: bloco das instruções com os
+    domínios (id, rótulo, uma linha, quantidade), na ordem recebida — que precisa ser fixa.
+  - `budgetedSearchResult`, `schemaParts`, `schemaByNameResult` e `withReadableParts`: a resposta da busca montada
+    dentro do orçamento (`SEARCH_OUTPUT_BUDGET`, teto `SEARCH_OUTPUT_HARD_LIMIT`) sem cortar um esquema no meio;
+    esquema grande é lido pelo nome em partes válidas (até `SCHEMA_MAX_PARTS`).
+  - `cachedSchema(chave, converter)`: conversão de esquema por processo (falha não é guardada).
+- `@nandobfer/integracoes/modules/integrations/ia/ai/prompt-cache`: `cachedInstructions(provider, texto)` devolve, na
+  Anthropic, a mensagem de sistema com `providerOptions.anthropic.cacheControl: { type: "ephemeral" }` (para passar em
+  `instructions` do `streamAi`) e o texto puro nos outros provedores; `markLastMessageForCache(provider, mensagens)`
+  marca só a última mensagem (use no `prepareStep`, devolvendo `{ messages }`). Cópias: a entrada nunca é alterada e as
+  marcações não vão para o histórico gravado. Os demais provedores fazem cache automático; o consumo lido do cache já
+  sai em `tokensFromUsage` (`cacheRead`/`cacheWrite`).
+
 ## Adoção nos outros apps (não executada na 0.8.0)
 
 - **Opex**: aplicação de referência (já na 0.8.0).

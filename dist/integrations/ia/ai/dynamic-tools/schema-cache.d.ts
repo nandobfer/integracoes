@@ -1,0 +1,10 @@
+/**
+ * Conversão de schema sob demanda, guardada por processo. Com centenas de ferramentas no pool, converter todas a cada
+ * turno é custo fixo à toa: o schema só é pedido quando a busca o devolve ou a proxy valida uma chamada.
+ *
+ * A chave precisa mudar quando o schema muda: nome da ferramenta para as do app (o código só muda com deploy) e
+ * `servidor:sincronização:nome` para as de servidores externos. A falha não é guardada: a próxima chamada tenta de novo.
+ */
+export declare function cachedSchema(key: string, convert: () => Record<string, unknown>): Record<string, unknown>;
+/** Só para testes. */
+export declare function clearSchemaCache(): void;

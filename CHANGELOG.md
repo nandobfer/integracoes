@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0
+
+- **Ferramentas sob demanda e cache de prompt (OPE-267, nandobfer/opex#522):** núcleo genérico do padrão "lista fixa
+  com ferramenta-proxy" trazido do Zaturno (ZC-88/ZC-91) em `ia/ai/dynamic-tools/index`: busca tolerante
+  (`searchTools`, `oneLineSummary`), bloco das instruções (`dynamicToolsPromptBlock`), orçamento da resposta da busca e
+  leitura de esquemas por partes (`budgetedSearchResult`, `schemaParts`, `schemaByNameResult`, `withReadableParts`) e
+  cache de esquemas (`cachedSchema`). `ia/ai/prompt-cache`: `cachedInstructions` e `markLastMessageForCache` marcam o
+  cache explícito da Anthropic (`cacheControl: ephemeral`) só no envio. Só acréscimos.
+
 ## 0.27.3
 
 - **Abas hospedadas, terceira revisão da OPE-263:** o resumo do `HostedIntegrationPanel` sempre tem a linha de

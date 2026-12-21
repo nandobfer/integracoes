@@ -3,5 +3,5 @@ allowBuilds:
   msgpackr-extract: false
 # Só para o desenvolvimento da lib: mesma resolução de @ai-sdk/* do Opex (o app consumidor resolve as próprias peers).
 overrides:
-  'ai-sdk-provider-opencode-sdk>@ai-sdk/provider': 4.0.25
-  'ai-sdk-provider-opencode-sdk>@ai-sdk/provider-utils': 5.0.62
+  'ai-sdk-provider-opencode-sdk>@ai-sdk/provider': 4.0.40
+  'ai-sdk-provider-opencode-sdk>@ai-sdk/provider-utils': 5.0.88

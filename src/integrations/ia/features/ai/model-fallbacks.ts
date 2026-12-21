@@ -10,19 +10,25 @@ import { z } from "zod"
 /** Máximo de modelos de fallback por configuração. */
 export const MAX_MODEL_FALLBACKS = 5
 
-/** Um modelo (`provedor/modelo`) e a variante — item da lista de fallback. */
+/**
+ * Um modelo (`provedor/modelo`) e a variante — item da lista de fallback. `modality: "decision"` marca um modelo de
+ * decisão (OPE-268): o mesmo id pode ser texto e decisão (ex.: `openai/gpt-6-luna`); ausente = texto.
+ */
 export const modelChoiceSchema = z.object({
     model: z.string().trim().min(1, "Escolha o modelo").max(200),
     variant: z.string().trim().max(50).nullable(),
+    modality: z.enum(["text", "decision"]).optional(),
 })
 export type ModelChoice = z.infer<typeof modelChoiceSchema>
 
 /** Lista de fallback (ordem = ordem de tentativa). */
 export const fallbackListSchema = z.array(modelChoiceSchema).max(MAX_MODEL_FALLBACKS, `Até ${MAX_MODEL_FALLBACKS} modelos de fallback`)
 
-type Choice = { model: string | null; variant: string | null }
+type Choice = { model: string | null; variant: string | null; modality?: "text" | "decision" | null }
 
-export const sameModelChoice = (a: Choice, b: Choice) => a.model === b.model && (a.variant ?? null) === (b.variant ?? null)
+const modalityOf = (choice: Choice) => (choice.modality === "decision" ? "decision" : "text")
+
+export const sameModelChoice = (a: Choice, b: Choice) => a.model === b.model && (a.variant ?? null) === (b.variant ?? null) && modalityOf(a) === modalityOf(b)
 
 /** Problema de um item: igual ao modelo principal (`primary`) ou repetido antes na lista (`duplicate`). */
 export function fallbackConflict(list: readonly ModelChoice[], index: number, primary: Choice): "primary" | "duplicate" | null {
@@ -33,9 +39,9 @@ export function fallbackConflict(list: readonly ModelChoice[], index: number, pr
     return null
 }
 
-/** Lista gravada: variante vazia vira `null`; ausente (configuração antiga) vira lista vazia. */
+/** Lista gravada: variante vazia vira `null`; ausente (configuração antiga) vira lista vazia; só a decisão fica marcada. */
 export function normalizeFallbacks(list: readonly ModelChoice[] | null | undefined): ModelChoice[] {
-    return (list ?? []).map((item) => ({ model: item.model, variant: item.variant || null }))
+    return (list ?? []).map((item) => ({ model: item.model, variant: item.variant || null, ...(item.modality === "decision" ? { modality: "decision" as const } : {}) }))
 }
 
 /** Mensagens do schema (API e formulário). */

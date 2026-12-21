@@ -2,7 +2,7 @@ import { debugFetch, integrationDebug } from "../../../server/debug.js";
 import { aiProviderSettingsLabel } from "../constants.js";
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder } from "./api-keys.js";
 import { AiProviderError } from "./errors.js";
-import { toVercelGatewayCredits, toVercelGatewayModels, VERCEL_GATEWAY_CREDITS_URL, VERCEL_GATEWAY_MODELS_URL, vercelGatewayStatusMessage } from "./vercel-gateway-models.js";
+import { toVercelGatewayCredits, toVercelGatewayDecisionModels, toVercelGatewayModels, VERCEL_GATEWAY_CREDITS_URL, VERCEL_GATEWAY_MODELS_URL, vercelGatewayStatusMessage } from "./vercel-gateway-models.js";
 /**
  * Vercel AI Gateway — SOMENTE servidor (OPE-230, portado do Zaturno sem `env`). Modelos de vários provedores
  * (`provedor/modelo`) pelas chaves em uso do chaveiro (rodízio com troca em falha), pelo `@ai-sdk/gateway`. O custo
@@ -49,6 +49,17 @@ export async function listVercelGatewayModels(signal, key) {
     const body = (await res.json());
     return toVercelGatewayModels(Array.isArray(body.data) ? body.data : []);
 }
+/** Modelos de decisão do Gateway (`type: "evaluation"`, OPE-268), com limites e preço da lista. */
+export async function listVercelGatewayDecisionModels(signal) {
+    const res = await gatewayGet(VERCEL_GATEWAY_MODELS_URL, signal);
+    const known = vercelGatewayStatusMessage(res.status);
+    if (known)
+        throw new AiProviderError(known);
+    if (!res.ok)
+        throw new AiProviderError(`O Vercel AI Gateway respondeu HTTP ${res.status} ao listar os modelos`);
+    const body = (await res.json());
+    return toVercelGatewayDecisionModels(Array.isArray(body.data) ? body.data : []);
+}
 /** Saldo e total usado da conta (USD) de uma chave (ou do rodízio). Exige chave válida e não consome crédito. */
 export async function getVercelGatewayCredits(signal, key) {
     const res = await gatewayGet(VERCEL_GATEWAY_CREDITS_URL, signal, key);
@@ -93,4 +104,11 @@ export async function createVercelGatewayModel(modelId) {
     const { createGateway } = await import("@ai-sdk/gateway");
     const provider = createGateway({ apiKey: keys.initialApiKey, fetch: keys.fetch });
     return { model: provider(modelId), currentKeyId: () => keys.current().id };
+}
+/** Modelo de decisão (OPE-268) com o rodízio das chaves em uso. */
+export async function createVercelGatewayDecisionModel(modelId) {
+    const keys = createKeyFailoverFetch({ order: await requireAiProviderKeyOrder(INTEGRATION_ID, LABEL), label: LABEL, baseFetch: gatewayFetch() });
+    const { createGateway } = await import("@ai-sdk/gateway");
+    const provider = createGateway({ apiKey: keys.initialApiKey, fetch: keys.fetch });
+    return { model: provider.decisionModel(modelId), currentKeyId: () => keys.current().id };
 }

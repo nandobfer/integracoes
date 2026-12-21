@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineIntegrationServer, extendIntegrationServer } from "../../server/adapter.js";
 import { DomainError, okResponse, parseBody, route, validationErrorResponse } from "../../server/services.js";
-import { AI_MODEL_KINDS, listAiAgents, listAiModels, listAiSkills, supportsEmbeddingModels } from "./ai/catalog.js";
+import { AI_MODEL_KINDS, listAiAgents, listAiModels, listAiSkills, supportsDecisionModels, supportsEmbeddingModels } from "./ai/catalog.js";
 import { AiProviderError } from "./ai/errors.js";
 import { isAiProviderId } from "./ai/providers.js";
 import { AI_CUSTOM_PROVIDER_KIND } from "./custom/pure.js";
@@ -87,7 +87,7 @@ const keyRoutes = [
     }, { mount: AI }),
 ];
 const catalogRoutes = [
-    /** Modelos do provedor (`?refresh=1` ignora o cache; `?kind=embedding` só no Gemini e na OpenAI). */
+    /** Modelos do provedor (`?refresh=1` ignora o cache; `?kind=embedding` só no Gemini e na OpenAI; `?kind=decision` no Gemini, OpenAI, Vercel AI Gateway e JEV). */
     route("GET", "providers/:provider/models", async ({ params, request }) => {
         const provider = params.provider;
         if (!isAiProviderId(provider))
@@ -95,9 +95,11 @@ const catalogRoutes = [
         const query = new URL(request.url).searchParams;
         const kind = query.get("kind") ?? "chat";
         if (!isKind(kind))
-            throw new DomainError(422, "Tipo de modelo inválido (use chat ou embedding)", "AI_MODEL_KIND_INVALID");
+            throw new DomainError(422, "Tipo de modelo inválido (use chat, embedding ou decision)", "AI_MODEL_KIND_INVALID");
         if (kind === "embedding" && !supportsEmbeddingModels(provider))
             throw new DomainError(422, "Este provedor não lista modelos de embedding", "AI_EMBEDDING_UNSUPPORTED");
+        if (kind === "decision" && !supportsDecisionModels(provider))
+            throw new DomainError(422, "Este provedor não lista modelos de decisão", "AI_DECISION_UNSUPPORTED");
         try {
             return okResponse(await listAiModels(provider, { fresh: query.get("refresh") === "1", signal: request.signal, kind }));
         }

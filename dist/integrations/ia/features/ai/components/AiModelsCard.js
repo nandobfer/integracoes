@@ -12,12 +12,18 @@ import { EmptyState } from "../../../../../react/feedback/EmptyState.js";
 import { ErrorState } from "../../../../../react/feedback/ErrorState.js";
 import { usePageVirtualizer } from "../../../../../react/hooks/usePageVirtualizer.js";
 import { apiErrorMessage } from "../../../../../react/runtime.js";
-import { useAiModels, useRefreshAiModels } from "../hooks/useAi.js";
+import { isAiDecisionProviderId } from "../../../ai/providers.js";
+import { useAiModelsByModality, useRefreshAiModels } from "../hooks/useAi.js";
+import { DecisionBadge, modelOptionKey } from "./ModelFields.js";
 const ROW_HEIGHT = 52;
-/** Modelos disponíveis no provedor (somente leitura, com busca). Lista longa: virtualizada. */
+const MODALITIES = ["text", "decision"];
+/**
+ * Modelos disponíveis no provedor (somente leitura, com busca): os de texto e os de decisão (OPE-268), estes com o selo
+ * "Decisão" e os limites. Lista longa: virtualizada.
+ */
 export function AiModelsCard({ provider, dirty }) {
-    const models = useAiModels(provider, !dirty);
-    const refresh = useRefreshAiModels(provider);
+    const models = useAiModelsByModality(provider, MODALITIES, !dirty);
+    const refresh = useRefreshAiModels(provider, isAiDecisionProviderId(provider));
     const [term, setTerm] = useState("");
     const fuse = useMemo(() => new Fuse(models.data ?? [], { keys: ["name", "id", "group"], threshold: 0.35, ignoreLocation: true }), [models.data]);
     const visible = term.trim() ? fuse.search(term.trim()).map((result) => result.item) : (models.data ?? []);
@@ -26,9 +32,20 @@ export function AiModelsCard({ provider, dirty }) {
                                         const model = visible[item.index];
                                         if (!model)
                                             return null;
-                                        return _jsx(ModelRow, { model: model }, model.id);
+                                        return _jsx(ModelRow, { model: model }, modelOptionKey(model));
                                     }) })] })] })) })] }));
 }
+/** Limites do modelo de decisão que não aparecem nas outras colunas (perguntas por chamada e preço). */
+function decisionLimits(decision) {
+    const parts = [];
+    if (decision.maxQuestions !== null)
+        parts.push(`até ${decision.maxQuestions.toLocaleString("pt-BR")} perguntas`);
+    if (decision.inputPricePerMillionUsd !== null)
+        parts.push(`US$ ${decision.inputPricePerMillionUsd.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}/M`);
+    if (decision.requestPriceUsd !== null && decision.requestPriceUsd > 0)
+        parts.push(`US$ ${decision.requestPriceUsd.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}/chamada`);
+    return parts.join(" · ");
+}
 function ModelRow({ model }) {
-    return (_jsxs("div", { role: "listitem", className: "flex items-center gap-3 border-b px-3 last:border-b-0", style: { height: ROW_HEIGHT }, children: [_jsxs("span", { className: "min-w-0 flex-1", children: [_jsx("span", { className: "block truncate text-sm font-medium", children: model.name }), _jsx("span", { className: "block truncate font-mono text-[11px] text-muted-foreground", children: model.id })] }), model.variants.length > 0 && _jsx("span", { className: "hidden shrink-0 text-[11px] text-muted-foreground sm:inline", children: model.variants.join(" · ") }), model.contextWindow && _jsxs("span", { className: "shrink-0 font-mono text-[11px] text-muted-foreground", children: [Math.round(model.contextWindow / 1000), "k"] }), model.free && _jsx("span", { className: "shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-medium text-primary", children: "gr\u00E1tis" })] }));
+    return (_jsxs("div", { role: "listitem", className: "flex items-center gap-3 border-b px-3 last:border-b-0", style: { height: ROW_HEIGHT }, children: [_jsxs("span", { className: "min-w-0 flex-1", children: [_jsx("span", { className: "block truncate text-sm font-medium", children: model.name }), _jsx("span", { className: "block truncate font-mono text-[11px] text-muted-foreground", children: model.id })] }), model.variants.length > 0 && _jsx("span", { className: "hidden shrink-0 text-[11px] text-muted-foreground sm:inline", children: model.variants.join(" · ") }), model.decision && _jsx("span", { className: "hidden shrink-0 text-[11px] text-muted-foreground sm:inline", children: decisionLimits(model.decision) }), model.modality === "decision" && _jsx(DecisionBadge, {}), model.contextWindow && _jsxs("span", { className: "shrink-0 font-mono text-[11px] text-muted-foreground", children: [Math.round(model.contextWindow / 1000), "k"] }), model.free && _jsx("span", { className: "shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-medium text-primary", children: "gr\u00E1tis" })] }));
 }

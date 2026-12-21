@@ -178,6 +178,44 @@ usar o quê), da execução pela proxy e da persistência.
   marcações não vão para o histórico gravado. Os demais provedores fazem cache automático; o consumo lido do cache já
   sai em `tokensFromUsage` (`cacheRead`/`cacheWrite`).
 
+## Modelos de decisão (0.29.0)
+
+Modelos que respondem perguntas tipadas (sim/não, nota, escolha) com probabilidade, sem gerar texto (OPE-268). Não
+listamos como decisão quem só tem o adaptador por saída estruturada (a probabilidade sai "chutada" num JSON): por isso
+a Anthropic fica de fora.
+
+| Provedor | Modelos | Origem da lista |
+|---|---|---|
+| Gemini | `gemini-decision-2`, `gemini-decision-1` | Tabela `ai/decision-models` (interseção com a lista do Google quando ela os traz) |
+| OpenAI | `gpt-6-luna` (o mesmo id também é texto) | Tabela `ai/decision-models` |
+| Vercel AI Gateway | `type: "evaluation"` do `GET /v1/models` | Ao vivo (limite = `context_window`, preço `pricing.input`/`pricing.request`) |
+| JEV | `listJevModels` | API do JEV (todos são decisão) |
+
+- **Catálogo:** `listAiModels(provider, { kind: "decision" })` e `GET /api/ai/providers/:provider/models?kind=decision`;
+  `supportsDecisionModels(provider)`. Cada `AiModelDto` de decisão traz `modality: "decision"` e `decision`
+  (`maxInputTokens`, `maxQuestions`, `questionTypes`, `confidence`, `inputPricePerMillionUsd`, `requestPriceUsd`;
+  desconhecido = `null`, nunca inventado). A página do provedor junta texto e decisão, com o selo **"Decisão"** e os
+  limites.
+- **Chamada única** (só servidor): `decide({ provider, model, tracking: { feature, subject }, state, questions, signal })`
+  de `@nandobfer/integracoes/modules/integrations/ia/ai/decide`. Perguntas no formato do JEV (`noul` vira `boolean`;
+  `score` e `choice` mantêm os critérios); devolve `{ model, answers, refused, usage, costUsd, apiKeyId }` com as
+  respostas no formato do JEV (`confidence` lida de `providerMetadata.<provedor>.confidence`, `null` sem ela). Pergunta
+  recusada fica de fora de `answers` (em `refused`). O JEV continua pelo `askJevSystemOne`; os demais, pela
+  `experimental_decide` da AI SDK com o rodízio das chaves em uso.
+- **Limites:** antes de chamar, perguntas acima de `maxQuestions` ou estado acima de `maxInputTokens` (estimativa de
+  4 caracteres por token) lançam `AiProviderError` em pt-BR. Erro do provedor vira mensagem curta, sem o corpo da
+  requisição.
+- **Consumo e custo:** o JEV continua em `ai_usage_logs` (`jev-usage-updated`); Gemini, OpenAI e Gateway gravam no
+  consumo do provedor (`ai_consumption_logs`, `origin` = `tracking.feature`, `dedupKey: decision:<uuid>`). Custo =
+  tokens de entrada × preço por milhão + preço por requisição (a saída não é cobrada); no Gateway, o custo cobrado de
+  `providerMetadata.gateway.cost`. O `costUsd` volta para o consumidor somar no custo da execução.
+- **Escolha com modalidade:** `ModelChoice.modality?: "decision"` (`features/ai/model-fallbacks`); `sameModelChoice`
+  diferencia texto e decisão do mesmo id. Na interface, `ProviderModelCard`/`ModelPickerField` aceitam
+  `modalities={["text", "decision"]}` e `names.modality`; `useAiModelsByModality(provider, modalities)` junta as duas
+  listas. Sem a prop, nada muda.
+- **SDK:** exige a família AI SDK sobre `@ai-sdk/provider` 4.0.40 (`ai` 7.0.189, `@ai-sdk/google` 4.0.133,
+  `@ai-sdk/openai` 4.0.130, `@ai-sdk/gateway` 4.0.162; ver o CHANGELOG).
+
 ## Adoção nos outros apps (não executada na 0.8.0)
 
 - **Opex**: aplicação de referência (já na 0.8.0).

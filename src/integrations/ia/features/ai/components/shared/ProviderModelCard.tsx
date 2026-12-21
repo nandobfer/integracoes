@@ -6,10 +6,10 @@ import { Field } from "../../../../../../react/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../../../../react/ui/select"
 import { apiErrorMessage } from "../../../../../../react/runtime"
 import { FORM_GRID_WIDE } from "../../../../../../react/ui/form-grid"
-import { getAiProvider, type AiProviderId, type AiProviderStatusDto } from "../../../../ai/providers"
-import { useAiAgents, useAiModels } from "../../hooks/useAi"
+import { getAiProvider, type AiModelModality, type AiProviderId, type AiProviderStatusDto } from "../../../../ai/providers"
+import { useAiAgents, useAiModelsByModality } from "../../hooks/useAi"
 import { AiProviderTabs } from "../AiProviderTabs"
-import { ModelPickerField, VariantSelectField } from "../ModelFields"
+import { modelModalityOf, ModelPickerField, VariantSelectField } from "../ModelFields"
 import { FallbackModelsField } from "../model-picker/FallbackModelsField"
 import type { ModelChoice } from "../../model-fallbacks"
 
@@ -42,6 +42,11 @@ interface ProviderModelCardProps<T extends FieldValues> {
     idPrefix?: string
     /** Caminho da lista de modelos de fallback no formulário (só com o OpenCode; OPE-181). */
     fallbacksName?: string
+    /**
+     * Modalidades oferecidas no campo Modelo (OPE-268): com `"decision"`, os modelos de decisão do provedor entram na
+     * lista com o selo "Decisão" e a escolha grava a modalidade em `names.modality`. Ausente = só a lista de sempre.
+     */
+    modalities?: readonly AiModelModality[]
 }
 
 export interface ProviderModelNames {
@@ -49,6 +54,8 @@ export interface ProviderModelNames {
     model: string
     agent: string
     variant: string
+    /** Campo da modalidade (`"text"` | `"decision"`), usado com `modalities`. */
+    modality?: string
 }
 
 const DEFAULT_NAMES: ProviderModelNames = { provider: "provider", model: "model", agent: "agent", variant: "variant" }
@@ -60,17 +67,20 @@ function errorAt(errors: Record<string, unknown>, path: string): string | undefi
 }
 
 /** Provedor (só os conectados), modelo, agente (OpenCode) e variante/raciocínio. */
-export function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names = DEFAULT_NAMES, hideAgent = false, idPrefix = "ai", fallbacksName }: ProviderModelCardProps<T>) {
+export function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names = DEFAULT_NAMES, hideAgent = false, idPrefix = "ai", fallbacksName, modalities }: ProviderModelCardProps<T>) {
     const cardForm = form as unknown as UseFormReturn<Record<string, unknown>>
     const errors = cardForm.formState.errors as Record<string, unknown>
     const watchedProvider = useWatch({ control: cardForm.control, name: names.provider }) as AiProviderId | null | undefined
     const provider = fixedProvider ?? watchedProvider ?? null
     const modelId = useWatch({ control: cardForm.control, name: names.model }) as string | null
     const variantId = useWatch({ control: cardForm.control, name: names.variant }) as string | null
+    const modalityName = modalities && names.modality ? names.modality : null
+    const watchedModality = useWatch({ control: cardForm.control, name: modalityName ?? names.model, disabled: !modalityName }) as unknown
+    const modality: AiModelModality | null = modalityName ? (watchedModality === "decision" ? "decision" : "text") : null
     const def = provider ? getAiProvider(provider) : null
-    const models = useAiModels(provider)
+    const models = useAiModelsByModality(provider, modalities)
     const agents = useAiAgents(def?.supportsAgent === true && !hideAgent)
-    const model = models.data?.find((item) => item.id === modelId)
+    const model = models.data?.find((item) => item.id === modelId && (!modality || modelModalityOf(item) === modality)) ?? models.data?.find((item) => item.id === modelId)
 
     return (
         <Card>
@@ -101,9 +111,11 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
                         error={errorAt(errors, names.model)}
                         disabled={!provider}
                         placeholder={provider ? "Escolha o modelo" : "Escolha o provedor primeiro"}
+                        modality={modality}
                         onPick={(item) => {
                             cardForm.setValue(names.model, item.id, { shouldDirty: true, shouldValidate: true })
                             cardForm.setValue(names.variant, null, { shouldDirty: true })
+                            if (modalityName) cardForm.setValue(modalityName, modelModalityOf(item), { shouldDirty: true, shouldValidate: true })
                         }}
                     />
 

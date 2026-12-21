@@ -1,5 +1,11 @@
-import type { AiModelDto } from "../../../ai/providers";
-/** Linha de um modelo na busca: nome, id e o selo "grátis". */
+import type { AiModelDto, AiModelModality } from "../../../ai/providers";
+/** Selo "Decisão" dos modelos de decisão (OPE-268). */
+export declare function DecisionBadge(): import("react").JSX.Element;
+/** Modalidade de um modelo do catálogo (ausente = texto). */
+export declare const modelModalityOf: (model: Pick<AiModelDto, "modality">) => AiModelModality;
+/** Chave única de um modelo na lista: o mesmo id pode ser texto e decisão (ex.: `gpt-6-luna`). */
+export declare const modelOptionKey: (model: Pick<AiModelDto, "id" | "modality">) => string;
+/** Linha de um modelo na busca: nome, id e os selos "Decisão" e "grátis". */
 export declare function ModelOption({ model }: {
     model: AiModelDto;
 }): import("react").JSX.Element;
@@ -19,6 +25,8 @@ interface ModelPickerFieldProps {
     error?: string;
     disabled?: boolean;
     placeholder?: string;
+    /** Modalidade do modelo salvo, quando a lista junta texto e decisão (OPE-268); ausente = qualquer uma. */
+    modality?: AiModelModality | null;
     onPick: (model: AiModelDto) => void;
 }
 /**
@@ -26,7 +34,7 @@ interface ModelPickerFieldProps {
  * modelo salvo mostrado mesmo fora da lista e os favoritos do provedor (estrela) no topo.
  * Compartilhado pelas abas de IA, pelo Agente Opex e pelo Agente Mentor.
  */
-export declare function ModelPickerField({ id, provider, models, modelId, error, disabled, placeholder, onPick }: ModelPickerFieldProps): import("react").JSX.Element;
+export declare function ModelPickerField({ id, provider, models, modelId, error, disabled, placeholder, modality, onPick }: ModelPickerFieldProps): import("react").JSX.Element;
 /** Campo da variante/raciocínio do modelo: "Padrão do modelo" (`null`) ou uma das variantes. */
 export declare function VariantSelectField({ id, label, variants, value, onChange }: {
     id: string;

@@ -2,6 +2,7 @@ import { debugFetch, integrationDebug } from "../../../server/debug.js";
 import { AiProviderError } from "./errors.js";
 import { AiKeysExhaustedError, fetchWithKeyFailover } from "./api-keys.js";
 import { recordJevUsage } from "./record-jev-usage.js";
+import { JEV_DECISION_CAPABILITIES } from "./decision-models.js";
 /**
  * JEV (TypeSafe) — SOMENTE servidor.
  *
@@ -18,8 +19,11 @@ export function toJevModel(raw) {
         // O JEV não expõe variantes por modelo.
         variants: [],
         group: null,
-        contextWindow: null,
+        contextWindow: JEV_DECISION_CAPABILITIES.maxInputTokens,
         free: false,
+        // O JEV só tem modelos de decisão (OPE-268).
+        modality: "decision",
+        decision: { ...JEV_DECISION_CAPABILITIES, questionTypes: [...JEV_DECISION_CAPABILITIES.questionTypes] },
     };
 }
 /**
@@ -90,7 +94,7 @@ export async function askJevSystemOne(input) {
         body = (await res.json());
         if (!body?.answers)
             throw new AiProviderError("O JEV não devolveu respostas");
-        return body;
+        return { ...body, apiKeyId };
     }
     catch (error) {
         failure = error instanceof Error ? error.message : String(error);

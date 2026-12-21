@@ -3,6 +3,7 @@ import { debugFetch, integrationDebug } from "../../../server/debug.js";
 import { AI_REASONING_LEVELS } from "./providers.js";
 import { AiProviderError } from "./errors.js";
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder } from "./api-keys.js";
+import { decisionModelsFrom, OPENAI_DECISION_MODELS } from "./decision-models.js";
 /**
  * OpenAI — SOMENTE servidor. Lista de modelos pela REST `v1/models` (filtrada para modelos de
  * texto); geração pelo `@ai-sdk/openai` (Vercel AI SDK, API Responses).
@@ -62,6 +63,10 @@ export async function listOpenaiEmbeddingModels(signal) {
         .filter((model) => /embedding/i.test(model.id))
         .sort(newestFirst)
         .map((model) => ({ ...toOpenaiModel(model), variants: [] }));
+}
+/** Modelos de decisão (`v1/decisions`, OPE-268): a tabela, filtrada pela lista do provedor quando ela os traz. */
+export async function listOpenaiDecisionModels(signal) {
+    return decisionModelsFrom(OPENAI_DECISION_MODELS, (await fetchOpenaiModelsRaw(signal)).map((model) => model.id));
 }
 /** Cliente da AI SDK com o rodízio das chaves em uso; `currentKeyId` é a chave que respondeu (consumo). */
 export async function createOpenaiProvider() {

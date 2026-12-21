@@ -18,6 +18,8 @@ export declare function toGeminiModel(raw: GeminiModelRaw): AiModelDto;
 export declare function listGeminiModels(signal?: AbortSignal, key?: AiProviderKey): Promise<AiModelDto[]>;
 /** Modelos de embedding (`embedContent`), para o Engramind. Sem variantes. */
 export declare function listGeminiEmbeddingModels(signal?: AbortSignal): Promise<AiModelDto[]>;
+/** Modelos de decisão (Decisions API, OPE-268): a tabela, filtrada pela lista do provedor quando ela os traz. */
+export declare function listGeminiDecisionModels(signal?: AbortSignal): Promise<AiModelDto[]>;
 /** Cliente da AI SDK com o rodízio das chaves em uso; `currentKeyId` é a chave que respondeu (consumo). */
 export declare function createGeminiProvider(): Promise<{
     provider: GoogleProvider;

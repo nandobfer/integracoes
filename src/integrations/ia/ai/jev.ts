@@ -3,6 +3,7 @@ import type { AiModelDto } from "./providers"
 import { AiProviderError } from "./errors"
 import { AiKeysExhaustedError, fetchWithKeyFailover, type AiProviderKey } from "./api-keys"
 import { recordJevUsage, type JevUsageContext } from "./record-jev-usage"
+import { JEV_DECISION_CAPABILITIES } from "./decision-models"
 
 /**
  * JEV (TypeSafe) — SOMENTE servidor.
@@ -29,8 +30,11 @@ export function toJevModel(raw: JevModelRaw): AiModelDto {
         // O JEV não expõe variantes por modelo.
         variants: [],
         group: null,
-        contextWindow: null,
+        contextWindow: JEV_DECISION_CAPABILITIES.maxInputTokens,
         free: false,
+        // O JEV só tem modelos de decisão (OPE-268).
+        modality: "decision",
+        decision: { ...JEV_DECISION_CAPABILITIES, questionTypes: [...JEV_DECISION_CAPABILITIES.questionTypes] },
     }
 }
 
@@ -98,6 +102,8 @@ export interface JevResponse {
     model?: string
     answers?: Record<string, JevAnswer>
     usage?: { input_tokens?: number; output_tokens?: number }
+    /** Chave que respondeu (preenchida pela lib, OPE-268; não vem da API). */
+    apiKeyId?: string | null
 }
 
 export interface JevSystemOneInput {
@@ -144,7 +150,7 @@ export async function askJevSystemOne(input: JevSystemOneInput): Promise<JevResp
         if (!res.ok) throw new AiProviderError(`O JEV respondeu HTTP ${res.status}`)
         body = (await res.json()) as JevResponse
         if (!body?.answers) throw new AiProviderError("O JEV não devolveu respostas")
-        return body
+        return { ...body, apiKeyId }
     } catch (error) {
         failure = error instanceof Error ? error.message : String(error)
         throw error

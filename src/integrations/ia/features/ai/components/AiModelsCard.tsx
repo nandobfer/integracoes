@@ -12,15 +12,21 @@ import { EmptyState } from "../../../../../react/feedback/EmptyState"
 import { ErrorState } from "../../../../../react/feedback/ErrorState"
 import { usePageVirtualizer } from "../../../../../react/hooks/usePageVirtualizer"
 import { apiErrorMessage } from "../../../../../react/runtime"
-import type { AiModelDto, AiProviderId } from "../../../ai/providers"
-import { useAiModels, useRefreshAiModels } from "../hooks/useAi"
+import { isAiDecisionProviderId, type AiModelDto, type AiProviderId } from "../../../ai/providers"
+import { useAiModelsByModality, useRefreshAiModels } from "../hooks/useAi"
+import { DecisionBadge, modelOptionKey } from "./ModelFields"
 
 const ROW_HEIGHT = 52
 
-/** Modelos disponíveis no provedor (somente leitura, com busca). Lista longa: virtualizada. */
+const MODALITIES = ["text", "decision"] as const
+
+/**
+ * Modelos disponíveis no provedor (somente leitura, com busca): os de texto e os de decisão (OPE-268), estes com o selo
+ * "Decisão" e os limites. Lista longa: virtualizada.
+ */
 export function AiModelsCard({ provider, dirty }: { provider: AiProviderId; dirty: boolean }) {
-    const models = useAiModels(provider, !dirty)
-    const refresh = useRefreshAiModels(provider)
+    const models = useAiModelsByModality(provider, MODALITIES, !dirty)
+    const refresh = useRefreshAiModels(provider, isAiDecisionProviderId(provider))
     const [term, setTerm] = useState("")
     const fuse = useMemo(() => new Fuse(models.data ?? [], { keys: ["name", "id", "group"], threshold: 0.35, ignoreLocation: true }), [models.data])
     const visible = term.trim() ? fuse.search(term.trim()).map((result) => result.item) : (models.data ?? [])
@@ -62,7 +68,7 @@ export function AiModelsCard({ provider, dirty }: { provider: AiProviderId; dirt
                                 {items.map((item) => {
                                     const model = visible[item.index]
                                     if (!model) return null
-                                    return <ModelRow key={model.id} model={model} />
+                                    return <ModelRow key={modelOptionKey(model)} model={model} />
                                 })}
                             </div>
                         </div>
@@ -73,6 +79,15 @@ export function AiModelsCard({ provider, dirty }: { provider: AiProviderId; dirt
     )
 }
 
+/** Limites do modelo de decisão que não aparecem nas outras colunas (perguntas por chamada e preço). */
+function decisionLimits(decision: NonNullable<AiModelDto["decision"]>): string {
+    const parts: string[] = []
+    if (decision.maxQuestions !== null) parts.push(`até ${decision.maxQuestions.toLocaleString("pt-BR")} perguntas`)
+    if (decision.inputPricePerMillionUsd !== null) parts.push(`US$ ${decision.inputPricePerMillionUsd.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}/M`)
+    if (decision.requestPriceUsd !== null && decision.requestPriceUsd > 0) parts.push(`US$ ${decision.requestPriceUsd.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}/chamada`)
+    return parts.join(" · ")
+}
+
 function ModelRow({ model }: { model: AiModelDto }) {
     return (
         <div role="listitem" className="flex items-center gap-3 border-b px-3 last:border-b-0" style={{ height: ROW_HEIGHT }}>
@@ -81,6 +96,8 @@ function ModelRow({ model }: { model: AiModelDto }) {
                 <span className="block truncate font-mono text-[11px] text-muted-foreground">{model.id}</span>
             </span>
             {model.variants.length > 0 && <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">{model.variants.join(" · ")}</span>}
+            {model.decision && <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">{decisionLimits(model.decision)}</span>}
+            {model.modality === "decision" && <DecisionBadge />}
             {model.contextWindow && <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{Math.round(model.contextWindow / 1000)}k</span>}
             {model.free && <span className="shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-medium text-primary">grátis</span>}
         </div>

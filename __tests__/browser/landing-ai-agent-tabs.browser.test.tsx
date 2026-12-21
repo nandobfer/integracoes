@@ -37,6 +37,7 @@ vi.mock("../../src/integrations/ia/features/ai/hooks/useAi", async (original) =>
         ...actual,
         useAiProviderStatuses: () => ({ providers: [{ id: "command-code", integrationId: "ai_command_code", name: "Command Code", configured: true, connected: true }] }),
         useAiModels: () => ({ data: [], isLoading: false, isError: false, error: null }),
+        useAiModelsByModality: () => ({ data: [], isLoading: false, isError: false, error: null }),
         useAiAgents: () => ({ data: [], isError: false, error: null }),
     }
 })

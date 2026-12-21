@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.29.0
+
+- **Modelos de decisão nos provedores de IA (OPE-268, nandobfer/opex#524):** modalidade `decision` no catálogo
+  (`AiModelKind`, `?kind=decision`, `supportsDecisionModels`) para Gemini (`gemini-decision-2`/`-1`, Decisions API
+  nativa), OpenAI (`gpt-6-luna`), Vercel AI Gateway (`type: "evaluation"`, ao vivo) e JEV. `AiModelDto.modality` e
+  `AiModelDto.decision` (limites, tipos de pergunta, confiança e preço; desconhecido = `null`), com a tabela pura
+  `ia/ai/decision-models` (fonte e data de cada valor). Chamada única `decide()` (`ia/ai/decide`, só servidor):
+  perguntas e respostas no formato do JEV, limites conferidos antes da chamada, recusa sem lançar, rodízio das chaves e
+  consumo por chamada (`ia/ai/record-decision-usage`; o JEV continua em `ai_usage_logs`), devolvendo o `costUsd`.
+  `ModelChoice.modality` (o mesmo id em texto e decisão são escolhas diferentes); interface com o selo "Decisão" na
+  página do provedor e a prop `modalities` no `ProviderModelCard`/`ModelPickerField` (`useAiModelsByModality`).
+  `askJevSystemOne`, `JevQuestion`/`JevAnswer` e `recordJevUsage` seguem exportados.
+- **Família AI SDK atualizada (piso das peers sobe):** `ai` ≥ 7.0.189, `@ai-sdk/google` ≥ 4.0.133, `@ai-sdk/openai` ≥
+  4.0.130, `@ai-sdk/anthropic` ≥ 4.0.115, `@ai-sdk/deepseek` ≥ 3.0.94, `@ai-sdk/openai-compatible` ≥ 3.0.100,
+  `@ai-sdk/gateway` ≥ 4.0.162 — todos sobre `@ai-sdk/provider` 4.0.40. Quem migrar para a 0.29 precisa subir a família
+  junto (fixe as versões casadas); quem fica na 0.28 não muda.
+
 ## 0.28.0
 
 - **Ferramentas sob demanda e cache de prompt (OPE-267, nandobfer/opex#522):** núcleo genérico do padrão "lista fixa

@@ -64,6 +64,8 @@ export interface JevResponse {
         input_tokens?: number;
         output_tokens?: number;
     };
+    /** Chave que respondeu (preenchida pela lib, OPE-268; não vem da API). */
+    apiKeyId?: string | null;
 }
 export interface JevSystemOneInput {
     model: string;

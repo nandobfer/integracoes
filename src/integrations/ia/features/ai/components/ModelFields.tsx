@@ -5,12 +5,23 @@ import { FieldTrigger } from "../../../../../react/ui/field-trigger"
 import { SearchPicker } from "../../../../../react/ui/search-picker"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../../../react/ui/select"
 import { apiErrorMessage } from "../../../../../react/runtime"
-import type { AiModelDto } from "../../../ai/providers"
+import type { AiModelDto, AiModelModality } from "../../../ai/providers"
 import { useModelFavoritePicker } from "./model-picker/useModelFavoritePicker"
 
 const DEFAULT_OPTION = "__default__"
 
-/** Linha de um modelo na busca: nome, id e o selo "grátis". */
+/** Selo "Decisão" dos modelos de decisão (OPE-268). */
+export function DecisionBadge() {
+    return <span className="shrink-0 rounded border border-primary/40 px-1.5 text-[10px] font-medium text-primary">Decisão</span>
+}
+
+/** Modalidade de um modelo do catálogo (ausente = texto). */
+export const modelModalityOf = (model: Pick<AiModelDto, "modality">): AiModelModality => (model.modality === "decision" ? "decision" : "text")
+
+/** Chave única de um modelo na lista: o mesmo id pode ser texto e decisão (ex.: `gpt-6-luna`). */
+export const modelOptionKey = (model: Pick<AiModelDto, "id" | "modality">) => `${modelModalityOf(model)}:${model.id}`
+
+/** Linha de um modelo na busca: nome, id e os selos "Decisão" e "grátis". */
 export function ModelOption({ model }: { model: AiModelDto }) {
     return (
         <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -18,6 +29,7 @@ export function ModelOption({ model }: { model: AiModelDto }) {
                 <span className="block truncate font-medium">{model.name}</span>
                 <span className="block truncate font-mono text-[11px] text-muted-foreground">{model.id}</span>
             </span>
+            {model.modality === "decision" && <DecisionBadge />}
             {model.free && <span className="shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-medium text-primary">grátis</span>}
         </span>
     )
@@ -40,6 +52,8 @@ interface ModelPickerFieldProps {
     error?: string
     disabled?: boolean
     placeholder?: string
+    /** Modalidade do modelo salvo, quando a lista junta texto e decisão (OPE-268); ausente = qualquer uma. */
+    modality?: AiModelModality | null
     onPick: (model: AiModelDto) => void
 }
 
@@ -48,15 +62,15 @@ interface ModelPickerFieldProps {
  * modelo salvo mostrado mesmo fora da lista e os favoritos do provedor (estrela) no topo.
  * Compartilhado pelas abas de IA, pelo Agente Opex e pelo Agente Mentor.
  */
-export function ModelPickerField({ id, provider, models, modelId, error, disabled, placeholder = "Escolha o modelo", onPick }: ModelPickerFieldProps) {
+export function ModelPickerField({ id, provider, models, modelId, error, disabled, placeholder = "Escolha o modelo", modality, onPick }: ModelPickerFieldProps) {
     const favorites = useModelFavoritePicker(provider)
-    const model = models.data?.find((item) => item.id === modelId)
+    const model = models.data?.find((item) => item.id === modelId && (!modality || modelModalityOf(item) === modality)) ?? models.data?.find((item) => item.id === modelId)
     return (
         <Field id={id} label="Modelo" error={error ?? (models.isError ? apiErrorMessage(models.error, "Não foi possível listar os modelos") : undefined)}>
             <SearchPicker<AiModelDto>
                 trigger={<FieldTrigger id={id} placeholder={placeholder} invalid={Boolean(error)} value={model ? model.name : modelId || undefined} disabled={disabled} />}
                 items={models.data ?? []}
-                getKey={(item) => item.id}
+                getKey={modelOptionKey}
                 searchKeys={["name", "id", "group"]}
                 renderItem={(item) => <ModelOption model={item} />}
                 {...favorites}

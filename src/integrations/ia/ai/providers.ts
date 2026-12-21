@@ -130,6 +130,39 @@ export interface AiModelDto {
     free: boolean
     /** Tipos de entrada aceitos (OpenCode Go e Command Code: `text`, `image/png`, `application/pdf`...). */
     inputModalities?: string[]
+    /** Modelo de decisão (OPE-268): responde perguntas tipadas com probabilidade, sem gerar texto. Ausente = texto. */
+    modality?: "decision"
+    /** Capacidades e limites do modelo de decisão (só quando `modality === "decision"`). */
+    decision?: AiDecisionCapabilities
+}
+
+/** Tipos de pergunta de decisão, no formato do JEV (`noul` = sim/não com probabilidade). */
+export const AI_DECISION_QUESTION_TYPES = ["noul", "score", "choice"] as const
+export type AiDecisionQuestionType = (typeof AI_DECISION_QUESTION_TYPES)[number]
+
+/** Capacidades de um modelo de decisão; limite ou preço desconhecido = `null`. */
+export interface AiDecisionCapabilities {
+    /** Tamanho máximo da entrada (estado + perguntas), em tokens. */
+    maxInputTokens: number | null
+    /** Perguntas por chamada. */
+    maxQuestions: number | null
+    questionTypes: AiDecisionQuestionType[]
+    /** A resposta traz a confiança de cada pergunta de nota ou escolha. */
+    confidence: boolean
+    inputPricePerMillionUsd: number | null
+    /** Preço fixo por chamada (alguns modelos do Gateway). */
+    requestPriceUsd: number | null
+}
+
+/** Modalidade de uma escolha de modelo: texto (padrão) ou decisão. */
+export type AiModelModality = "text" | "decision"
+
+/** Provedores fixos com modelos de decisão. */
+export const AI_DECISION_PROVIDER_IDS = ["gemini", "openai", "vercel-gateway", "jev"] as const
+export type AiDecisionProviderId = (typeof AI_DECISION_PROVIDER_IDS)[number]
+
+export function isAiDecisionProviderId(value: string): value is AiDecisionProviderId {
+    return (AI_DECISION_PROVIDER_IDS as readonly string[]).includes(value)
 }
 
 /** Agente primário do servidor OpenCode. */

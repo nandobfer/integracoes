@@ -5,11 +5,11 @@ import { getIntegration, isIntegrationConfigured } from "../../../server/config.
 import { listAnthropicModels } from "./anthropic.js";
 import { listCommandCodeModels } from "./command-code.js";
 import { listDeepseekModels } from "./deepseek.js";
-import { listGeminiEmbeddingModels, listGeminiModels } from "./gemini.js";
+import { listGeminiDecisionModels, listGeminiEmbeddingModels, listGeminiModels } from "./gemini.js";
 import { listJevModels } from "./jev.js";
-import { listOpenaiEmbeddingModels, listOpenaiModels } from "./openai.js";
+import { listOpenaiDecisionModels, listOpenaiEmbeddingModels, listOpenaiModels } from "./openai.js";
 import { listOpencodeGoModels } from "./opencode-go.js";
-import { listVercelGatewayModels } from "./vercel-gateway.js";
+import { listVercelGatewayDecisionModels, listVercelGatewayModels } from "./vercel-gateway.js";
 import { listOpencodeAgents, listOpencodeModels, listOpencodeSkills } from "./opencode.js";
 import { getAiProvider, isCustomAiProviderId, listAiProviders } from "./providers.js";
 /**
@@ -27,13 +27,21 @@ const MODEL_LISTERS = {
     jev: listJevModels,
     "vercel-gateway": listVercelGatewayModels,
 };
-export const AI_MODEL_KINDS = ["chat", "embedding"];
+export const AI_MODEL_KINDS = ["chat", "embedding", "decision"];
 const EMBEDDING_MODEL_LISTERS = {
     gemini: listGeminiEmbeddingModels,
     openai: listOpenaiEmbeddingModels,
 };
 /** O provedor lista modelos de embedding. */
 export const supportsEmbeddingModels = (providerId) => providerId in EMBEDDING_MODEL_LISTERS;
+const DECISION_MODEL_LISTERS = {
+    gemini: listGeminiDecisionModels,
+    openai: listOpenaiDecisionModels,
+    "vercel-gateway": listVercelGatewayDecisionModels,
+    jev: listJevModels,
+};
+/** O provedor lista modelos de decisão. */
+export const supportsDecisionModels = (providerId) => providerId in DECISION_MODEL_LISTERS;
 const CACHE_MS = 2 * 60_000;
 const cache = new Map();
 async function cached(key, load, fresh) {
@@ -74,6 +82,12 @@ export async function listAiModels(providerId, options = {}) {
         if (!lister)
             return [];
         return cached(`models:embedding:${providerId}:${version}`, () => lister(options.signal), options.fresh === true);
+    }
+    if (options.kind === "decision") {
+        const lister = DECISION_MODEL_LISTERS[providerId];
+        if (!lister)
+            return [];
+        return cached(`models:decision:${providerId}:${version}`, () => lister(options.signal), options.fresh === true);
     }
     if (isCustomAiProviderId(providerId)) {
         const { listCustomModels, getCustomProvider } = await import("../custom/server.js");

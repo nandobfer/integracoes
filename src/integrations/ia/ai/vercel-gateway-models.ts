@@ -1,6 +1,7 @@
 import { aiProviderSettingsLabel } from "../constants"
+import { perMillion } from "./decision-models"
 import type { AiStepCost } from "./provider-cost"
-import type { AiModelDto } from "./providers"
+import { AI_DECISION_QUESTION_TYPES, type AiModelDto } from "./providers"
 
 /**
  * Vercel AI Gateway (módulo PURO, OPE-230; formato do Zaturno): converte a lista `GET /v1/models` do Gateway em
@@ -25,7 +26,7 @@ export interface VercelGatewayRawModel {
     owned_by?: string
     context_window?: number
     reasoning_options?: { type?: string; values?: string[] }[]
-    pricing?: { input?: string | number; output?: string | number }
+    pricing?: { input?: string | number; output?: string | number; request?: string | number }
 }
 
 /** Só modelos de linguagem (texto): o Gateway também lista embedding, imagem, vídeo, voz etc. */
@@ -55,6 +56,45 @@ export function toVercelGatewayModels(list: readonly VercelGatewayRawModel[]): A
     return list
         .filter(isUsableVercelGatewayModel)
         .map(toVercelGatewayModel)
+        .sort((a, b) => a.id.localeCompare(b.id))
+}
+
+/** Modelos de decisão do Gateway: `type: "evaluation"` na lista (OPE-268). */
+export function isVercelGatewayDecisionModel(raw: VercelGatewayRawModel): boolean {
+    return typeof raw?.id === "string" && raw.id.includes("/") && raw.type === "evaluation"
+}
+
+/**
+ * Modelo de decisão do Gateway com limites e preço da própria lista (`context_window`, `pricing.input` por token e
+ * `pricing.request` por chamada). O Gateway não devolve a confiança nem informa o limite de perguntas.
+ */
+export function toVercelGatewayDecisionModel(raw: VercelGatewayRawModel): AiModelDto {
+    const contextWindow = typeof raw.context_window === "number" && raw.context_window > 0 ? raw.context_window : null
+    const inputPrice = parseUsd(raw.pricing?.input)
+    const requestPrice = parseUsd(raw.pricing?.request)
+    return {
+        id: raw.id,
+        name: raw.name || raw.id,
+        variants: [],
+        group: raw.owned_by || raw.id.split("/")[0] || null,
+        contextWindow,
+        free: (inputPrice ?? 0) === 0 && (requestPrice ?? 0) === 0 && (inputPrice !== null || requestPrice !== null),
+        modality: "decision",
+        decision: {
+            maxInputTokens: contextWindow,
+            maxQuestions: null,
+            questionTypes: [...AI_DECISION_QUESTION_TYPES],
+            confidence: false,
+            inputPricePerMillionUsd: perMillion(inputPrice),
+            requestPriceUsd: requestPrice,
+        },
+    }
+}
+
+export function toVercelGatewayDecisionModels(list: readonly VercelGatewayRawModel[]): AiModelDto[] {
+    return list
+        .filter(isVercelGatewayDecisionModel)
+        .map(toVercelGatewayDecisionModel)
         .sort((a, b) => a.id.localeCompare(b.id))
 }
 

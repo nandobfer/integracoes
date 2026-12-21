@@ -7,25 +7,37 @@ import { z } from "zod";
  */
 /** Máximo de modelos de fallback por configuração. */
 export declare const MAX_MODEL_FALLBACKS = 5;
-/** Um modelo (`provedor/modelo`) e a variante — item da lista de fallback. */
+/**
+ * Um modelo (`provedor/modelo`) e a variante — item da lista de fallback. `modality: "decision"` marca um modelo de
+ * decisão (OPE-268): o mesmo id pode ser texto e decisão (ex.: `openai/gpt-6-luna`); ausente = texto.
+ */
 export declare const modelChoiceSchema: z.ZodObject<{
     model: z.ZodString;
     variant: z.ZodNullable<z.ZodString>;
+    modality: z.ZodOptional<z.ZodEnum<{
+        text: "text";
+        decision: "decision";
+    }>>;
 }, z.core.$strip>;
 export type ModelChoice = z.infer<typeof modelChoiceSchema>;
 /** Lista de fallback (ordem = ordem de tentativa). */
 export declare const fallbackListSchema: z.ZodArray<z.ZodObject<{
     model: z.ZodString;
     variant: z.ZodNullable<z.ZodString>;
+    modality: z.ZodOptional<z.ZodEnum<{
+        text: "text";
+        decision: "decision";
+    }>>;
 }, z.core.$strip>>;
 type Choice = {
     model: string | null;
     variant: string | null;
+    modality?: "text" | "decision" | null;
 };
 export declare const sameModelChoice: (a: Choice, b: Choice) => boolean;
 /** Problema de um item: igual ao modelo principal (`primary`) ou repetido antes na lista (`duplicate`). */
 export declare function fallbackConflict(list: readonly ModelChoice[], index: number, primary: Choice): "primary" | "duplicate" | null;
-/** Lista gravada: variante vazia vira `null`; ausente (configuração antiga) vira lista vazia. */
+/** Lista gravada: variante vazia vira `null`; ausente (configuração antiga) vira lista vazia; só a decisão fica marcada. */
 export declare function normalizeFallbacks(list: readonly ModelChoice[] | null | undefined): ModelChoice[];
 /** Mensagens do schema (API e formulário). */
 export declare const FALLBACK_CONFLICT_MESSAGES: {

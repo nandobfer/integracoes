@@ -19,6 +19,8 @@ export declare function toOpenaiModel(raw: OpenaiModelRaw): AiModelDto;
 export declare function listOpenaiModels(signal?: AbortSignal, key?: AiProviderKey): Promise<AiModelDto[]>;
 /** Modelos de embedding (`text-embedding-…`), para o Engramind. Sem variantes. */
 export declare function listOpenaiEmbeddingModels(signal?: AbortSignal): Promise<AiModelDto[]>;
+/** Modelos de decisão (`v1/decisions`, OPE-268): a tabela, filtrada pela lista do provedor quando ela os traz. */
+export declare function listOpenaiDecisionModels(signal?: AbortSignal): Promise<AiModelDto[]>;
 /** Cliente da AI SDK com o rodízio das chaves em uso; `currentKeyId` é a chave que respondeu (consumo). */
 export declare function createOpenaiProvider(): Promise<{
     provider: OpenAIProvider;

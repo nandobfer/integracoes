@@ -1,4 +1,6 @@
 import { aiProviderSettingsLabel } from "../constants.js";
+import { perMillion } from "./decision-models.js";
+import { AI_DECISION_QUESTION_TYPES } from "./providers.js";
 /**
  * Vercel AI Gateway (módulo PURO, OPE-230; formato do Zaturno): converte a lista `GET /v1/models` do Gateway em
  * modelos do app e lê o custo cobrado que o Gateway informa em cada passo (`providerMetadata.gateway.cost`).
@@ -33,6 +35,42 @@ export function toVercelGatewayModels(list) {
     return list
         .filter(isUsableVercelGatewayModel)
         .map(toVercelGatewayModel)
+        .sort((a, b) => a.id.localeCompare(b.id));
+}
+/** Modelos de decisão do Gateway: `type: "evaluation"` na lista (OPE-268). */
+export function isVercelGatewayDecisionModel(raw) {
+    return typeof raw?.id === "string" && raw.id.includes("/") && raw.type === "evaluation";
+}
+/**
+ * Modelo de decisão do Gateway com limites e preço da própria lista (`context_window`, `pricing.input` por token e
+ * `pricing.request` por chamada). O Gateway não devolve a confiança nem informa o limite de perguntas.
+ */
+export function toVercelGatewayDecisionModel(raw) {
+    const contextWindow = typeof raw.context_window === "number" && raw.context_window > 0 ? raw.context_window : null;
+    const inputPrice = parseUsd(raw.pricing?.input);
+    const requestPrice = parseUsd(raw.pricing?.request);
+    return {
+        id: raw.id,
+        name: raw.name || raw.id,
+        variants: [],
+        group: raw.owned_by || raw.id.split("/")[0] || null,
+        contextWindow,
+        free: (inputPrice ?? 0) === 0 && (requestPrice ?? 0) === 0 && (inputPrice !== null || requestPrice !== null),
+        modality: "decision",
+        decision: {
+            maxInputTokens: contextWindow,
+            maxQuestions: null,
+            questionTypes: [...AI_DECISION_QUESTION_TYPES],
+            confidence: false,
+            inputPricePerMillionUsd: perMillion(inputPrice),
+            requestPriceUsd: requestPrice,
+        },
+    };
+}
+export function toVercelGatewayDecisionModels(list) {
+    return list
+        .filter(isVercelGatewayDecisionModel)
+        .map(toVercelGatewayDecisionModel)
         .sort((a, b) => a.id.localeCompare(b.id));
 }
 /**

@@ -5,11 +5,11 @@ import { getIntegration, isIntegrationConfigured } from "../../../server/config"
 import { listAnthropicModels } from "./anthropic"
 import { listCommandCodeModels } from "./command-code"
 import { listDeepseekModels } from "./deepseek"
-import { listGeminiEmbeddingModels, listGeminiModels } from "./gemini"
+import { listGeminiDecisionModels, listGeminiEmbeddingModels, listGeminiModels } from "./gemini"
 import { listJevModels } from "./jev"
-import { listOpenaiEmbeddingModels, listOpenaiModels } from "./openai"
+import { listOpenaiDecisionModels, listOpenaiEmbeddingModels, listOpenaiModels } from "./openai"
 import { listOpencodeGoModels } from "./opencode-go"
-import { listVercelGatewayModels } from "./vercel-gateway"
+import { listVercelGatewayDecisionModels, listVercelGatewayModels } from "./vercel-gateway"
 import { listOpencodeAgents, listOpencodeModels, listOpencodeSkills } from "./opencode"
 import { getAiProvider, isCustomAiProviderId, listAiProviders, type AiBuiltinProviderId, type AiAgentDto, type AiModelDto, type AiSkillDto, type AiProviderId, type AiProviderStatusDto } from "./providers"
 
@@ -30,9 +30,12 @@ const MODEL_LISTERS: Record<AiBuiltinProviderId, (signal?: AbortSignal) => Promi
     "vercel-gateway": listVercelGatewayModels,
 }
 
-/** Tipo da lista: modelos de texto (padrão) ou de embedding (só Gemini e OpenAI listam). */
-export type AiModelKind = "chat" | "embedding"
-export const AI_MODEL_KINDS = ["chat", "embedding"] as const
+/**
+ * Tipo da lista: modelos de texto (padrão), de embedding (só Gemini e OpenAI listam) ou de decisão (OPE-268: Gemini,
+ * OpenAI, Vercel AI Gateway e JEV; quem só tem saída estruturada, como a Anthropic, não lista).
+ */
+export type AiModelKind = "chat" | "embedding" | "decision"
+export const AI_MODEL_KINDS = ["chat", "embedding", "decision"] as const
 
 const EMBEDDING_MODEL_LISTERS: Partial<Record<AiProviderId, (signal?: AbortSignal) => Promise<AiModelDto[]>>> = {
     gemini: listGeminiEmbeddingModels,
@@ -41,6 +44,16 @@ const EMBEDDING_MODEL_LISTERS: Partial<Record<AiProviderId, (signal?: AbortSigna
 
 /** O provedor lista modelos de embedding. */
 export const supportsEmbeddingModels = (providerId: AiProviderId) => providerId in EMBEDDING_MODEL_LISTERS
+
+const DECISION_MODEL_LISTERS: Partial<Record<AiProviderId, (signal?: AbortSignal) => Promise<AiModelDto[]>>> = {
+    gemini: listGeminiDecisionModels,
+    openai: listOpenaiDecisionModels,
+    "vercel-gateway": listVercelGatewayDecisionModels,
+    jev: listJevModels,
+}
+
+/** O provedor lista modelos de decisão. */
+export const supportsDecisionModels = (providerId: AiProviderId) => providerId in DECISION_MODEL_LISTERS
 
 const CACHE_MS = 2 * 60_000
 const cache = new Map<string, { at: number; value: unknown }>()
@@ -86,6 +99,11 @@ export async function listAiModels(providerId: AiProviderId, options: { fresh?: 
         const lister = EMBEDDING_MODEL_LISTERS[providerId]
         if (!lister) return []
         return cached(`models:embedding:${providerId}:${version}`, () => lister(options.signal), options.fresh === true)
+    }
+    if (options.kind === "decision") {
+        const lister = DECISION_MODEL_LISTERS[providerId]
+        if (!lister) return []
+        return cached(`models:decision:${providerId}:${version}`, () => lister(options.signal), options.fresh === true)
     }
     if (isCustomAiProviderId(providerId)) {
         const { listCustomModels, getCustomProvider } = await import("../custom/server")

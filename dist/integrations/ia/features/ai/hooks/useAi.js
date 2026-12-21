@@ -1,8 +1,9 @@
 "use client";
+import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { integrationsApi, unwrapApi, apiErrorMessage } from "../../../../../react/runtime.js";
-import { AI_PROVIDERS, customAiProviderId, customSlugOfIntegration } from "../../../ai/providers.js";
+import { AI_PROVIDERS, customAiProviderId, customSlugOfIntegration, getAiProvider, isAiDecisionProviderId } from "../../../ai/providers.js";
 import { useIntegrations } from "../../../../../react/hooks/useIntegrations.js";
 /** Consultas dos provedores de IA (situação, modelos, agentes e skills do OpenCode). */
 export const AI_QUERY_KEY = "ai";
@@ -32,7 +33,10 @@ export function useAiProviderStatuses(includeAll = false) {
     const query = useIntegrations();
     return { ...query, providers: toProviderStatuses(query.data ?? [], includeAll) };
 }
-/** Modelos do provedor. `kind: "embedding"` lista os de embedding (Gemini e OpenAI; usado pelo Engramind). */
+/**
+ * Modelos do provedor. `kind: "embedding"` lista os de embedding (Gemini e OpenAI; usado pelo Engramind) e
+ * `kind: "decision"` os de decisão (Gemini, OpenAI, Vercel AI Gateway e JEV; OPE-268).
+ */
 export const useAiModels = (provider, enabled = true, kind = "chat") => useQuery({
     queryKey: kind === "chat" ? key("models", provider) : key("models", provider, kind),
     queryFn: () => get(`/ai/providers/${provider}/models${kind === "chat" ? "" : `?kind=${kind}`}`),
@@ -40,6 +44,34 @@ export const useAiModels = (provider, enabled = true, kind = "chat") => useQuery
     staleTime: 2 * 60_000,
     retry: false,
 });
+/**
+ * Modelos do provedor nas modalidades pedidas (OPE-268): texto e/ou decisão, numa lista só. Os de decisão vêm com
+ * `modality: "decision"`. Sem `modalities`, é o mesmo que `useAiModels(provider)`.
+ */
+export function useAiModelsByModality(provider, modalities, enabled = true) {
+    const wantsDecision = Boolean(modalities?.includes("decision")) && provider !== null && isAiDecisionProviderId(provider);
+    const wantsText = !modalities || (modalities.includes("text") && (provider === null || getAiProvider(provider).supportsTextGeneration));
+    const text = useAiModels(provider, enabled && wantsText);
+    const decision = useAiModels(provider, enabled && wantsDecision, "decision");
+    const data = useMemo(() => {
+        if (!modalities)
+            return text.data;
+        if ((wantsText && !text.data) || (wantsDecision && !decision.data))
+            return wantsText || wantsDecision ? undefined : [];
+        const textModels = wantsText ? (text.data ?? []).filter((model) => model.modality !== "decision") : [];
+        const decisionModels = wantsDecision ? (decision.data ?? []).map((model) => ({ ...model, modality: "decision" })) : [];
+        return [...textModels, ...decisionModels];
+    }, [modalities, text.data, decision.data, wantsText, wantsDecision]);
+    const failed = (wantsText && text.isError) || (wantsDecision && decision.isError);
+    return {
+        data: failed ? undefined : data,
+        isLoading: (wantsText && text.isLoading) || (wantsDecision && decision.isLoading),
+        isFetching: (wantsText && text.isFetching) || (wantsDecision && decision.isFetching),
+        isError: failed,
+        error: wantsText && text.isError ? text.error : decision.error,
+        refetch: () => Promise.all([wantsText ? text.refetch() : null, wantsDecision ? decision.refetch() : null]),
+    };
+}
 /** Saldo do Vercel AI Gateway somado entre as chaves cadastradas (aba Consumo, OPE-230). */
 export const useVercelGatewayCredits = (enabled = true) => useQuery({
     queryKey: key("vercel-gateway", "credits"),
@@ -49,11 +81,11 @@ export const useVercelGatewayCredits = (enabled = true) => useQuery({
     retry: false,
 });
 /** Recarrega a lista ignorando o cache do servidor. */
-export function useRefreshAiModels(provider) {
+/** Atualiza os modelos ignorando o cache do servidor; `withDecision` também os de decisão (OPE-268). */
+export function useRefreshAiModels(provider, withDecision = false) {
     const queryClient = useQueryClient();
-    return () => queryClient
-        .fetchQuery({ queryKey: key("models", provider), queryFn: () => get(`/ai/providers/${provider}/models?refresh=1`) })
-        .catch((error) => toast.error(apiErrorMessage(error, "Não foi possível atualizar os modelos")));
+    const refetch = (kind) => queryClient.fetchQuery({ queryKey: kind === "chat" ? key("models", provider) : key("models", provider, kind), queryFn: () => get(`/ai/providers/${provider}/models?refresh=1${kind === "chat" ? "" : `&kind=${kind}`}`) });
+    return () => Promise.all([refetch("chat"), ...(withDecision ? [refetch("decision")] : [])]).catch((error) => toast.error(apiErrorMessage(error, "Não foi possível atualizar os modelos")));
 }
 export const useAiAgents = (enabled) => useQuery({ queryKey: key("agents"), queryFn: () => get("/ai/agents"), enabled, staleTime: 2 * 60_000, retry: false });
 /** Skills instaladas no servidor OpenCode (sem o conteúdo). */

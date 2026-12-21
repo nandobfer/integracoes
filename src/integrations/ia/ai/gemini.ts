@@ -3,6 +3,7 @@ import { debugFetch, integrationDebug } from "../../../server/debug"
 import { GEMINI_THINKING_LEVELS, type AiModelDto } from "./providers"
 import { AiProviderError } from "./errors"
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder, type AiProviderKey } from "./api-keys"
+import { decisionModelsFrom, GEMINI_DECISION_MODELS } from "./decision-models"
 
 /**
  * Google Gemini (API do Google AI Studio) — SOMENTE servidor. Lista de modelos pela REST
@@ -75,6 +76,12 @@ export async function listGeminiEmbeddingModels(signal?: AbortSignal): Promise<A
         .filter((model) => model.supportedGenerationMethods?.includes("embedContent"))
         .map((model) => ({ ...toGeminiModel(model), variants: [] }))
         .sort((a, b) => b.id.localeCompare(a.id))
+}
+
+/** Modelos de decisão (Decisions API, OPE-268): a tabela, filtrada pela lista do provedor quando ela os traz. */
+export async function listGeminiDecisionModels(signal?: AbortSignal): Promise<AiModelDto[]> {
+    const raw = await fetchGeminiModelsRaw(signal)
+    return decisionModelsFrom(GEMINI_DECISION_MODELS, raw.map((model) => model.name.replace(/^models\//, "")))
 }
 
 /** Cliente da AI SDK com o rodízio das chaves em uso; `currentKeyId` é a chave que respondeu (consumo). */

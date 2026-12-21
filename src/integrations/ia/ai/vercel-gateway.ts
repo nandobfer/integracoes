@@ -1,10 +1,11 @@
+import type { GatewayProvider } from "@ai-sdk/gateway"
 import type { LanguageModel } from "ai"
 import { debugFetch, integrationDebug } from "../../../server/debug"
 import { aiProviderSettingsLabel } from "../constants"
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder, type AiProviderKey } from "./api-keys"
 import { AiProviderError } from "./errors"
 import type { AiModelDto } from "./providers"
-import { toVercelGatewayCredits, toVercelGatewayModels, VERCEL_GATEWAY_CREDITS_URL, VERCEL_GATEWAY_MODELS_URL, vercelGatewayStatusMessage, type VercelGatewayCreditsDto, type VercelGatewayRawModel } from "./vercel-gateway-models"
+import { toVercelGatewayCredits, toVercelGatewayDecisionModels, toVercelGatewayModels, VERCEL_GATEWAY_CREDITS_URL, VERCEL_GATEWAY_MODELS_URL, vercelGatewayStatusMessage, type VercelGatewayCreditsDto, type VercelGatewayRawModel } from "./vercel-gateway-models"
 
 /**
  * Vercel AI Gateway — SOMENTE servidor (OPE-230, portado do Zaturno sem `env`). Modelos de vários provedores
@@ -54,6 +55,16 @@ export async function listVercelGatewayModels(signal?: AbortSignal, key?: AiProv
     return toVercelGatewayModels(Array.isArray(body.data) ? body.data : [])
 }
 
+/** Modelos de decisão do Gateway (`type: "evaluation"`, OPE-268), com limites e preço da lista. */
+export async function listVercelGatewayDecisionModels(signal?: AbortSignal): Promise<AiModelDto[]> {
+    const res = await gatewayGet(VERCEL_GATEWAY_MODELS_URL, signal)
+    const known = vercelGatewayStatusMessage(res.status)
+    if (known) throw new AiProviderError(known)
+    if (!res.ok) throw new AiProviderError(`O Vercel AI Gateway respondeu HTTP ${res.status} ao listar os modelos`)
+    const body = (await res.json()) as { data?: VercelGatewayRawModel[] }
+    return toVercelGatewayDecisionModels(Array.isArray(body.data) ? body.data : [])
+}
+
 /** Saldo e total usado da conta (USD) de uma chave (ou do rodízio). Exige chave válida e não consome crédito. */
 export async function getVercelGatewayCredits(signal?: AbortSignal, key?: AiProviderKey): Promise<{ balance: number | null; totalUsed: number | null }> {
     const res = await gatewayGet(VERCEL_GATEWAY_CREDITS_URL, signal, key)
@@ -96,4 +107,12 @@ export async function createVercelGatewayModel(modelId: string): Promise<{ model
     const { createGateway } = await import("@ai-sdk/gateway")
     const provider = createGateway({ apiKey: keys.initialApiKey, fetch: keys.fetch })
     return { model: provider(modelId), currentKeyId: () => keys.current().id }
+}
+
+/** Modelo de decisão (OPE-268) com o rodízio das chaves em uso. */
+export async function createVercelGatewayDecisionModel(modelId: string): Promise<{ model: ReturnType<GatewayProvider["decisionModel"]>; currentKeyId: () => string }> {
+    const keys = createKeyFailoverFetch({ order: await requireAiProviderKeyOrder(INTEGRATION_ID, LABEL), label: LABEL, baseFetch: gatewayFetch() })
+    const { createGateway } = await import("@ai-sdk/gateway")
+    const provider = createGateway({ apiKey: keys.initialApiKey, fetch: keys.fetch })
+    return { model: provider.decisionModel(modelId), currentKeyId: () => keys.current().id }
 }

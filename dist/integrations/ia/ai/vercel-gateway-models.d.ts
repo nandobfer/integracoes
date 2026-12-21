@@ -1,5 +1,5 @@
 import type { AiStepCost } from "./provider-cost";
-import type { AiModelDto } from "./providers";
+import { type AiModelDto } from "./providers";
 /**
  * Vercel AI Gateway (módulo PURO, OPE-230; formato do Zaturno): converte a lista `GET /v1/models` do Gateway em
  * modelos do app e lê o custo cobrado que o Gateway informa em cada passo (`providerMetadata.gateway.cost`).
@@ -23,6 +23,7 @@ export interface VercelGatewayRawModel {
     pricing?: {
         input?: string | number;
         output?: string | number;
+        request?: string | number;
     };
 }
 /** Só modelos de linguagem (texto): o Gateway também lista embedding, imagem, vídeo, voz etc. */
@@ -31,6 +32,14 @@ export declare function isUsableVercelGatewayModel(raw: VercelGatewayRawModel): 
 export declare function parseUsd(value: unknown): number | null;
 export declare function toVercelGatewayModel(raw: VercelGatewayRawModel): AiModelDto;
 export declare function toVercelGatewayModels(list: readonly VercelGatewayRawModel[]): AiModelDto[];
+/** Modelos de decisão do Gateway: `type: "evaluation"` na lista (OPE-268). */
+export declare function isVercelGatewayDecisionModel(raw: VercelGatewayRawModel): boolean;
+/**
+ * Modelo de decisão do Gateway com limites e preço da própria lista (`context_window`, `pricing.input` por token e
+ * `pricing.request` por chamada). O Gateway não devolve a confiança nem informa o limite de perguntas.
+ */
+export declare function toVercelGatewayDecisionModel(raw: VercelGatewayRawModel): AiModelDto;
+export declare function toVercelGatewayDecisionModels(list: readonly VercelGatewayRawModel[]): AiModelDto[];
 /**
  * Custo cobrado de um passo informado pelo Gateway (`providerMetadata.gateway.cost`, texto em USD). BYOK informa
  * `"0"`, que é custo conhecido. Sem custo (ou inválido), `null`. O custo cobrado também é o de tabela do passo.

@@ -1,4 +1,4 @@
-import { type AiProviderId, type AiProviderStatusDto } from "../../../ai/providers";
+import { type AiModelModality, type AiProviderId, type AiProviderStatusDto } from "../../../ai/providers";
 import type { IntegrationListItemDto } from "../../../../../core/dto";
 import type { AiAgentDto, AiModelDto, AiSkillDto } from "../../../ai/providers";
 import type { VercelGatewayCreditsDto } from "../../../ai/vercel-gateway-models";
@@ -170,12 +170,28 @@ export declare function useAiProviderStatuses(includeAll?: boolean): {
     refetch: (options?: import("@tanstack/react-query").RefetchOptions) => Promise<import("@tanstack/react-query").QueryObserverResult<IntegrationListItemDto[], Error>>;
     fetchStatus: import("@tanstack/react-query").FetchStatus;
 };
-/** Modelos do provedor. `kind: "embedding"` lista os de embedding (Gemini e OpenAI; usado pelo Engramind). */
-export declare const useAiModels: (provider: AiProviderId | null, enabled?: boolean, kind?: "chat" | "embedding") => import("@tanstack/react-query").UseQueryResult<AiModelDto[], Error>;
+/**
+ * Modelos do provedor. `kind: "embedding"` lista os de embedding (Gemini e OpenAI; usado pelo Engramind) e
+ * `kind: "decision"` os de decisão (Gemini, OpenAI, Vercel AI Gateway e JEV; OPE-268).
+ */
+export declare const useAiModels: (provider: AiProviderId | null, enabled?: boolean, kind?: "chat" | "embedding" | "decision") => import("@tanstack/react-query").UseQueryResult<AiModelDto[], Error>;
+/**
+ * Modelos do provedor nas modalidades pedidas (OPE-268): texto e/ou decisão, numa lista só. Os de decisão vêm com
+ * `modality: "decision"`. Sem `modalities`, é o mesmo que `useAiModels(provider)`.
+ */
+export declare function useAiModelsByModality(provider: AiProviderId | null, modalities: readonly AiModelModality[] | undefined, enabled?: boolean): {
+    data: AiModelDto[] | undefined;
+    isLoading: boolean;
+    isFetching: boolean;
+    isError: boolean;
+    error: Error | null;
+    refetch: () => Promise<[import("@tanstack/react-query").QueryObserverResult<AiModelDto[], Error> | null, import("@tanstack/react-query").QueryObserverResult<AiModelDto[], Error> | null]>;
+};
 /** Saldo do Vercel AI Gateway somado entre as chaves cadastradas (aba Consumo, OPE-230). */
 export declare const useVercelGatewayCredits: (enabled?: boolean) => import("@tanstack/react-query").UseQueryResult<VercelGatewayCreditsDto, Error>;
 /** Recarrega a lista ignorando o cache do servidor. */
-export declare function useRefreshAiModels(provider: AiProviderId): () => Promise<string | number | AiModelDto[]>;
+/** Atualiza os modelos ignorando o cache do servidor; `withDecision` também os de decisão (OPE-268). */
+export declare function useRefreshAiModels(provider: AiProviderId, withDecision?: boolean): () => Promise<string | number | [AiModelDto[], ...AiModelDto[][]]>;
 export declare const useAiAgents: (enabled: boolean) => import("@tanstack/react-query").UseQueryResult<AiAgentDto[], Error>;
 /** Skills instaladas no servidor OpenCode (sem o conteúdo). */
 export declare const useAiSkills: (enabled: boolean) => import("@tanstack/react-query").UseQueryResult<AiSkillDto[], Error>;

@@ -34,6 +34,7 @@ vi.mock("../../src/integrations/ia/features/ai/hooks/useAi", async (original) =>
         ...actual,
         useAiProviderStatuses: () => ({ providers }),
         useAiModels: () => ({ data: [{ id: "modelo-a", name: "Modelo A", variants: [], group: "A" }], isLoading: false, isError: false, error: null }),
+        useAiModelsByModality: () => ({ data: [{ id: "modelo-a", name: "Modelo A", variants: [], group: "A" }], isLoading: false, isError: false, error: null }),
         useAiAgents: () => ({ data: [], isError: false, error: null }),
     }
 })

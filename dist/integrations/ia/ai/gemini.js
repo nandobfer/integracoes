@@ -3,6 +3,7 @@ import { debugFetch, integrationDebug } from "../../../server/debug.js";
 import { GEMINI_THINKING_LEVELS } from "./providers.js";
 import { AiProviderError } from "./errors.js";
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder } from "./api-keys.js";
+import { decisionModelsFrom, GEMINI_DECISION_MODELS } from "./decision-models.js";
 /**
  * Google Gemini (API do Google AI Studio) — SOMENTE servidor. Lista de modelos pela REST
  * `v1beta/models`; geração pelo `@ai-sdk/google` (Vercel AI SDK).
@@ -63,6 +64,11 @@ export async function listGeminiEmbeddingModels(signal) {
         .filter((model) => model.supportedGenerationMethods?.includes("embedContent"))
         .map((model) => ({ ...toGeminiModel(model), variants: [] }))
         .sort((a, b) => b.id.localeCompare(a.id));
+}
+/** Modelos de decisão (Decisions API, OPE-268): a tabela, filtrada pela lista do provedor quando ela os traz. */
+export async function listGeminiDecisionModels(signal) {
+    const raw = await fetchGeminiModelsRaw(signal);
+    return decisionModelsFrom(GEMINI_DECISION_MODELS, raw.map((model) => model.name.replace(/^models\//, "")));
 }
 /** Cliente da AI SDK com o rodízio das chaves em uso; `currentKeyId` é a chave que respondeu (consumo). */
 export async function createGeminiProvider() {

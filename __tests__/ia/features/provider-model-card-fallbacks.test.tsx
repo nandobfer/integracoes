@@ -16,7 +16,7 @@ import { framerMotionMock } from '../../helpers/framer-motion'
 const models = { data: [{ id: 'anthropic/claude', name: 'Claude', variants: [], group: 'Anthropic' }, { id: 'deepseek/flash', name: 'Flash', variants: [], group: 'DeepSeek' }], isLoading: false, isError: false, error: null }
 
 vi.mock('framer-motion', () => framerMotionMock())
-vi.mock('@nandobfer/integracoes/modules/integrations/ia/features/ai/hooks/useAi', () => ({ useAiModels: () => models, useAiAgents: () => ({ data: [], isError: false, error: null }) }))
+vi.mock('@nandobfer/integracoes/modules/integrations/ia/features/ai/hooks/useAi', () => ({ useAiModels: () => models, useAiModelsByModality: () => models, useAiAgents: () => ({ data: [], isError: false, error: null }) }))
 vi.mock('@nandobfer/integracoes/modules/integrations/ia/features/ai/components/ModelFields', () => ({ ModelPickerField: () => <div>modelo principal</div>, VariantSelectField: () => null }))
 // Busca de modelos simplificada: o gatilho + um botão por modelo.
 vi.mock('@nandobfer/integracoes/modules/integrations/ia/features/ai/components/model-picker/ModelSearchPicker', () => ({

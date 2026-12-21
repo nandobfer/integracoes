@@ -81,6 +81,13 @@ export function aiProviderOfIntegration(integrationId) {
         return customProviderDef(customAiProviderId(slug));
     return AI_PROVIDERS.find((provider) => provider.integrationId === integrationId);
 }
+/** Tipos de pergunta de decisão, no formato do JEV (`noul` = sim/não com probabilidade). */
+export const AI_DECISION_QUESTION_TYPES = ["noul", "score", "choice"];
+/** Provedores fixos com modelos de decisão. */
+export const AI_DECISION_PROVIDER_IDS = ["gemini", "openai", "vercel-gateway", "jev"];
+export function isAiDecisionProviderId(value) {
+    return AI_DECISION_PROVIDER_IDS.includes(value);
+}
 export const GEMINI_THINKING_LEVELS = ["low", "medium", "high"];
 /** Níveis de raciocínio (opção `reasoning` da AI SDK) dos modelos que raciocinam na Anthropic, OpenAI e DeepSeek. */
 export const AI_REASONING_LEVELS = ["low", "medium", "high"];

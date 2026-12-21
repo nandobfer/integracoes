@@ -1,5 +1,5 @@
 import { type FieldValues, type UseFormReturn } from "react-hook-form";
-import { type AiProviderId, type AiProviderStatusDto } from "../../../../ai/providers";
+import { type AiModelModality, type AiProviderId, type AiProviderStatusDto } from "../../../../ai/providers";
 /** Campos de provedor compartilhados pelas features de IA. */
 export interface ProviderModelFields {
     /** Ausente quando a feature é exclusiva de um provedor (ex.: "Estimar prazos" → OpenCode). */
@@ -26,13 +26,20 @@ interface ProviderModelCardProps<T extends FieldValues> {
     idPrefix?: string;
     /** Caminho da lista de modelos de fallback no formulário (só com o OpenCode; OPE-181). */
     fallbacksName?: string;
+    /**
+     * Modalidades oferecidas no campo Modelo (OPE-268): com `"decision"`, os modelos de decisão do provedor entram na
+     * lista com o selo "Decisão" e a escolha grava a modalidade em `names.modality`. Ausente = só a lista de sempre.
+     */
+    modalities?: readonly AiModelModality[];
 }
 export interface ProviderModelNames {
     provider: string;
     model: string;
     agent: string;
     variant: string;
+    /** Campo da modalidade (`"text"` | `"decision"`), usado com `modalities`. */
+    modality?: string;
 }
 /** Provedor (só os conectados), modelo, agente (OpenCode) e variante/raciocínio. */
-export declare function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names, hideAgent, idPrefix, fallbacksName }: ProviderModelCardProps<T>): import("react").JSX.Element;
+export declare function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names, hideAgent, idPrefix, fallbacksName, modalities }: ProviderModelCardProps<T>): import("react").JSX.Element;
 export {};

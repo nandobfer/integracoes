@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.29.1
+
+- **Modelos de decisão: correções da revisão (OPE-268):**
+  - `decide()` não copia mais o texto do erro do provedor: a mensagem leva só a classe e o status HTTP (o texto podia
+    trazer trechos do estado enviado para logs e histórico).
+  - A leitura dos limites no catálogo do Gateway respeita o `signal` (`listAiModels(…, { signal })` e
+    `untilAborted`): prazo ou cancelamento lança na hora, sem chamar o modelo.
+  - Recusa do modelo grava a chamada no consumo com o uso lido da resposta do provedor (a AI SDK lança a recusa antes de
+    devolver o resultado), ou com uso e custo `null` quando não há.
+  - Preço por faixa de entrada (`AiDecisionLimits.inputPriceTiers`): `gpt-6-luna` a US$ 0,10/M até 272.000 tokens e
+    US$ 0,20/M acima (limite 1.050.000); no Gateway, de `pricing.input_tiers`. `decisionCostUsd` usa a faixa alcançada.
+  - `useAiModelsByModality`: falha numa modalidade não some com a outra (`partialError`, `retryFailed`); aviso com
+    "Tentar de novo" na página do provedor e no seletor.
+
 ## 0.29.0
 
 - **Modelos de decisão nos provedores de IA (OPE-268, nandobfer/opex#524):** modalidade `decision` no catálogo

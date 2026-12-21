@@ -175,9 +175,16 @@ export declare function useAiProviderStatuses(includeAll?: boolean): {
  * `kind: "decision"` os de decisão (Gemini, OpenAI, Vercel AI Gateway e JEV; OPE-268).
  */
 export declare const useAiModels: (provider: AiProviderId | null, enabled?: boolean, kind?: "chat" | "embedding" | "decision") => import("@tanstack/react-query").UseQueryResult<AiModelDto[], Error>;
+/** Falha de uma das modalidades enquanto a outra respondeu (OPE-268): a lista mostra o que veio e oferece nova tentativa. */
+export interface AiModelsPartialError {
+    modality: AiModelModality;
+    error: unknown;
+}
 /**
  * Modelos do provedor nas modalidades pedidas (OPE-268): texto e/ou decisão, numa lista só. Os de decisão vêm com
- * `modality: "decision"`. Sem `modalities`, é o mesmo que `useAiModels(provider)`.
+ * `modality: "decision"`. Sem `modalities`, é o mesmo que `useAiModels(provider)`. Se uma modalidade falhar e a outra
+ * responder, a lista traz os modelos da que respondeu e `partialError` aponta a que falhou (`retryFailed` tenta de
+ * novo só ela); `isError` só quando todas as pedidas falharam.
  */
 export declare function useAiModelsByModality(provider: AiProviderId | null, modalities: readonly AiModelModality[] | undefined, enabled?: boolean): {
     data: AiModelDto[] | undefined;
@@ -185,6 +192,8 @@ export declare function useAiModelsByModality(provider: AiProviderId | null, mod
     isFetching: boolean;
     isError: boolean;
     error: Error | null;
+    partialError: AiModelsPartialError | null;
+    retryFailed: () => Promise<[import("@tanstack/react-query").QueryObserverResult<AiModelDto[], Error> | null, import("@tanstack/react-query").QueryObserverResult<AiModelDto[], Error> | null]>;
     refetch: () => Promise<[import("@tanstack/react-query").QueryObserverResult<AiModelDto[], Error> | null, import("@tanstack/react-query").QueryObserverResult<AiModelDto[], Error> | null]>;
 };
 /** Saldo do Vercel AI Gateway somado entre as chaves cadastradas (aba Consumo, OPE-230). */

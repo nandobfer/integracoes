@@ -86,6 +86,23 @@ describe('modelos de decisão na interface', () => {
     expect(onValues).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'gpt-6-luna', modality: 'text' }))
   })
 
+  it('falha parcial: a página do provedor mostra os de texto e o aviso com "Tentar de novo" para a decisão (F6)', () => {
+    const retryFailed = vi.fn()
+    hooks.byModality.mockReturnValue({ ...query([textModel]), partialError: { modality: 'decision', error: new Error('falhou') }, retryFailed })
+    render(<AiModelsCard provider="openai" dirty={false} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByRole('alert').textContent).toContain('Não foi possível listar os modelos de decisão')
+    fireEvent.click(screen.getByText('Tentar de novo'))
+    expect(retryFailed).toHaveBeenCalledOnce()
+  })
+
+  it('falha parcial no seletor: as opções da modalidade que respondeu continuam e o aviso aparece (F6)', () => {
+    hooks.byModality.mockReturnValue({ ...query([decisionModel]), partialError: { modality: 'text', error: new Error('falhou') }, retryFailed: vi.fn() })
+    render(<Harness modalities={['text', 'decision']} onValues={vi.fn()} />)
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.key).map((button) => button.dataset.key)).toEqual(['decision:gpt-6-luna'])
+    expect(screen.getByRole('alert').textContent).toContain('Não foi possível listar os modelos de texto')
+  })
+
   it('sem `modalities`, o card pede só a lista de sempre e não grava modalidade', () => {
     hooks.byModality.mockReturnValue(query([textModel]))
     const onValues = vi.fn()

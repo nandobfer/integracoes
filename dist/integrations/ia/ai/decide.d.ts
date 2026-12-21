@@ -66,10 +66,30 @@ interface SdkAnswer {
 export declare function fromSdkAnswer(id: string, answer: SdkAnswer | undefined, providerMetadata: unknown): DecisionAnswer | null;
 /** Confere os limites do modelo antes de chamar; limite desconhecido (`null`) não bloqueia. */
 export declare function assertDecisionLimits(capabilities: AiDecisionCapabilities | null, input: Pick<DecideInput, "state" | "questions" | "model">, label: string): void;
-/** Mensagem curta (pt-BR) de um erro do provedor: classe/status e a mensagem do corpo, em uma linha de até 200 caracteres. */
+/**
+ * Mensagem curta (pt-BR) de um erro do provedor, montada só com a classe e o status HTTP. O texto do erro da SDK ou
+ * do provedor nunca é copiado: ele pode trazer trechos do estado enviado (plano, diff) e iria para logs e histórico.
+ */
 export declare function decisionErrorMessage(error: unknown, label: string, gatewayStatusMessage?: (status: number) => string | null): string;
-/** Capacidades do modelo: tabela (Gemini, OpenAI, JEV) ou a lista do Gateway; desconhecido = `null`. */
-export declare function decisionCapabilitiesOf(provider: AiDecisionProviderId, model: string): Promise<AiDecisionCapabilities | null>;
+/** Espera a promessa, mas desiste assim que o sinal for abortado (prazo da chamada ou cancelamento). */
+export declare function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T>;
+/**
+ * Capacidades do modelo: tabela (Gemini, OpenAI, JEV) ou a lista do Gateway; desconhecido = `null`. A consulta ao
+ * catálogo do Gateway respeita o sinal: abortada (prazo ou cancelamento), lança em vez de virar "desconhecido".
+ */
+export declare function decisionCapabilitiesOf(provider: AiDecisionProviderId, model: string, signal?: AbortSignal): Promise<AiDecisionCapabilities | null>;
+interface RawDecision {
+    usage?: {
+        inputTokens?: number;
+        outputTokens?: number;
+    };
+    providerMetadata?: unknown;
+    response?: {
+        modelId?: string;
+    };
+}
+/** Cópia do modelo de decisão que entrega a resposta bruta do provedor (`doDecide`/`doEvaluate`) antes da AI SDK. */
+export declare function observeDecisionModel<M extends object>(model: M, onResult: (raw: RawDecision) => void): M;
 /**
  * Faz as perguntas ao modelo de decisão e devolve as respostas no formato do JEV. O consumo é registrado por chamada
  * (JEV em `ai_usage_logs`; os demais no consumo do provedor) e o custo volta em `costUsd` para o consumidor somar.

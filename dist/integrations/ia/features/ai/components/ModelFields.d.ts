@@ -14,7 +14,18 @@ interface ModelQuery {
     isLoading: boolean;
     isError: boolean;
     error: unknown;
+    /** Uma modalidade falhou e a outra respondeu (`useAiModelsByModality`). */
+    partialError?: {
+        modality: AiModelModality;
+        error: unknown;
+    } | null;
+    retryFailed?: () => unknown;
 }
+/** Aviso de falha parcial: os modelos de uma modalidade não vieram; a lista mostra os da outra (OPE-268). */
+export declare function PartialModelsError({ partial, onRetry }: {
+    partial: NonNullable<ModelQuery["partialError"]>;
+    onRetry?: () => unknown;
+}): import("react").JSX.Element;
 interface ModelPickerFieldProps {
     id: string;
     /** Provedor dos modelos listados (escopo dos favoritos); `null` enquanto não há provedor escolhido. */

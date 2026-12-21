@@ -34,8 +34,12 @@ export const OPENAI_DECISION_MODELS = [
         maxQuestions: null,
         questionTypes: ALL_TYPES,
         confidence: true,
-        // Até 272 mil tokens de entrada; acima disso o preço dobra (US$ 0,20/M).
+        // Até 272 mil tokens de entrada; a partir de 272.001 a entrada inteira custa US$ 0,20/M (`input_tiers`).
         inputPricePerMillionUsd: 0.1,
+        inputPriceTiers: [
+            { minTokens: 0, pricePerMillionUsd: 0.1 },
+            { minTokens: 272_001, pricePerMillionUsd: 0.2 },
+        ],
         requestPriceUsd: null,
         source: "GET ai-gateway.vercel.sh/v1/models (openai/gpt-6-luna-decisions), conferido em 2026-12-21",
     },
@@ -67,9 +71,15 @@ export function decisionModelsFrom(table, listedIds) {
 export function perMillion(value) {
     return value === null ? null : Math.round(value * 1_000_000 * 1e9) / 1e9;
 }
-/** Custo de uma chamada de decisão: tokens de entrada × preço por milhão + preço por requisição (a saída é grátis). */
+/** Preço por milhão aplicado a uma entrada: a faixa de maior `minTokens` alcançada ou, sem faixas, o preço base. */
+export function inputPricePerMillionFor(capabilities, inputTokens) {
+    const tier = (capabilities.inputPriceTiers ?? []).filter((item) => inputTokens >= item.minTokens).sort((a, b) => b.minTokens - a.minTokens)[0];
+    return tier ? tier.pricePerMillionUsd : capabilities.inputPricePerMillionUsd;
+}
+/** Custo de uma chamada de decisão: tokens de entrada × preço por milhão (da faixa) + preço por requisição (a saída é grátis). */
 export function decisionCostUsd(capabilities, inputTokens) {
-    const input = capabilities.inputPricePerMillionUsd !== null && inputTokens !== null ? (inputTokens * capabilities.inputPricePerMillionUsd) / 1_000_000 : null;
+    const price = inputTokens !== null ? inputPricePerMillionFor(capabilities, inputTokens) : null;
+    const input = price !== null && inputTokens !== null ? (inputTokens * price) / 1_000_000 : null;
     const request = capabilities.requestPriceUsd;
     if (input === null && request === null)
         return null;

@@ -125,7 +125,12 @@ export function assertDecisionLimits(capabilities: AiDecisionCapabilities | null
     }
 }
 
-/** Mensagem curta (pt-BR) de um erro do provedor: classe/status e a mensagem do corpo, em uma linha de até 200 caracteres. */
+const isAbortError = (error: unknown): boolean => error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")
+
+/**
+ * Mensagem curta (pt-BR) de um erro do provedor, montada só com a classe e o status HTTP. O texto do erro da SDK ou
+ * do provedor nunca é copiado: ele pode trazer trechos do estado enviado (plano, diff) e iria para logs e histórico.
+ */
 export function decisionErrorMessage(error: unknown, label: string, gatewayStatusMessage?: (status: number) => string | null): string {
     if (error instanceof AiProviderError) return error.message
     const status = (error as { statusCode?: unknown } | null)?.statusCode
@@ -134,23 +139,59 @@ export function decisionErrorMessage(error: unknown, label: string, gatewayStatu
         if (known) return known
         if (status === 401 || status === 403) return `O ${label} recusou a API key (HTTP ${status})`
         if (status === 429) return `Limite do ${label} atingido (HTTP 429): aguarde e tente de novo`
+        if (status >= 500) return `O ${label} está indisponível (HTTP ${status})`
+        return `O ${label} recusou a decisão (HTTP ${status})`
     }
-    const name = error instanceof Error ? error.name : "Erro"
-    const message = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, " ").trim().slice(0, 200)
-    return `Falha do ${label} na decisão${typeof status === "number" ? ` (HTTP ${status})` : ` (${name})`}${message ? `: ${message}` : ""}`
+    if (isAbortError(error)) return `A decisão do ${label} foi interrompida (tempo esgotado ou cancelamento)`
+    const name = error instanceof Error && /^[A-Za-z_$][\w$]{0,60}$/.test(error.name) ? error.name : "Erro"
+    return `Falha do ${label} na decisão (${name})`
+}
+
+/** Erro de cancelamento a partir do sinal (o motivo do sinal, quando é um erro). */
+function abortErrorOf(signal: AbortSignal): Error {
+    if (signal.reason instanceof Error) return signal.reason
+    const error = new Error("Operação interrompida")
+    error.name = "AbortError"
+    return error
+}
+
+/** Espera a promessa, mas desiste assim que o sinal for abortado (prazo da chamada ou cancelamento). */
+export function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (!signal) return promise
+    if (signal.aborted) return Promise.reject(abortErrorOf(signal))
+    return new Promise<T>((resolve, reject) => {
+        const onAbort = () => reject(abortErrorOf(signal))
+        signal.addEventListener("abort", onAbort, { once: true })
+        promise.then(
+            (value) => {
+                signal.removeEventListener("abort", onAbort)
+                resolve(value)
+            },
+            (error: unknown) => {
+                signal.removeEventListener("abort", onAbort)
+                reject(error)
+            },
+        )
+    })
 }
 
 // ── Capacidades ──────────────────────────────────────────────────────────────
 
-/** Capacidades do modelo: tabela (Gemini, OpenAI, JEV) ou a lista do Gateway; desconhecido = `null`. */
-export async function decisionCapabilitiesOf(provider: AiDecisionProviderId, model: string): Promise<AiDecisionCapabilities | null> {
+/**
+ * Capacidades do modelo: tabela (Gemini, OpenAI, JEV) ou a lista do Gateway; desconhecido = `null`. A consulta ao
+ * catálogo do Gateway respeita o sinal: abortada (prazo ou cancelamento), lança em vez de virar "desconhecido".
+ */
+export async function decisionCapabilitiesOf(provider: AiDecisionProviderId, model: string, signal?: AbortSignal): Promise<AiDecisionCapabilities | null> {
     if (provider === "jev") return JEV_DECISION_CAPABILITIES
     if (provider === "gemini") return GEMINI_DECISION_MODELS.find((spec) => spec.id === model) ?? null
     if (provider === "openai") return OPENAI_DECISION_MODELS.find((spec) => spec.id === model) ?? null
+    signal?.throwIfAborted()
     try {
         const { listAiModels } = await import("./catalog")
-        return (await listAiModels("vercel-gateway", { kind: "decision" })).find((item) => item.id === model)?.decision ?? null
-    } catch {
+        const models = await untilAborted(listAiModels("vercel-gateway", { kind: "decision", signal }), signal)
+        return models.find((item) => item.id === model)?.decision ?? null
+    } catch (error) {
+        if (signal?.aborted) throw error
         return null
     }
 }
@@ -172,6 +213,29 @@ async function createDecisionModel(provider: Exclude<AiDecisionProviderId, "jev"
     return createVercelGatewayDecisionModel(model)
 }
 
+interface RawDecision {
+    usage?: { inputTokens?: number; outputTokens?: number }
+    providerMetadata?: unknown
+    response?: { modelId?: string }
+}
+
+/** Cópia do modelo de decisão que entrega a resposta bruta do provedor (`doDecide`/`doEvaluate`) antes da AI SDK. */
+export function observeDecisionModel<M extends object>(model: M, onResult: (raw: RawDecision) => void): M {
+    const source = model as unknown as Record<string, unknown>
+    const wrap = (name: "doDecide" | "doEvaluate") => {
+        const method = source[name]
+        if (typeof method !== "function") return {}
+        return {
+            [name]: async (options: unknown) => {
+                const result = (await (method as (options: unknown) => PromiseLike<RawDecision>).call(model, options)) as RawDecision
+                onResult(result)
+                return result
+            },
+        }
+    }
+    return { specificationVersion: source.specificationVersion, provider: source.provider, modelId: source.modelId, supportedQuestionTypes: source.supportedQuestionTypes, ...wrap("doDecide"), ...wrap("doEvaluate") } as unknown as M
+}
+
 async function decideWithJev(input: DecideInput, capabilities: AiDecisionCapabilities): Promise<DecideResult> {
     const { askJevSystemOne } = await import("./jev")
     const body = await askJevSystemOne({ model: input.model, tracking: input.tracking, state: input.state, questions: input.questions, signal: input.signal })
@@ -189,7 +253,12 @@ async function decideWithJev(input: DecideInput, capabilities: AiDecisionCapabil
  */
 export async function decide(input: DecideInput): Promise<DecideResult> {
     const label = LABELS[input.provider] ?? getAiProvider(input.provider).name
-    const capabilities = await decisionCapabilitiesOf(input.provider, input.model)
+    let capabilities: AiDecisionCapabilities | null
+    try {
+        capabilities = await decisionCapabilitiesOf(input.provider, input.model, input.signal)
+    } catch (error) {
+        throw new AiProviderError(decisionErrorMessage(error, label))
+    }
     assertDecisionLimits(capabilities, input, label)
     if (input.provider === "jev") return decideWithJev(input, capabilities ?? JEV_DECISION_CAPABILITIES)
 
@@ -204,8 +273,18 @@ export async function decide(input: DecideInput): Promise<DecideResult> {
         throw new AiProviderError(decisionErrorMessage(error, label, gatewayMessage))
     }
     const questions = Object.fromEntries(Object.entries(input.questions).map(([id, question]) => [id, toSdkQuestion(question)]))
+    const costOf = (inputTokens: number | null, providerMetadata: unknown): number | null => {
+        const charged = input.provider === "vercel-gateway" ? (vercelGatewayStepCost(providerMetadata as Parameters<typeof vercelGatewayStepCost>[0])?.costUsd ?? null) : null
+        return charged ?? (capabilities ? decisionCostUsd(capabilities, inputTokens) : null)
+    }
+    // A recusa é lançada pela AI SDK depois da resposta do provedor, sem o uso: guardo a resposta bruta para registrar a
+    // chamada (e somar o custo) mesmo quando o conteúdo é bloqueado.
+    const captured: { raw: RawDecision | null } = { raw: null }
+    const observed = observeDecisionModel(prepared.model, (raw) => {
+        captured.raw = raw
+    })
     try {
-        const result = await experimental_decide({ model: prepared.model, state: toSdkState(input.state), questions, abortSignal: input.signal })
+        const result = await experimental_decide({ model: observed, state: toSdkState(input.state), questions, abortSignal: input.signal })
         const answers: Record<string, DecisionAnswer> = {}
         const refused: string[] = []
         for (const id of Object.keys(input.questions)) {
@@ -215,8 +294,7 @@ export async function decide(input: DecideInput): Promise<DecideResult> {
         }
         const inputTokens = result.usage.inputTokens ?? null
         const outputTokens = result.usage.outputTokens ?? null
-        const charged = input.provider === "vercel-gateway" ? vercelGatewayStepCost(result.providerMetadata)?.costUsd ?? null : null
-        const costUsd = charged ?? (capabilities ? decisionCostUsd(capabilities, inputTokens) : null)
+        const costUsd = costOf(inputTokens, result.providerMetadata)
         const apiKeyId = prepared.currentKeyId()
         const model = result.response.modelId || input.model
         await recordDecisionUsage({ dedupKey: `decision:${randomUUID()}`, provider: input.provider, feature: input.tracking.feature, subject: input.tracking.subject, model, inputTokens, outputTokens, costUsd, apiKeyId })
@@ -224,7 +302,15 @@ export async function decide(input: DecideInput): Promise<DecideResult> {
     } catch (error) {
         // Recusa (conteúdo bloqueado): a AI SDK descarta as respostas; as perguntas ficam sem resposta.
         if (Experimental_DecisionRefusalError.isInstance(error)) {
-            return { model: input.model, answers: {}, refused: Object.keys(input.questions), usage: { inputTokens: null, outputTokens: null }, costUsd: null, apiKeyId: prepared.currentKeyId() }
+            const answered = captured.raw
+            const inputTokens = typeof answered?.usage?.inputTokens === "number" ? answered.usage.inputTokens : null
+            const outputTokens = typeof answered?.usage?.outputTokens === "number" ? answered.usage.outputTokens : null
+            // Uso desconhecido: só o custo que o Gateway informou; sem ele, custo desconhecido (`null`), nunca zero.
+            const costUsd = inputTokens === null ? (input.provider === "vercel-gateway" ? (vercelGatewayStepCost(answered?.providerMetadata as Parameters<typeof vercelGatewayStepCost>[0])?.costUsd ?? null) : null) : costOf(inputTokens, answered?.providerMetadata)
+            const apiKeyId = prepared.currentKeyId()
+            const model = answered?.response?.modelId || input.model
+            await recordDecisionUsage({ dedupKey: `decision:${randomUUID()}`, provider: input.provider, feature: input.tracking.feature, subject: input.tracking.subject, model, inputTokens, outputTokens, costUsd, apiKeyId })
+            return { model, answers: {}, refused: Object.keys(input.questions), usage: { inputTokens, outputTokens }, costUsd, apiKeyId }
         }
         throw new AiProviderError(decisionErrorMessage(error, label, gatewayMessage))
     }

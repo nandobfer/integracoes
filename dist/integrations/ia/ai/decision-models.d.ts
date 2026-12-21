@@ -25,7 +25,9 @@ export declare function toDecisionModel(spec: AiDecisionModelSpec): AiModelDto;
 export declare function decisionModelsFrom(table: readonly AiDecisionModelSpec[], listedIds: readonly string[]): AiModelDto[];
 /** Preço por milhão de tokens a partir do preço por token do Gateway (texto como `"0.0000001"`). */
 export declare function perMillion(value: number | null): number | null;
-/** Custo de uma chamada de decisão: tokens de entrada × preço por milhão + preço por requisição (a saída é grátis). */
-export declare function decisionCostUsd(capabilities: Pick<AiDecisionCapabilities, "inputPricePerMillionUsd" | "requestPriceUsd">, inputTokens: number | null): number | null;
+/** Preço por milhão aplicado a uma entrada: a faixa de maior `minTokens` alcançada ou, sem faixas, o preço base. */
+export declare function inputPricePerMillionFor(capabilities: Pick<AiDecisionCapabilities, "inputPricePerMillionUsd" | "inputPriceTiers">, inputTokens: number): number | null;
+/** Custo de uma chamada de decisão: tokens de entrada × preço por milhão (da faixa) + preço por requisição (a saída é grátis). */
+export declare function decisionCostUsd(capabilities: Pick<AiDecisionCapabilities, "inputPricePerMillionUsd" | "inputPriceTiers" | "requestPriceUsd">, inputTokens: number | null): number | null;
 /** Estimativa grosseira de tokens de um texto (4 caracteres por token), só para barrar estado acima do limite. */
 export declare const estimateTokens: (text: string) => number;

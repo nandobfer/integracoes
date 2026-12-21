@@ -203,16 +203,24 @@ a Anthropic fica de fora.
   recusada fica de fora de `answers` (em `refused`). O JEV continua pelo `askJevSystemOne`; os demais, pela
   `experimental_decide` da AI SDK com o rodízio das chaves em uso.
 - **Limites:** antes de chamar, perguntas acima de `maxQuestions` ou estado acima de `maxInputTokens` (estimativa de
-  4 caracteres por token) lançam `AiProviderError` em pt-BR. Erro do provedor vira mensagem curta, sem o corpo da
-  requisição.
+  4 caracteres por token) lançam `AiProviderError` em pt-BR. No Gateway, a leitura dos limites no catálogo respeita o
+  `signal` (0.29.1): prazo ou cancelamento interrompe a espera e lança, sem chamar o modelo.
+- **Erros:** a mensagem é montada só com a classe do erro e o status HTTP (ex.: "O Gemini recusou a decisão (HTTP
+  400)"); o texto do provedor nunca é copiado, porque pode trazer trechos do estado enviado (0.29.1).
+- **Recusa:** a AI SDK lança a recusa antes de devolver o resultado; o `decide()` lê o uso direto da resposta do
+  provedor e grava a chamada com ele (ou com uso e custo `null`, quando o provedor não informa) (0.29.1).
 - **Consumo e custo:** o JEV continua em `ai_usage_logs` (`jev-usage-updated`); Gemini, OpenAI e Gateway gravam no
   consumo do provedor (`ai_consumption_logs`, `origin` = `tracking.feature`, `dedupKey: decision:<uuid>`). Custo =
-  tokens de entrada × preço por milhão + preço por requisição (a saída não é cobrada); no Gateway, o custo cobrado de
-  `providerMetadata.gateway.cost`. O `costUsd` volta para o consumidor somar no custo da execução.
+  tokens de entrada × preço por milhão + preço por requisição (a saída não é cobrada); com faixas de entrada
+  (`decision.inputPriceTiers`, ex.: `gpt-6-luna` a US$ 0,10/M até 272.000 tokens e US$ 0,20/M acima, até 1.050.000), a
+  entrada inteira usa o preço da faixa alcançada (0.29.1); no Gateway, o custo cobrado de `providerMetadata.gateway.cost`
+  e as faixas de `pricing.input_tiers`. O `costUsd` volta para o consumidor somar no custo da execução.
 - **Escolha com modalidade:** `ModelChoice.modality?: "decision"` (`features/ai/model-fallbacks`); `sameModelChoice`
   diferencia texto e decisão do mesmo id. Na interface, `ProviderModelCard`/`ModelPickerField` aceitam
   `modalities={["text", "decision"]}` e `names.modality`; `useAiModelsByModality(provider, modalities)` junta as duas
-  listas. Sem a prop, nada muda.
+  listas. Se uma modalidade falha e a outra responde, a lista mostra a que respondeu, `partialError` aponta a que falhou
+  e `retryFailed()` tenta só ela; a página do provedor e o seletor mostram o aviso com "Tentar de novo" (0.29.1).
+  `isError` só quando todas falham. Sem a prop, nada muda.
 - **SDK:** exige a família AI SDK sobre `@ai-sdk/provider` 4.0.40 (`ai` 7.0.189, `@ai-sdk/google` 4.0.133,
   `@ai-sdk/openai` 4.0.130, `@ai-sdk/gateway` 4.0.162; ver o CHANGELOG).
 

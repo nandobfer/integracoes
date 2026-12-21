@@ -14,7 +14,7 @@ import { usePageVirtualizer } from "../../../../../react/hooks/usePageVirtualize
 import { apiErrorMessage } from "../../../../../react/runtime"
 import { isAiDecisionProviderId, type AiModelDto, type AiProviderId } from "../../../ai/providers"
 import { useAiModelsByModality, useRefreshAiModels } from "../hooks/useAi"
-import { DecisionBadge, modelOptionKey } from "./ModelFields"
+import { DecisionBadge, modelOptionKey, PartialModelsError } from "./ModelFields"
 
 const ROW_HEIGHT = 52
 
@@ -54,10 +54,13 @@ export function AiModelsCard({ provider, dirty }: { provider: AiProviderId; dirt
                     <Skeleton className="h-40 w-full" />
                 ) : models.isError ? (
                     <ErrorState title="Não foi possível listar os modelos" description={apiErrorMessage(models.error, "Confira a configuração e teste a conexão.")} onRetry={() => void models.refetch()} />
+                ) : (models.data ?? []).length === 0 && models.partialError ? (
+                    <ErrorState title="Não foi possível listar os modelos" description={apiErrorMessage(models.partialError.error, "Confira a configuração e teste a conexão.")} onRetry={() => void models.retryFailed()} />
                 ) : (models.data ?? []).length === 0 ? (
                     <EmptyState icon={Cpu} title="Nenhum modelo disponível" description="Conecte um provedor ou habilite modelos no serviço." />
                 ) : (
                     <>
+                        {models.partialError && <PartialModelsError partial={models.partialError} onRetry={models.retryFailed} />}
                         <div className="relative">
                             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                             <Input value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Buscar modelo" aria-label="Buscar modelo" className="pl-9" />

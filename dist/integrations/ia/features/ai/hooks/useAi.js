@@ -46,29 +46,39 @@ export const useAiModels = (provider, enabled = true, kind = "chat") => useQuery
 });
 /**
  * Modelos do provedor nas modalidades pedidas (OPE-268): texto e/ou decisão, numa lista só. Os de decisão vêm com
- * `modality: "decision"`. Sem `modalities`, é o mesmo que `useAiModels(provider)`.
+ * `modality: "decision"`. Sem `modalities`, é o mesmo que `useAiModels(provider)`. Se uma modalidade falhar e a outra
+ * responder, a lista traz os modelos da que respondeu e `partialError` aponta a que falhou (`retryFailed` tenta de
+ * novo só ela); `isError` só quando todas as pedidas falharam.
  */
 export function useAiModelsByModality(provider, modalities, enabled = true) {
     const wantsDecision = Boolean(modalities?.includes("decision")) && provider !== null && isAiDecisionProviderId(provider);
     const wantsText = !modalities || (modalities.includes("text") && (provider === null || getAiProvider(provider).supportsTextGeneration));
     const text = useAiModels(provider, enabled && wantsText);
     const decision = useAiModels(provider, enabled && wantsDecision, "decision");
+    const textFailed = wantsText && text.isError;
+    const decisionFailed = wantsDecision && decision.isError;
+    const failed = (wantsText || wantsDecision) && (!wantsText || textFailed) && (!wantsDecision || decisionFailed);
     const data = useMemo(() => {
         if (!modalities)
             return text.data;
-        if ((wantsText && !text.data) || (wantsDecision && !decision.data))
-            return wantsText || wantsDecision ? undefined : [];
+        if (!wantsText && !wantsDecision)
+            return [];
+        // Espera cada modalidade pedida terminar (com dados ou com erro) para não piscar uma lista incompleta.
+        if ((wantsText && !text.data && !text.isError) || (wantsDecision && !decision.data && !decision.isError))
+            return undefined;
         const textModels = wantsText ? (text.data ?? []).filter((model) => model.modality !== "decision") : [];
         const decisionModels = wantsDecision ? (decision.data ?? []).map((model) => ({ ...model, modality: "decision" })) : [];
         return [...textModels, ...decisionModels];
-    }, [modalities, text.data, decision.data, wantsText, wantsDecision]);
-    const failed = (wantsText && text.isError) || (wantsDecision && decision.isError);
+    }, [modalities, text.data, text.isError, decision.data, decision.isError, wantsText, wantsDecision]);
+    const partialError = failed ? null : textFailed ? { modality: "text", error: text.error } : decisionFailed ? { modality: "decision", error: decision.error } : null;
     return {
         data: failed ? undefined : data,
         isLoading: (wantsText && text.isLoading) || (wantsDecision && decision.isLoading),
         isFetching: (wantsText && text.isFetching) || (wantsDecision && decision.isFetching),
         isError: failed,
-        error: wantsText && text.isError ? text.error : decision.error,
+        error: textFailed ? text.error : decision.error,
+        partialError,
+        retryFailed: () => Promise.all([textFailed ? text.refetch() : null, decisionFailed ? decision.refetch() : null]),
         refetch: () => Promise.all([wantsText ? text.refetch() : null, wantsDecision ? decision.refetch() : null]),
     };
 }

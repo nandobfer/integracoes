@@ -78,8 +78,18 @@ export interface AiDecisionCapabilities {
     /** A resposta traz a confiança de cada pergunta de nota ou escolha. */
     confidence: boolean;
     inputPricePerMillionUsd: number | null;
+    /**
+     * Faixas do preço de entrada pelo tamanho da entrada: a faixa de maior `minTokens` alcançada vale para a entrada
+     * inteira (ex.: `gpt-6-luna`, US$ 0,20/M a partir de 272.001 tokens). Sem faixas, vale `inputPricePerMillionUsd`.
+     */
+    inputPriceTiers?: AiDecisionPriceTier[];
     /** Preço fixo por chamada (alguns modelos do Gateway). */
     requestPriceUsd: number | null;
+}
+export interface AiDecisionPriceTier {
+    /** Primeira contagem de tokens de entrada da faixa. */
+    minTokens: number;
+    pricePerMillionUsd: number;
 }
 /** Modalidade de uma escolha de modelo: texto (padrão) ou decisão. */
 export type AiModelModality = "text" | "decision";

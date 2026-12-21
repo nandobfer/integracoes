@@ -26,7 +26,7 @@ export interface VercelGatewayRawModel {
     owned_by?: string
     context_window?: number
     reasoning_options?: { type?: string; values?: string[] }[]
-    pricing?: { input?: string | number; output?: string | number; request?: string | number }
+    pricing?: { input?: string | number; output?: string | number; request?: string | number; input_tiers?: { cost?: string | number; min?: number; max?: number }[] }
 }
 
 /** Só modelos de linguagem (texto): o Gateway também lista embedding, imagem, vídeo, voz etc. */
@@ -72,6 +72,10 @@ export function toVercelGatewayDecisionModel(raw: VercelGatewayRawModel): AiMode
     const contextWindow = typeof raw.context_window === "number" && raw.context_window > 0 ? raw.context_window : null
     const inputPrice = parseUsd(raw.pricing?.input)
     const requestPrice = parseUsd(raw.pricing?.request)
+    const tiers = (raw.pricing?.input_tiers ?? []).flatMap((tier) => {
+        const price = perMillion(parseUsd(tier?.cost))
+        return price !== null && typeof tier?.min === "number" && tier.min >= 0 ? [{ minTokens: tier.min, pricePerMillionUsd: price }] : []
+    })
     return {
         id: raw.id,
         name: raw.name || raw.id,
@@ -86,6 +90,7 @@ export function toVercelGatewayDecisionModel(raw: VercelGatewayRawModel): AiMode
             questionTypes: [...AI_DECISION_QUESTION_TYPES],
             confidence: false,
             inputPricePerMillionUsd: perMillion(inputPrice),
+            ...(tiers.length > 0 ? { inputPriceTiers: tiers } : {}),
             requestPriceUsd: requestPrice,
         },
     }

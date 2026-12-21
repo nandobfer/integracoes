@@ -24,6 +24,11 @@ export interface VercelGatewayRawModel {
         input?: string | number;
         output?: string | number;
         request?: string | number;
+        input_tiers?: {
+            cost?: string | number;
+            min?: number;
+            max?: number;
+        }[];
     };
 }
 /** Só modelos de linguagem (texto): o Gateway também lista embedding, imagem, vídeo, voz etc. */

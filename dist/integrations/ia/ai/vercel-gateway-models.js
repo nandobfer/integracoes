@@ -49,6 +49,10 @@ export function toVercelGatewayDecisionModel(raw) {
     const contextWindow = typeof raw.context_window === "number" && raw.context_window > 0 ? raw.context_window : null;
     const inputPrice = parseUsd(raw.pricing?.input);
     const requestPrice = parseUsd(raw.pricing?.request);
+    const tiers = (raw.pricing?.input_tiers ?? []).flatMap((tier) => {
+        const price = perMillion(parseUsd(tier?.cost));
+        return price !== null && typeof tier?.min === "number" && tier.min >= 0 ? [{ minTokens: tier.min, pricePerMillionUsd: price }] : [];
+    });
     return {
         id: raw.id,
         name: raw.name || raw.id,
@@ -63,6 +67,7 @@ export function toVercelGatewayDecisionModel(raw) {
             questionTypes: [...AI_DECISION_QUESTION_TYPES],
             confidence: false,
             inputPricePerMillionUsd: perMillion(inputPrice),
+            ...(tiers.length > 0 ? { inputPriceTiers: tiers } : {}),
             requestPriceUsd: requestPrice,
         },
     };

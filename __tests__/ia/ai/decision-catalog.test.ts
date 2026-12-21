@@ -35,6 +35,18 @@ describe("catálogo de decisão", () => {
         expect(toVercelGatewayModels(gatewayList).map((model) => model.id)).toEqual(["openai/gpt-6"])
     })
 
+    it("o Gateway leva as faixas de preço (`input_tiers`) e o custo usa a faixa alcançada (F5)", () => {
+        const [luna] = toVercelGatewayDecisionModels([
+            { id: "openai/gpt-6-luna-decisions", type: "evaluation", context_window: 1_050_000, pricing: { input: "0.0000001", input_tiers: [{ cost: "0.0000001", min: 0, max: 272001 }, { cost: "0.0000002", min: 272001 }] } },
+        ])
+        expect(luna!.decision!.inputPriceTiers).toEqual([
+            { minTokens: 0, pricePerMillionUsd: 0.1 },
+            { minTokens: 272_001, pricePerMillionUsd: 0.2 },
+        ])
+        expect(decisionCostUsd(luna!.decision!, 100_000)).toBeCloseTo(0.01, 12)
+        expect(decisionCostUsd(luna!.decision!, 300_000)).toBeCloseTo(0.06, 12)
+    })
+
     it("tabela fixa: interseção com a lista do provedor quando ela traz os de decisão; senão, a tabela", () => {
         expect(decisionModelsFrom(GEMINI_DECISION_MODELS, ["gemini-3-pro", "gemini-decision-2"]).map((model) => model.id)).toEqual(["gemini-decision-2"])
         expect(decisionModelsFrom(GEMINI_DECISION_MODELS, ["gemini-3-pro"]).map((model) => model.id)).toEqual(["gemini-decision-2", "gemini-decision-1"])

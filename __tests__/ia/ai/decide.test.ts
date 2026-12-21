@@ -29,7 +29,7 @@ vi.mock("@nandobfer/integracoes/modules/integrations/ia/ai/catalog", () => ({ li
 
 import { Experimental_DecisionRefusalError } from "ai"
 import { assertDecisionLimits, decide, fromSdkAnswer, toSdkQuestion } from "@nandobfer/integracoes/modules/integrations/ia/ai/decide"
-import { JEV_DECISION_CAPABILITIES } from "@nandobfer/integracoes/modules/integrations/ia/ai/decision-models"
+import { decisionCostUsd, JEV_DECISION_CAPABILITIES, OPENAI_DECISION_MODELS } from "@nandobfer/integracoes/modules/integrations/ia/ai/decision-models"
 import type { JevQuestion } from "@nandobfer/integracoes/modules/integrations/ia/ai/jev"
 
 const questions: Record<string, JevQuestion> = {
@@ -127,6 +127,64 @@ describe("decide()", () => {
         expect(result.refused).toEqual(["risco", "nota", "area"])
     })
 
+    it("recusa com uso informado pelo provedor grava a chamada com o uso e devolve o custo (F4)", async () => {
+        mocks.gemini.mockImplementation((id: string) => ({
+            provider: "google",
+            modelId: id,
+            doDecide: async () => ({ answers: { risco: { type: "refusal" } }, usage: { inputTokens: 2000, outputTokens: 0 }, providerMetadata: {}, response: { modelId: "gemini-decision-2-001" } }),
+        }))
+        mocks.decide.mockImplementation(async ({ model }: { model: { doDecide: (options: unknown) => Promise<unknown> } }) => {
+            await model.doDecide({})
+            throw new Experimental_DecisionRefusalError({ questionIds: ["risco"], provider: "google", modelId: "gemini-decision-2" })
+        })
+        const result = await decide({ provider: "gemini", model: "gemini-decision-2", tracking, state: "texto", questions })
+        expect(result.answers).toEqual({})
+        expect(result.usage).toEqual({ inputTokens: 2000, outputTokens: 0 })
+        expect(result.costUsd).toBeCloseTo(0.0002, 12)
+        expect(mocks.consumption).toHaveBeenCalledOnce()
+        expect(mocks.consumption).toHaveBeenCalledWith(expect.objectContaining({ provider: "gemini", origin: "sentinel-agent-triage-score", subject: "wb-1", model: "gemini-decision-2-001", inputTokens: 2000, apiKeyId: "key_gemini" }))
+    })
+
+    it("recusa sem uso disponível grava a chamada com valores desconhecidos (F4)", async () => {
+        mocks.decide.mockRejectedValue(new Experimental_DecisionRefusalError({ questionIds: ["risco"], provider: "google", modelId: "gemini-decision-2" }))
+        const result = await decide({ provider: "gemini", model: "gemini-decision-2", tracking, state: "texto", questions })
+        expect(result.costUsd).toBeNull()
+        expect(mocks.consumption).toHaveBeenCalledOnce()
+        expect(mocks.consumption).toHaveBeenCalledWith(expect.objectContaining({ provider: "gemini", origin: "sentinel-agent-triage-score", subject: "wb-1", inputTokens: null, outputTokens: null, costUsd: null }))
+    })
+
+    it("HTTP 400 com trecho do estado na mensagem não copia o texto do provedor (F1)", async () => {
+        mocks.decide.mockRejectedValue(Object.assign(new Error("Invalid state near: 'PLANO PRIVADO: migrar o banco de clientes'"), { name: "AI_APICallError", statusCode: 400 }))
+        const error = await decide({ provider: "gemini", model: "gemini-decision-2", tracking, state: "PLANO PRIVADO: migrar o banco de clientes", questions }).then(
+            () => new Error("não lançou"),
+            (caught: unknown) => caught as Error,
+        )
+        expect(error.message).toBe("O Gemini recusou a decisão (HTTP 400)")
+        expect(error.message).not.toContain("PLANO PRIVADO")
+        mocks.decide.mockRejectedValue(new TypeError("fetch failed: PLANO PRIVADO"))
+        await expect(decide({ provider: "openai", model: "gpt-6-luna", tracking, state: "x", questions })).rejects.toThrow(/^Falha do OpenAI na decisão \(TypeError\)$/)
+    })
+
+    it("a consulta ao catálogo do Gateway respeita o prazo: abortado, lança sem chamar o modelo (F2)", async () => {
+        mocks.listModels.mockImplementation((_provider: string, options: { signal?: AbortSignal }) => new Promise((_resolve, reject) => options.signal?.addEventListener("abort", () => reject(new Error("catalog aborted")))))
+        const controller = new AbortController()
+        const pending = decide({ provider: "vercel-gateway", model: "google/gemini-decision-2", tracking, state: "texto", questions, signal: controller.signal })
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        expect(mocks.listModels).toHaveBeenCalledWith("vercel-gateway", expect.objectContaining({ kind: "decision", signal: controller.signal }))
+        controller.abort(Object.assign(new Error("timeout"), { name: "TimeoutError" }))
+        await expect(pending).rejects.toThrow("A decisão do Vercel AI Gateway foi interrompida")
+        expect(mocks.decide).not.toHaveBeenCalled()
+    })
+
+    it("a espera pelo catálogo termina no abort mesmo quando o catálogo ignora o sinal (F2)", async () => {
+        mocks.listModels.mockImplementation(() => new Promise(() => undefined))
+        const controller = new AbortController()
+        const pending = decide({ provider: "vercel-gateway", model: "google/gemini-decision-2", tracking, state: "texto", questions, signal: controller.signal })
+        controller.abort()
+        await expect(pending).rejects.toThrow("interrompida")
+        expect(mocks.decide).not.toHaveBeenCalled()
+    })
+
     it("erro do provedor vira mensagem curta em pt-BR, sem o corpo da requisição", async () => {
         mocks.decide.mockRejectedValue(Object.assign(new Error("Unauthorized"), { statusCode: 401, requestBodyValues: { state: "segredo do prompt" } }))
         const error = await decide({ provider: "gemini", model: "gemini-decision-2", tracking, state: "segredo do prompt", questions }).then(
@@ -135,6 +193,22 @@ describe("decide()", () => {
         )
         expect(error.message).toBe("O Gemini recusou a API key (HTTP 401)")
         expect(error.message).not.toContain("segredo")
+    })
+})
+
+describe("custo por faixa de entrada (F5)", () => {
+    it("gpt-6-luna: até 272.000 tokens a US$ 0,10/M; a partir de 272.001 a entrada inteira a US$ 0,20/M", () => {
+        const luna = OPENAI_DECISION_MODELS.find((spec) => spec.id === "gpt-6-luna")!
+        expect(decisionCostUsd(luna, 272_000)).toBeCloseTo(0.0272, 12)
+        expect(decisionCostUsd(luna, 272_001)).toBeCloseTo(0.0544002, 12)
+        expect(decisionCostUsd(luna, 300_000)).toBeCloseTo(0.06, 12)
+    })
+
+    it("decide() devolve e registra o custo da faixa alcançada", async () => {
+        mocks.decide.mockResolvedValue(sdkResult({ usage: { inputTokens: 300_000, outputTokens: 0, totalTokens: 300_000 }, providerMetadata: {} }))
+        const result = await decide({ provider: "openai", model: "gpt-6-luna", tracking, state: "texto", questions })
+        expect(result.costUsd).toBeCloseTo(0.06, 12)
+        expect(mocks.consumption.mock.calls[0]![0].costUsd).toBeCloseTo(0.06, 12)
     })
 })
 

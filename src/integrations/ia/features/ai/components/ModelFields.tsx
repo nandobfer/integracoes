@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "../../../../../react/ui/button"
 import { Field } from "../../../../../react/ui/field"
 import { FieldTrigger } from "../../../../../react/ui/field-trigger"
 import { SearchPicker } from "../../../../../react/ui/search-picker"
@@ -40,6 +41,24 @@ interface ModelQuery {
     isLoading: boolean
     isError: boolean
     error: unknown
+    /** Uma modalidade falhou e a outra respondeu (`useAiModelsByModality`). */
+    partialError?: { modality: AiModelModality; error: unknown } | null
+    retryFailed?: () => unknown
+}
+
+/** Aviso de falha parcial: os modelos de uma modalidade não vieram; a lista mostra os da outra (OPE-268). */
+export function PartialModelsError({ partial, onRetry }: { partial: NonNullable<ModelQuery["partialError"]>; onRetry?: () => unknown }) {
+    const what = partial.modality === "decision" ? "os modelos de decisão" : "os modelos de texto"
+    return (
+        <p role="alert" className="flex flex-wrap items-center gap-x-2 text-xs text-destructive">
+            <span>Não foi possível listar {what}: {apiErrorMessage(partial.error, "tente de novo")}</span>
+            {onRetry && (
+                <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => void onRetry()}>
+                    Tentar de novo
+                </Button>
+            )}
+        </p>
+    )
 }
 
 interface ModelPickerFieldProps {
@@ -84,6 +103,7 @@ export function ModelPickerField({ id, provider, models, modelId, error, disable
                 emptyText={models.isError ? "Não foi possível listar os modelos" : "Nenhum modelo disponível"}
                 emptySearchText="Nenhum modelo encontrado"
             />
+            {models.partialError && <PartialModelsError partial={models.partialError} onRetry={models.retryFailed} />}
         </Field>
     )
 }

@@ -204,7 +204,8 @@ a Anthropic fica de fora.
   `experimental_decide` da AI SDK com o rodízio das chaves em uso.
 - **Limites:** antes de chamar, perguntas acima de `maxQuestions` ou estado acima de `maxInputTokens` (estimativa de
   4 caracteres por token) lançam `AiProviderError` em pt-BR. No Gateway, a leitura dos limites no catálogo respeita o
-  `signal` (0.29.1): prazo ou cancelamento interrompe a espera e lança, sem chamar o modelo.
+  `signal` (0.29.1): prazo ou cancelamento interrompe a espera e lança, sem chamar o modelo. Cancelado durante o
+  carregamento do catálogo, a consulta nem começa, e a rejeição de uma consulta abandonada é sempre consumida (0.29.2).
 - **Erros:** a mensagem é montada só com a classe do erro e o status HTTP (ex.: "O Gemini recusou a decisão (HTTP
   400)"); o texto do provedor nunca é copiado, porque pode trazer trechos do estado enviado (0.29.1).
 - **Recusa:** a AI SDK lança a recusa antes de devolver o resultado; o `decide()` lê o uso direto da resposta do
@@ -220,7 +221,9 @@ a Anthropic fica de fora.
   `modalities={["text", "decision"]}` e `names.modality`; `useAiModelsByModality(provider, modalities)` junta as duas
   listas. Se uma modalidade falha e a outra responde, a lista mostra a que respondeu, `partialError` aponta a que falhou
   e `retryFailed()` tenta só ela; a página do provedor e o seletor mostram o aviso com "Tentar de novo" (0.29.1).
-  `isError` só quando todas falham. Sem a prop, nada muda.
+  `isError` só quando todas falham. Com a modalidade salva conhecida, o campo e a variante usam só a entrada da mesma
+  modalidade: se o catálogo dela falhou, o campo mostra o id salvo sem variante, sem emprestar as variantes do mesmo id
+  na outra modalidade (0.29.2). Sem a prop, nada muda.
 - **SDK:** exige a família AI SDK sobre `@ai-sdk/provider` 4.0.40 (`ai` 7.0.189, `@ai-sdk/google` 4.0.133,
   `@ai-sdk/openai` 4.0.130, `@ai-sdk/gateway` 4.0.162; ver o CHANGELOG).
 

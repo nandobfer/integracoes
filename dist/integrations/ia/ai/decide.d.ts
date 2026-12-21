@@ -71,7 +71,10 @@ export declare function assertDecisionLimits(capabilities: AiDecisionCapabilitie
  * do provedor nunca é copiado: ele pode trazer trechos do estado enviado (plano, diff) e iria para logs e histórico.
  */
 export declare function decisionErrorMessage(error: unknown, label: string, gatewayStatusMessage?: (status: number) => string | null): string;
-/** Espera a promessa, mas desiste assim que o sinal for abortado (prazo da chamada ou cancelamento). */
+/**
+ * Espera a promessa, mas desiste assim que o sinal for abortado (prazo da chamada ou cancelamento). A rejeição da
+ * promessa abandonada é sempre consumida (inclusive com o sinal já abortado): nunca vira rejeição sem tratamento.
+ */
 export declare function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T>;
 /**
  * Capacidades do modelo: tabela (Gemini, OpenAI, JEV) ou a lista do Gateway; desconhecido = `null`. A consulta ao

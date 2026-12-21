@@ -83,7 +83,8 @@ interface ModelPickerFieldProps {
  */
 export function ModelPickerField({ id, provider, models, modelId, error, disabled, placeholder = "Escolha o modelo", modality, onPick }: ModelPickerFieldProps) {
     const favorites = useModelFavoritePicker(provider)
-    const model = models.data?.find((item) => item.id === modelId && (!modality || modelModalityOf(item) === modality)) ?? models.data?.find((item) => item.id === modelId)
+    // Modalidade salva conhecida: só a entrada da mesma modalidade; sem ela, o campo mostra o id salvo.
+    const model = models.data?.find((item) => item.id === modelId && (!modality || modelModalityOf(item) === modality))
     return (
         <Field id={id} label="Modelo" error={error ?? (models.isError ? apiErrorMessage(models.error, "Não foi possível listar os modelos") : undefined)}>
             <SearchPicker<AiModelDto>

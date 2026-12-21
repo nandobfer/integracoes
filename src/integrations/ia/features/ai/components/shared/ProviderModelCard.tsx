@@ -80,7 +80,8 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
     const def = provider ? getAiProvider(provider) : null
     const models = useAiModelsByModality(provider, modalities)
     const agents = useAiAgents(def?.supportsAgent === true && !hideAgent)
-    const model = models.data?.find((item) => item.id === modelId && (!modality || modelModalityOf(item) === modality)) ?? models.data?.find((item) => item.id === modelId)
+    // Modalidade salva conhecida: só a entrada da mesma modalidade (o mesmo id na outra não empresta variantes).
+    const model = models.data?.find((item) => item.id === modelId && (!modality || modelModalityOf(item) === modality))
 
     return (
         <Card>

@@ -32,7 +32,8 @@ export function PartialModelsError({ partial, onRetry }) {
  */
 export function ModelPickerField({ id, provider, models, modelId, error, disabled, placeholder = "Escolha o modelo", modality, onPick }) {
     const favorites = useModelFavoritePicker(provider);
-    const model = models.data?.find((item) => item.id === modelId && (!modality || modelModalityOf(item) === modality)) ?? models.data?.find((item) => item.id === modelId);
+    // Modalidade salva conhecida: só a entrada da mesma modalidade; sem ela, o campo mostra o id salvo.
+    const model = models.data?.find((item) => item.id === modelId && (!modality || modelModalityOf(item) === modality));
     return (_jsxs(Field, { id: id, label: "Modelo", error: error ?? (models.isError ? apiErrorMessage(models.error, "Não foi possível listar os modelos") : undefined), children: [_jsx(SearchPicker, { trigger: _jsx(FieldTrigger, { id: id, placeholder: placeholder, invalid: Boolean(error), value: model ? model.name : modelId || undefined, disabled: disabled }), items: models.data ?? [], getKey: modelOptionKey, searchKeys: ["name", "id", "group"], renderItem: (item) => _jsx(ModelOption, { model: item }), ...favorites, onPick: onPick, loading: models.isLoading, disabled: disabled, matchTriggerWidth: true, placeholder: "Buscar modelo", searchLabel: "Buscar modelo", listLabel: "Modelos", emptyText: models.isError ? "Não foi possível listar os modelos" : "Nenhum modelo disponível", emptySearchText: "Nenhum modelo encontrado" }), models.partialError && _jsx(PartialModelsError, { partial: models.partialError, onRetry: models.retryFailed })] }));
 }
 /** Campo da variante/raciocínio do modelo: "Padrão do modelo" (`null`) ou uma das variantes. */

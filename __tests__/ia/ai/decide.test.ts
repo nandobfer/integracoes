@@ -28,7 +28,7 @@ vi.mock("@nandobfer/integracoes/modules/integrations/ia/ai/vercel-gateway", () =
 vi.mock("@nandobfer/integracoes/modules/integrations/ia/ai/catalog", () => ({ listAiModels: mocks.listModels }))
 
 import { Experimental_DecisionRefusalError } from "ai"
-import { assertDecisionLimits, decide, fromSdkAnswer, toSdkQuestion } from "@nandobfer/integracoes/modules/integrations/ia/ai/decide"
+import { assertDecisionLimits, decide, decisionCapabilitiesOf, fromSdkAnswer, toSdkQuestion, untilAborted } from "@nandobfer/integracoes/modules/integrations/ia/ai/decide"
 import { decisionCostUsd, JEV_DECISION_CAPABILITIES, OPENAI_DECISION_MODELS } from "@nandobfer/integracoes/modules/integrations/ia/ai/decision-models"
 import type { JevQuestion } from "@nandobfer/integracoes/modules/integrations/ia/ai/jev"
 
@@ -183,6 +183,39 @@ describe("decide()", () => {
         controller.abort()
         await expect(pending).rejects.toThrow("interrompida")
         expect(mocks.decide).not.toHaveBeenCalled()
+    })
+
+    it("cancelado durante o carregamento do catálogo: não inicia a consulta e não deixa rejeição sem tratamento (F8)", async () => {
+        const unhandled: unknown[] = []
+        const onUnhandled = (reason: unknown) => unhandled.push(reason)
+        process.on("unhandledRejection", onUnhandled)
+        try {
+            mocks.listModels.mockImplementation(() => Promise.reject(new Error("catalog aborted")))
+            const controller = new AbortController()
+            const pending = decisionCapabilitiesOf("vercel-gateway", "google/gemini-decision-2", controller.signal)
+            controller.abort()
+            await expect(pending).rejects.toThrow()
+            expect(mocks.listModels).not.toHaveBeenCalled()
+            await new Promise((resolve) => setTimeout(resolve, 10))
+            expect(unhandled).toEqual([])
+        } finally {
+            process.off("unhandledRejection", onUnhandled)
+        }
+    })
+
+    it("untilAborted com o sinal já abortado consome a rejeição da promessa recebida (F8)", async () => {
+        const unhandled: unknown[] = []
+        const onUnhandled = (reason: unknown) => unhandled.push(reason)
+        process.on("unhandledRejection", onUnhandled)
+        try {
+            const controller = new AbortController()
+            controller.abort()
+            await expect(untilAborted(Promise.reject(new Error("consulta rejeitada")), controller.signal)).rejects.toMatchObject({ name: "AbortError" })
+            await new Promise((resolve) => setTimeout(resolve, 10))
+            expect(unhandled).toEqual([])
+        } finally {
+            process.off("unhandledRejection", onUnhandled)
+        }
     })
 
     it("erro do provedor vira mensagem curta em pt-BR, sem o corpo da requisição", async () => {

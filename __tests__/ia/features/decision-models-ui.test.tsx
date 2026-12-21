@@ -46,8 +46,8 @@ const query = (data: unknown[]) => ({ data, isLoading: false, isFetching: false,
 
 type Values = { provider: 'openai'; model: string | null; agent: null; variant: string | null; modality: 'text' | 'decision' }
 
-function Harness({ modalities, onValues }: { modalities?: ('text' | 'decision')[]; onValues: (values: Values) => void }) {
-  const form = useForm<Values>({ defaultValues: { provider: 'openai', model: null, agent: null, variant: null, modality: 'text' } })
+function Harness({ modalities, onValues, initial }: { modalities?: ('text' | 'decision')[]; onValues: (values: Values) => void; initial?: Partial<Values> }) {
+  const form = useForm<Values>({ defaultValues: { provider: 'openai', model: null, agent: null, variant: null, modality: 'text', ...initial } })
   return (
     <>
       <ProviderModelCard form={form} providers={[]} fixedProvider="openai" hideAgent modalities={modalities} names={{ provider: 'provider', model: 'model', agent: 'agent', variant: 'variant', modality: 'modality' }} />
@@ -101,6 +101,23 @@ describe('modelos de decisão na interface', () => {
     render(<Harness modalities={['text', 'decision']} onValues={vi.fn()} />)
     expect(screen.getAllByRole('button').filter((button) => button.dataset.key).map((button) => button.dataset.key)).toEqual(['decision:gpt-6-luna'])
     expect(screen.getByRole('alert').textContent).toContain('Não foi possível listar os modelos de texto')
+  })
+
+  it('decisão salva com o catálogo de decisão em falha: não empresta as variantes do mesmo id em texto (F9)', () => {
+    const textWithVariants = { ...textModel, variants: ['low', 'high'] }
+    hooks.byModality.mockReturnValue({ ...query([textWithVariants]), partialError: { modality: 'decision', error: new Error('falhou') }, retryFailed: vi.fn() })
+    render(<Harness modalities={['text', 'decision']} onValues={vi.fn()} initial={{ model: 'gpt-6-luna', modality: 'decision' }} />)
+    expect(document.getElementById('ai-variant')).toBeNull()
+    expect(document.getElementById('ai-model')?.textContent).toContain('gpt-6-luna')
+    expect(document.getElementById('ai-model')?.textContent).not.toContain('GPT-6 Luna')
+    expect(screen.getByRole('alert').textContent).toContain('Não foi possível listar os modelos de decisão')
+  })
+
+  it('texto salvo com o mesmo id nos dois catálogos: usa as variantes da entrada de texto (F9)', () => {
+    const textWithVariants = { ...textModel, variants: ['low', 'high'] }
+    hooks.byModality.mockReturnValue(query([textWithVariants, decisionModel]))
+    render(<Harness modalities={['text', 'decision']} onValues={vi.fn()} initial={{ model: 'gpt-6-luna', modality: 'text' }} />)
+    expect(document.getElementById('ai-variant')).not.toBeNull()
   })
 
   it('sem `modalities`, o card pede só a lista de sempre e não grava modalidade', () => {

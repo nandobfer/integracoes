@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.29.2
+
+- **Modelos de decisão: correções da revisão (OPE-268, rodada 2):**
+  - Cancelamento durante o carregamento do catálogo do Gateway não inicia a consulta, e `untilAborted` consome a
+    rejeição da promessa recebida mesmo com o sinal já abortado (sem rejeição sem tratamento no Node).
+  - `ProviderModelCard`/`ModelPickerField`: com a modalidade salva conhecida, só a entrada da mesma modalidade vale;
+    uma falha no catálogo de decisão não empresta mais as variantes do mesmo id em texto.
+
 ## 0.29.1
 
 - **Modelos de decisão: correções da revisão (OPE-268):**

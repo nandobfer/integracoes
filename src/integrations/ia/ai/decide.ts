@@ -155,10 +155,16 @@ function abortErrorOf(signal: AbortSignal): Error {
     return error
 }
 
-/** Espera a promessa, mas desiste assim que o sinal for abortado (prazo da chamada ou cancelamento). */
+/**
+ * Espera a promessa, mas desiste assim que o sinal for abortado (prazo da chamada ou cancelamento). A rejeição da
+ * promessa abandonada é sempre consumida (inclusive com o sinal já abortado): nunca vira rejeição sem tratamento.
+ */
 export function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
     if (!signal) return promise
-    if (signal.aborted) return Promise.reject(abortErrorOf(signal))
+    if (signal.aborted) {
+        promise.catch(() => undefined)
+        return Promise.reject(abortErrorOf(signal))
+    }
     return new Promise<T>((resolve, reject) => {
         const onAbort = () => reject(abortErrorOf(signal))
         signal.addEventListener("abort", onAbort, { once: true })
@@ -188,6 +194,8 @@ export async function decisionCapabilitiesOf(provider: AiDecisionProviderId, mod
     signal?.throwIfAborted()
     try {
         const { listAiModels } = await import("./catalog")
+        // Cancelado durante o import: não inicia a consulta ao catálogo.
+        signal?.throwIfAborted()
         const models = await untilAborted(listAiModels("vercel-gateway", { kind: "decision", signal }), signal)
         return models.find((item) => item.id === model)?.decision ?? null
     } catch (error) {

@@ -206,6 +206,9 @@ a Anthropic fica de fora.
   4 caracteres por token) lançam `AiProviderError` em pt-BR. No Gateway, a leitura dos limites no catálogo respeita o
   `signal` (0.29.1): prazo ou cancelamento interrompe a espera e lança, sem chamar o modelo. Cancelado durante o
   carregamento do catálogo, a consulta nem começa, e a rejeição de uma consulta abandonada é sempre consumida (0.29.2).
+  O JEV tem dois limites, 64 mil tokens por requisição (`maxInputTokens`) e 32 mil para o estado com uma pergunta
+  (`maxQuestionTokens`), e quem os confere é o provedor: a estimativa não barra a chamada, e a recusa por tamanho
+  (`max_tokens_exceeded`) vira uma mensagem com os dois limites (0.29.3).
 - **Erros:** a mensagem é montada só com a classe do erro e o status HTTP (ex.: "O Gemini recusou a decisão (HTTP
   400)"); o texto do provedor nunca é copiado, porque pode trazer trechos do estado enviado (0.29.1).
 - **Recusa:** a AI SDK lança a recusa antes de devolver o resultado; o `decide()` lê o uso direto da resposta do

@@ -142,8 +142,10 @@ export type AiDecisionQuestionType = (typeof AI_DECISION_QUESTION_TYPES)[number]
 
 /** Capacidades de um modelo de decisão; limite ou preço desconhecido = `null`. */
 export interface AiDecisionCapabilities {
-    /** Tamanho máximo da entrada (estado + perguntas), em tokens. */
+    /** Tamanho máximo da entrada (estado + todas as perguntas), em tokens. */
     maxInputTokens: number | null
+    /** Tamanho máximo do estado + uma única pergunta, em tokens (só o JEV tem os dois limites). */
+    maxQuestionTokens?: number | null
     /** Perguntas por chamada. */
     maxQuestions: number | null
     questionTypes: AiDecisionQuestionType[]

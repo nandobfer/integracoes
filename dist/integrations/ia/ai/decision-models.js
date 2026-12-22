@@ -44,9 +44,13 @@ export const OPENAI_DECISION_MODELS = [
         source: "GET ai-gateway.vercel.sh/v1/models (openai/gpt-6-luna-decisions), conferido em 2026-12-21",
     },
 ];
-/** JEV (TypeSafe, `POST v1/systemone`): os modelos vêm da API; os limites valem para todos. */
+/**
+ * JEV (TypeSafe, `POST v1/systemone`): os modelos vêm da API; os limites valem para todos (docs.typesafe.ai/models,
+ * conferido em 2026-12-22): 64 mil tokens por requisição e 32 mil para o estado + uma pergunta.
+ */
 export const JEV_DECISION_CAPABILITIES = {
-    maxInputTokens: 32_000,
+    maxInputTokens: 64_000,
+    maxQuestionTokens: 32_000,
     maxQuestions: null,
     questionTypes: ALL_TYPES,
     confidence: true,

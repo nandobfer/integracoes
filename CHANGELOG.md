@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.3
+
+- **Limites do JEV (OPE-269):** `decide()` não barra mais a entrada do JEV pela estimativa local de 4 caracteres por
+  token, que recusava entradas aceitas pelo provedor. Os dois limites ficam separados nas capacidades (`maxInputTokens`
+  64 mil por requisição; `maxQuestionTokens` 32 mil para o estado com uma pergunta), e a recusa por tamanho
+  (`max_tokens_exceeded`) vira uma mensagem própria.
+
 ## 0.29.2
 
 - **Modelos de decisão: correções da revisão (OPE-268, rodada 2):**

@@ -54,7 +54,7 @@ describe("catálogo de decisão", () => {
     })
 
     it("o JEV é só decisão, com os limites próprios", () => {
-        expect(toJevModel({ name: "jev-latest" })).toMatchObject({ modality: "decision", contextWindow: 32000, decision: { maxInputTokens: 32000 } })
+        expect(toJevModel({ name: "jev-latest" })).toMatchObject({ modality: "decision", contextWindow: 32000, decision: { maxInputTokens: 64000, maxQuestionTokens: 32000 } })
     })
 
     it("custo: tokens de entrada × preço por milhão + preço por requisição; sem preço = null", () => {

@@ -67,6 +67,14 @@ describe("registro centralizado de requisições JEV", () => {
         expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ feature: "estimate-hours", subject: "client:draft", totalTokens: 120 }))
     })
 
+    it("entrada acima do contexto: mensagem com os dois limites, sem copiar o corpo; outro 400 segue genérico", async () => {
+        mocks.fetch.mockResolvedValueOnce(response({ error: { code: "max_tokens_exceeded", message: "conteúdo privado" } }, 400))
+        const error = await askJevSystemOne(input).catch((reason: Error) => reason)
+        expect((error as Error).message).toBe("A entrada passa do limite do JEV: 64 mil tokens por requisição e 32 mil para o estado com uma pergunta")
+        mocks.fetch.mockResolvedValueOnce(response({ error: { code: "invalid_json" } }, 400))
+        await expect(askJevSystemOne(input)).rejects.toThrow("O JEV recusou a requisição (HTTP 400)")
+    })
+
     it("resposta sem answers preserva tokens recebidos e registra falha", async () => {
         mocks.fetch.mockResolvedValue(response({ usage: { input_tokens: 10, output_tokens: 1 } }))
         await expect(askJevSystemOne(input)).rejects.toThrow("não devolveu respostas")

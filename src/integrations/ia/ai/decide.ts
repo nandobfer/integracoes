@@ -267,7 +267,8 @@ export async function decide(input: DecideInput): Promise<DecideResult> {
     } catch (error) {
         throw new AiProviderError(decisionErrorMessage(error, label))
     }
-    assertDecisionLimits(capabilities, input, label)
+    // O JEV conta os tokens e recusa sem cobrar (`max_tokens_exceeded`): a estimativa local barraria entradas que ele aceita.
+    assertDecisionLimits(input.provider === "jev" && capabilities ? { ...capabilities, maxInputTokens: null } : capabilities, input, label)
     if (input.provider === "jev") return decideWithJev(input, capabilities ?? JEV_DECISION_CAPABILITIES)
 
     const { experimental_decide, Experimental_DecisionRefusalError } = await import("ai")

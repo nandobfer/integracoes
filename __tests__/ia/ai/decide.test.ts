@@ -255,6 +255,14 @@ describe("limites do modelo", () => {
         expect(mocks.decide).not.toHaveBeenCalled()
     })
 
+    it("JEV: a estimativa local não barra a entrada; quem confere os limites é o provedor", async () => {
+        mocks.jev.mockResolvedValue({ model: "jev-1.16.0", answers: { risco: { type: "noul", noul: 0.8 } }, usage: { input_tokens: 31_000, output_tokens: 0 } })
+        const state = { memorias: "x".repeat(4 * 33_000) }
+        const result = await decide({ provider: "jev", model: "jev-latest", tracking, state, questions: { risco: questions.risco! } })
+        expect(result.answers.risco).toEqual({ type: "noul", noul: 0.8 })
+        expect(mocks.jev).toHaveBeenCalledWith(expect.objectContaining({ state }))
+    })
+
     it("limite desconhecido (null) não bloqueia", () => {
         expect(() => assertDecisionLimits({ ...capabilities, maxQuestions: null, maxInputTokens: null }, { model: "m", state: "x".repeat(10_000), questions }, "Gemini")).not.toThrow()
         expect(() => assertDecisionLimits(null, { model: "m", state: "x", questions }, "Gemini")).not.toThrow()

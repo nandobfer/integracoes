@@ -14,8 +14,19 @@ export interface AiDecisionModelSpec extends AiDecisionCapabilities {
 export declare const GEMINI_DECISION_MODELS: readonly AiDecisionModelSpec[];
 /** OpenAI (`POST v1/decisions`). O mesmo id também é modelo de texto: a modalidade vai marcada na escolha. */
 export declare const OPENAI_DECISION_MODELS: readonly AiDecisionModelSpec[];
-/** JEV (TypeSafe, `POST v1/systemone`): os modelos vêm da API; os limites valem para todos. */
-export declare const JEV_DECISION_CAPABILITIES: AiDecisionCapabilities;
+/**
+ * JEV (TypeSafe, `POST v1/systemone`): os modelos vêm da API; os limites valem para todos (docs.typesafe.ai/models,
+ * conferido em 2026-12-22): 64 mil tokens por requisição e 32 mil para o estado + uma pergunta.
+ */
+export declare const JEV_DECISION_CAPABILITIES: {
+    maxInputTokens: number;
+    maxQuestionTokens: number;
+    maxQuestions: null;
+    questionTypes: ("noul" | "score" | "choice")[];
+    confidence: true;
+    inputPricePerMillionUsd: number;
+    requestPriceUsd: null;
+};
 /** Modelo de decisão no formato do catálogo. */
 export declare function toDecisionModel(spec: AiDecisionModelSpec): AiModelDto;
 /**

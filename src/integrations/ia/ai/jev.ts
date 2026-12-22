@@ -17,6 +17,9 @@ export const JEV_API_URL = "https://api.typesafe.ai/v1"
 
 const LABEL = "JEV"
 
+const thousands = (tokens: number) => `${tokens / 1000} mil`
+const CONTEXT_EXCEEDED = `A entrada passa do limite do JEV: ${thousands(JEV_DECISION_CAPABILITIES.maxInputTokens)} tokens por requisição e ${thousands(JEV_DECISION_CAPABILITIES.maxQuestionTokens)} para o estado com uma pergunta`
+
 interface JevModelRaw {
     name: string
     description?: string
@@ -30,7 +33,7 @@ export function toJevModel(raw: JevModelRaw): AiModelDto {
         // O JEV não expõe variantes por modelo.
         variants: [],
         group: null,
-        contextWindow: JEV_DECISION_CAPABILITIES.maxInputTokens,
+        contextWindow: JEV_DECISION_CAPABILITIES.maxQuestionTokens,
         free: false,
         // O JEV só tem modelos de decisão (OPE-268).
         modality: "decision",
@@ -146,6 +149,8 @@ export async function askJevSystemOne(input: JevSystemOneInput): Promise<JevResp
             throw new AiProviderError(`Não foi possível conectar ao JEV: ${error instanceof Error ? error.message : String(error)}`)
         }
         if (res.status === 401 || res.status === 403) throw new AiProviderError(`O JEV recusou a API key (HTTP ${res.status})`)
+        // Só o código do erro é lido: o corpo pode trazer trechos do estado enviado e nunca vai para a mensagem.
+        if (res.status === 400 && (await res.text().catch(() => "")).includes("max_tokens_exceeded")) throw new AiProviderError(CONTEXT_EXCEEDED)
         if (res.status === 400 || res.status === 422) throw new AiProviderError(`O JEV recusou a requisição (HTTP ${res.status}): confira o modelo e as perguntas`)
         if (!res.ok) throw new AiProviderError(`O JEV respondeu HTTP ${res.status}`)
         body = (await res.json()) as JevResponse

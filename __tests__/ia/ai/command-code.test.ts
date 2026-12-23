@@ -29,7 +29,7 @@ vi.mock('@nandobfer/integracoes/modules/server/debug', () => ({
 }))
 
 import { streamText } from 'ai'
-import { clearCommandCodeCatalogCache, commandCodeModelInputs, createCommandCodeModel, listCommandCodeModels, verifyCommandCodeKey } from '@nandobfer/integracoes/modules/integrations/ia/ai/command-code'
+import { clearCommandCodeCatalogCache, commandCodeModelInputs, commandCodeSessionId, createCommandCodeModel, listCommandCodeModels, verifyCommandCodeKey } from '@nandobfer/integracoes/modules/integrations/ia/ai/command-code'
 import { commandCodeUserAgent } from '@nandobfer/integracoes/modules/integrations/ia/ai/endpoints'
 import { describeAiError, prepareModel } from '@nandobfer/integracoes/modules/integrations/ia/ai/stream'
 
@@ -102,6 +102,7 @@ describe('verifyCommandCodeKey', () => {
     expect(url).toBe('https://api.commandcode.ai/provider/v1/chat/completions')
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer user_teste')
     expect(JSON.parse(init.body as string).model).toBe('__opex_probe__')
+    expect((init.headers as Record<string, string>)['CommandCode-Session-Id']).toMatch(/^opex-probe-/)
   })
 
   it('chave recusada (401): mensagem acionável, sem a chave', async () => {
@@ -174,6 +175,53 @@ describe('createCommandCodeModel', () => {
     for await (const part of streamText({ model, prompt: 'x', maxRetries: 0 }).fullStream) void part
     expect(auth).toEqual(['Bearer user_a', 'Bearer user_b'])
     expect(currentKeyId()).toBe('key_cc_2')
+  })
+})
+
+describe('sessão da conversa (CommandCode-Session-Id)', () => {
+  const sessionsOf = async (run: () => Promise<void>) => {
+    const sessions: (string | null)[] = []
+    mocks.fetch.mockImplementation(
+      catalogFetch((_url, init) => {
+        sessions.push((init.headers as Headers).get('commandcode-session-id'))
+        return json({ error: { message: 'parar' } }, 400)
+      }),
+    )
+    await run()
+    return sessions
+  }
+  const generate = async (model: Awaited<ReturnType<typeof createCommandCodeModel>>['model']) => {
+    for await (const part of streamText({ model, prompt: 'x', maxRetries: 0 }).fullStream) void part
+  }
+
+  it('o prepareModel repassa a sessão nas três APIs (Messages, Chat Completions e Responses)', async () => {
+    const sessions = await sessionsOf(async () => {
+      for (const model of ['claude-sonnet-5-5', 'gpt-6-astra', 'gpt-6-responses']) {
+        await generate((await prepareModel({ provider: 'command-code', model, variant: null, session: 'conversa-1' })).model)
+      }
+    })
+    expect(sessions).toEqual(['conversa-1', 'conversa-1', 'conversa-1'])
+  })
+
+  it('sem sessão: um id por geração, o mesmo em todos os pedidos dela', async () => {
+    const sessions = await sessionsOf(async () => {
+      const first = (await createCommandCodeModel('gpt-6-astra')).model
+      await generate(first)
+      await generate(first)
+      await generate((await createCommandCodeModel('gpt-6-astra', { session: '  ' })).model)
+    })
+    expect(sessions[0]).toMatch(/^opex-[0-9a-f-]{36}$/)
+    expect(sessions[1]).toBe(sessions[0])
+    expect(sessions[2]).toMatch(/^opex-[0-9a-f-]{36}$/)
+    expect(sessions[2]).not.toBe(sessions[0])
+  })
+
+  it('id fora do formato aceito (não ASCII ou acima de 256) vira um hash estável', () => {
+    expect(commandCodeSessionId('a'.repeat(256))).toBe('a'.repeat(256))
+    for (const id of ['a'.repeat(257), 'sessão-1', 'a\nb']) {
+      expect(commandCodeSessionId(id)).toMatch(/^[0-9a-f]{64}$/)
+      expect(commandCodeSessionId(id)).toBe(commandCodeSessionId(id))
+    }
   })
 })
 

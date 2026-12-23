@@ -14,6 +14,10 @@ export { COMMAND_CODE_API_URL, commandCodeStatusMessage };
 export declare const COMMAND_CODE_CATALOG_TIMEOUT_MS = 5000;
 /** Modelo que não existe: a autenticação é conferida antes do modelo (401 = chave recusada), sem gerar nada. */
 export declare const COMMAND_CODE_PROBE_MODEL = "__opex_probe__";
+/** Cabeçalho exigido pela Provider API nos planos GOAT, Pro e Max: um valor estável por conversa (sem ele, 400 `session_id_required`). */
+export declare const COMMAND_CODE_SESSION_HEADER = "CommandCode-Session-Id";
+/** Id da conversa no formato aceito (ASCII imprimível, até 256): fora dele, vai o SHA-256, que continua estável; vazio = um id novo. */
+export declare function commandCodeSessionId(session?: string | null): string;
 export declare function clearCommandCodeCatalogCache(): void;
 export declare function listCommandCodeModels(signal?: AbortSignal): Promise<AiModelDto[]>;
 /**
@@ -37,7 +41,11 @@ export interface CommandCodeModel {
     /** Chave do chaveiro que respondeu por último na geração: o consumo é atribuído a ela (`apiKeyId` dos logs). */
     currentKeyId: () => string;
 }
-/** Modelo pronto para a AI SDK, pela API que o catálogo declara para ele (Chat Completions sem catálogo). */
+/**
+ * Modelo pronto para a AI SDK, pela API que o catálogo declara para ele (Chat Completions sem catálogo). `session` é o
+ * id estável da conversa (`CommandCode-Session-Id`: exigência da API e cache de prompt); sem ele, cada geração ganha um id novo.
+ */
 export declare function createCommandCodeModel(modelId: string, options?: {
+    session?: string | null;
     signal?: AbortSignal;
 }): Promise<CommandCodeModel>;

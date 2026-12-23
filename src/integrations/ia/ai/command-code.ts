@@ -1,4 +1,5 @@
 import type { LanguageModel } from "ai"
+import { createHash, randomUUID } from "node:crypto"
 import { debugFetch, integrationDebug } from "../../../server/debug"
 import { loggerFor } from "../../../server/services"
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder, type AiProviderKey } from "./api-keys"
@@ -24,6 +25,17 @@ export const COMMAND_CODE_CATALOG_TIMEOUT_MS = 5_000
 const log = () => loggerFor({ module: "ai", provider: "command-code" })
 /** Modelo que não existe: a autenticação é conferida antes do modelo (401 = chave recusada), sem gerar nada. */
 export const COMMAND_CODE_PROBE_MODEL = "__opex_probe__"
+
+/** Cabeçalho exigido pela Provider API nos planos GOAT, Pro e Max: um valor estável por conversa (sem ele, 400 `session_id_required`). */
+export const COMMAND_CODE_SESSION_HEADER = "CommandCode-Session-Id"
+const SESSION_MAX_LENGTH = 256
+
+/** Id da conversa no formato aceito (ASCII imprimível, até 256): fora dele, vai o SHA-256, que continua estável; vazio = um id novo. */
+export function commandCodeSessionId(session?: string | null): string {
+    const id = session?.trim()
+    if (!id) return `opex-${randomUUID()}`
+    return id.length <= SESSION_MAX_LENGTH && /^[\x20-\x7e]+$/.test(id) ? id : createHash("sha256").update(id).digest("hex")
+}
 
 let catalogCache: { at: number; list: CommandCodeRawModel[] } | null = null
 
@@ -113,11 +125,12 @@ export async function commandCodeModelInputs(modelId: string, signal?: AbortSign
  */
 export async function verifyCommandCodeKey(signal?: AbortSignal, key?: AiProviderKey): Promise<void> {
     let res: Response
+    const session = `opex-probe-${randomUUID()}`
     try {
         const call = (attempt: AiProviderKey) =>
             debugFetch(integrationDebug("ai_command_code"), LABEL, `${COMMAND_CODE_API_URL}/chat/completions`, {
                 method: "POST",
-                headers: { Authorization: `Bearer ${attempt.apiKey}`, "Content-Type": "application/json", "User-Agent": commandCodeUserAgent() },
+                headers: { Authorization: `Bearer ${attempt.apiKey}`, "Content-Type": "application/json", "User-Agent": commandCodeUserAgent(), [COMMAND_CODE_SESSION_HEADER]: session },
                 body: JSON.stringify({ model: COMMAND_CODE_PROBE_MODEL, messages: [{ role: "user", content: "." }], max_tokens: 1 }),
                 cache: "no-store",
                 signal,
@@ -136,12 +149,13 @@ export async function verifyCommandCodeKey(signal?: AbortSignal, key?: AiProvide
     if (res.status >= 500) throw new AiProviderError(`O Command Code respondeu HTTP ${res.status} ao conferir a chave`)
 }
 
-/** `fetch` das SDKs: `User-Agent` do Opex e debug sem o corpo (prompts). A chave entra pelo rodízio. */
-function commandCodeFetch(): typeof fetch {
+/** `fetch` das SDKs: `User-Agent` do Opex, sessão da conversa e debug sem o corpo (prompts). A chave entra pelo rodízio. */
+function commandCodeFetch(session: string): typeof fetch {
     const debug = integrationDebug("ai_command_code")
     return async (input, init) => {
         const headers = new Headers(init?.headers)
         headers.set("User-Agent", commandCodeUserAgent())
+        headers.set(COMMAND_CODE_SESSION_HEADER, session)
         const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
         // O `next` do fetch do Next.js não vale aqui (e não casa com o tipo do debugFetch).
         const request: Omit<RequestInit, "next"> & { next?: unknown } = { ...init, headers }
@@ -156,13 +170,16 @@ export interface CommandCodeModel {
     currentKeyId: () => string
 }
 
-/** Modelo pronto para a AI SDK, pela API que o catálogo declara para ele (Chat Completions sem catálogo). */
-export async function createCommandCodeModel(modelId: string, options: { signal?: AbortSignal } = {}): Promise<CommandCodeModel> {
+/**
+ * Modelo pronto para a AI SDK, pela API que o catálogo declara para ele (Chat Completions sem catálogo). `session` é o
+ * id estável da conversa (`CommandCode-Session-Id`: exigência da API e cache de prompt); sem ele, cada geração ganha um id novo.
+ */
+export async function createCommandCodeModel(modelId: string, options: { session?: string | null; signal?: AbortSignal } = {}): Promise<CommandCodeModel> {
     const order = await requireAiProviderKeyOrder("ai_command_code", LABEL)
     const keys = createKeyFailoverFetch({
         order,
         label: LABEL,
-        baseFetch: commandCodeFetch(),
+        baseFetch: commandCodeFetch(commandCodeSessionId(options.session)),
         // A rota Messages usa o `x-api-key` da SDK da Anthropic; o Bearer vale em todas as rotas.
         applyKey: (headers, key) => headers.set("Authorization", `Bearer ${key.apiKey}`),
     })

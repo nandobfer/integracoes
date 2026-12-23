@@ -70,7 +70,7 @@ export async function prepareModel(request) {
     }
     if (request.provider === "command-code") {
         const { createCommandCodeModel } = await import("./command-code.js");
-        const { model, currentKeyId } = await createCommandCodeModel(request.model, { signal: request.signal });
+        const { model, currentKeyId } = await createCommandCodeModel(request.model, { session: request.session, signal: request.signal });
         return {
             model,
             get apiKeyId() {

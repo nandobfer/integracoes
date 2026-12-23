@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.4
+
+- **Command Code, sessão obrigatória:** toda geração (Chat Completions, Responses e Messages) e o teste de chave enviam
+  `CommandCode-Session-Id`, exigido pela Provider API nos planos GOAT, Pro e Max a partir de 23/12/2026 às 23:59 UTC
+  (sem ele, HTTP 400 `session_id_required`). O valor é o `session` de `streamAi`/`prepareModel`, o mesmo do OpenCode Go;
+  ausente, um id novo por geração. Id fora do formato aceito (ASCII imprimível, até 256) vira o SHA-256 dele.
+
 ## 0.29.3
 
 - **Limites do JEV (OPE-269):** `decide()` não barra mais a entrada do JEV pela estimativa local de 4 caracteres por

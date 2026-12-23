@@ -19,7 +19,7 @@ export interface AiStreamRequest {
     maxOutputTokens?: number | null;
     /** Título da sessão criada no OpenCode. */
     title?: string;
-    /** OpenCode Go: id estável da conversa (`x-opencode-session`); ausente = um id novo por geração. */
+    /** OpenCode Go (`x-opencode-session`) e Command Code (`CommandCode-Session-Id`): id estável da conversa; ausente = um id novo por geração. */
     session?: string | null;
     signal?: AbortSignal;
     /** Contexto do painel de consumo: origem (feature) e referência. Ausente = não medir. */

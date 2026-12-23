@@ -32,7 +32,7 @@ export interface AiStreamRequest {
     maxOutputTokens?: number | null
     /** Título da sessão criada no OpenCode. */
     title?: string
-    /** OpenCode Go: id estável da conversa (`x-opencode-session`); ausente = um id novo por geração. */
+    /** OpenCode Go (`x-opencode-session`) e Command Code (`CommandCode-Session-Id`): id estável da conversa; ausente = um id novo por geração. */
     session?: string | null
     signal?: AbortSignal
     /** Contexto do painel de consumo: origem (feature) e referência. Ausente = não medir. */
@@ -148,7 +148,7 @@ export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "
     }
     if (request.provider === "command-code") {
         const { createCommandCodeModel } = await import("./command-code")
-        const { model, currentKeyId } = await createCommandCodeModel(request.model, { signal: request.signal })
+        const { model, currentKeyId } = await createCommandCodeModel(request.model, { session: request.session, signal: request.signal })
         return {
             model,
             get apiKeyId() {

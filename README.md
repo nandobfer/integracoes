@@ -58,6 +58,7 @@ fonte das classes no CSS global:
 | `/react` | `IntegrationsProvider`, `IntegrationsCentral`, lista, página, editor padrão, abas, console de debug, explorador | cliente (`"use client"`) |
 | `/testing` | runtime em memória, cofre fixo, realtime e logger falsos | testes |
 | `/pusher`, `/smtp`, `/storage-s3`, `/gotenberg`, `/github`, `/crons`, `/internal-api`, `/ia` | integrações comuns (+ `/server` e `/react` de cada uma) | — |
+| `/telemetria` (+ `/browser`, `/react`, `/server`, `/integration`) | medição de uso, erros e tempo, sem depender da central ([docs](docs/telemetria.md)) | — |
 | `/fx-ptax`, `/models-dev`, `/exa`, `/auth`, `/perfix`, `/termos`, `/tema`, `/pagamentos`, `/engramind`, `/planos`, `/landing`, `/guias` | integrações de domínio genérico, com as regras do app injetadas nas opções (+ `/server` e `/react`) | — |
 | `/ia/agents`, `/ia/agents/server` | core de agentes: `defineAiAgent`, `runModelChain`, configuração salva (`ai_feature_settings`), disponibilidade e teste do hub "Agentes" | puro / servidor |
 | `/modules/<caminho>` | cada módulo de `src/` (ex.: `/modules/integrations/ia/ai/stream`), para importar um módulo específico ou simulá-lo nos testes do app | o do módulo |

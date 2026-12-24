@@ -1,0 +1,42 @@
+/**
+ * Catálogo de telemetria: as únicas operações que o app pode medir. Módulo puro, sem React, Mongoose nem a central
+ * de integrações. Nome, resultado e tipo de erro são fechados: nada digitado, nenhum id e nenhum caminho viram dado.
+ */
+export declare const TELEMETRY_SIDES: readonly ["browser", "server"];
+export type TelemetrySide = (typeof TELEMETRY_SIDES)[number];
+export declare const TELEMETRY_OUTCOMES: readonly ["ok", "error", "cancelled"];
+export type TelemetryOutcome = (typeof TELEMETRY_OUTCOMES)[number];
+export declare const TELEMETRY_ERROR_TYPES: readonly ["validation", "unauthorized", "not_found", "conflict", "rate_limited", "timeout", "network", "server", "unknown"];
+export type TelemetryErrorType = (typeof TELEMETRY_ERROR_TYPES)[number];
+export declare const TELEMETRY_ENVIRONMENTS: readonly ["production", "preview", "development"];
+export type TelemetryEnvironment = (typeof TELEMETRY_ENVIRONMENTS)[number];
+/** Limites superiores (segundos) das faixas do histograma, comuns ao Prometheus e aos resumos por hora. */
+export declare const TELEMETRY_BUCKETS: readonly [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
+/** Histograma comum das operações do catálogo (a contagem dele dá o total). */
+export declare const TELEMETRY_OPERATION_METRIC = "app_operation_duration_seconds";
+export interface TelemetryOperationDef {
+    /** Ex.: `tasks.list.filter` (minúsculas, segmentos separados por ponto). */
+    readonly name: string;
+    /** Área do produto (ex.: `tasks`). */
+    readonly feature: string;
+    readonly side: TelemetrySide;
+    /** Nome exibido nos diagnósticos. */
+    readonly label: string;
+    readonly description?: string;
+    /** Evento de produto (ex.: Umami) emitido quando a operação termina com `ok`, na mesma amostra. */
+    readonly event?: string;
+}
+export interface TelemetryCatalog<Name extends string = string> {
+    readonly operations: readonly TelemetryOperationDef[];
+    readonly names: readonly Name[];
+    get(name: string): TelemetryOperationDef | undefined;
+}
+/** Valida e congela o catálogo. Nome fora do formato ou repetido falha na carga do app, não em produção. */
+export declare function defineTelemetryCatalog<const Ops extends readonly TelemetryOperationDef[]>(operations: Ops): TelemetryCatalog<Ops[number]["name"]>;
+/**
+ * Percentil estimado pelas faixas (não cumulativas, a última é a sem limite): devolve o limite superior da faixa, em
+ * segundos. `null` sem medições; `Infinity` acima da última faixa.
+ */
+export declare function bucketQuantile(buckets: readonly number[], quantile: number): number | null;
+/** Índice da faixa de uma duração (o último índice é "acima de todas"). */
+export declare function bucketIndex(seconds: number): number;

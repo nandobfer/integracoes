@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.30.0
+
+- **Módulo Telemetria (OPE-275):** SDK de medição de uso, erros e tempo, independente da central (`docs/telemetria.md`).
+  - `/telemetria` (catálogo fechado, contrato do lote, categorias de erro e limites), `/telemetria/browser` e
+    `/telemetria/react` (fila, amostragem, novas tentativas, pausa e perdas) e `/telemetria/server` (medição, ingestão
+    validada, texto do Prometheus, endpoint privado e resumos por hora).
+  - Adaptador opcional `/telemetria/integration` (+ `/server`): interruptor por ambiente, amostragem e leitura do
+    Prometheus e do Umami, por chave de API (Umami 3.4.0 ou mais recente) ou usuário e senha.
+
 ## 0.29.4
 
 - **Command Code, sessão obrigatória:** toda geração (Chat Completions, Responses e Messages) e o teste de chave enviam

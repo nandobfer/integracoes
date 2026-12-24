@@ -17,6 +17,9 @@
         "paths": {
             "@nandobfer/integracoes": ["./src/index.ts"],
             "@nandobfer/integracoes/modules/*": ["./src/*"],
+            "@nandobfer/integracoes/telemetria": ["./src/integrations/telemetria/index.ts"],
+            "@nandobfer/integracoes/telemetria/integration": ["./src/integrations/telemetria/integration/index.ts"],
+            "@nandobfer/integracoes/telemetria/*": ["./src/integrations/telemetria/*"],
             "@nandobfer/integracoes/server": ["./src/server/index.ts"],
             "@nandobfer/integracoes/mongoose": ["./src/mongoose/index.ts"],
             "@nandobfer/integracoes/react": ["./src/react/index.ts"],

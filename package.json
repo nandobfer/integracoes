@@ -1,6 +1,6 @@
 {
     "name": "@nandobfer/integracoes",
-    "version": "0.29.4",
+    "version": "0.30.0",
     "description": "Central de integrações para apps Next.js: contrato de adaptador, configuração com segredos cifrados, teste de conexão, debug em tempo real, auditoria, agendador e as integrações comuns (Pusher, SMTP, Storage S3, Gotenberg, GitHub, Crons, API interna e Inteligência Artificial).",
     "license": "MIT",
     "repository": "github:nandobfer/integracoes",
@@ -338,6 +338,36 @@
             "types": "./dist/integrations/engramind/react.d.ts",
             "import": "./dist/integrations/engramind/react.js",
             "default": "./dist/integrations/engramind/react.js"
+        },
+        "./telemetria": {
+            "types": "./dist/integrations/telemetria/index.d.ts",
+            "import": "./dist/integrations/telemetria/index.js",
+            "default": "./dist/integrations/telemetria/index.js"
+        },
+        "./telemetria/browser": {
+            "types": "./dist/integrations/telemetria/browser.d.ts",
+            "import": "./dist/integrations/telemetria/browser.js",
+            "default": "./dist/integrations/telemetria/browser.js"
+        },
+        "./telemetria/react": {
+            "types": "./dist/integrations/telemetria/react.d.ts",
+            "import": "./dist/integrations/telemetria/react.js",
+            "default": "./dist/integrations/telemetria/react.js"
+        },
+        "./telemetria/server": {
+            "types": "./dist/integrations/telemetria/server.d.ts",
+            "import": "./dist/integrations/telemetria/server.js",
+            "default": "./dist/integrations/telemetria/server.js"
+        },
+        "./telemetria/integration": {
+            "types": "./dist/integrations/telemetria/integration/index.d.ts",
+            "import": "./dist/integrations/telemetria/integration/index.js",
+            "default": "./dist/integrations/telemetria/integration/index.js"
+        },
+        "./telemetria/integration/server": {
+            "types": "./dist/integrations/telemetria/integration/server.d.ts",
+            "import": "./dist/integrations/telemetria/integration/server.js",
+            "default": "./dist/integrations/telemetria/integration/server.js"
         }
     },
     "files": [

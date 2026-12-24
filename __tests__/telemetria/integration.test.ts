@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/** Adaptador da central: configuração por ambiente e leitores do Prometheus e do Umami com o `fetch` simulado. */
+
+const mocks = vi.hoisted(() => ({ values: {} as Record<string, unknown> }))
+vi.mock('@nandobfer/integracoes/modules/server/config', () => ({ getIntegration: vi.fn(async () => ({ values: mocks.values })) }))
+
+import { telemetriaIntegration, telemetrySettingsOf } from '@nandobfer/integracoes/telemetria/integration'
+import { prometheusReader, telemetriaServer, testTelemetria, umamiReader } from '@nandobfer/integracoes/telemetria/integration/server'
+
+type Route = (url: URL, init: RequestInit) => unknown
+let routes: Record<string, Route>
+const calls: { path: string; auth: string | null }[] = []
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+beforeEach(() => {
+  routes = {}
+  calls.length = 0
+  mocks.values = {}
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
+    const url = new URL(input)
+    calls.push({ path: url.pathname, auth: new Headers(init.headers).get('authorization') })
+    const route = routes[url.pathname]
+    if (!route) return json({}, 404)
+    const result = route(url, init)
+    return result instanceof Response ? result : json(result)
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const site = { id: 's1', name: 'Opex', domain: 'opex.test' }
+const sitesRoutes = () => {
+  routes['/api/me/websites'] = () => ({ data: [site] })
+  routes['/api/me/teams'] = () => ({ data: [] })
+}
+
+describe('definição e configuração', () => {
+  it('só produção nasce ligada; amostragem em porcentagem; segredos fora dos campos públicos', () => {
+    const definition = telemetriaIntegration()
+    expect(definition).toMatchObject({ id: 'telemetria', source: 'library' })
+    expect(definition.secretFields.map((field) => field.key)).toEqual(['umamiPassword', 'umamiApiKey'])
+    expect([...definition.publicFields, ...definition.secretFields].every((field) => !field.env)).toBe(true)
+    expect(telemetrySettingsOf({}, 'production')).toEqual({ enabled: true, sampleRate: 1 })
+    expect(telemetrySettingsOf({}, 'preview').enabled).toBe(false)
+    expect(telemetrySettingsOf({ productionEnabled: false, previewEnabled: true, samplePercent: 25 }, 'production').enabled).toBe(false)
+    expect(telemetrySettingsOf({ previewEnabled: true, samplePercent: 25 }, 'preview')).toEqual({ enabled: true, sampleRate: 0.25 })
+    expect(telemetriaServer()).toMatchObject({ id: 'telemetria', tester: testTelemetria })
+  })
+})
+
+describe('Prometheus', () => {
+  it('lê alvos, indicador e operações com consultas fixas', async () => {
+    const queries: string[] = []
+    routes['/api/v1/targets'] = () => ({ status: 'success', data: { activeTargets: [
+      { labels: { project: 'opex', environment: 'production', instance: 'opex:9464' }, health: 'up', lastScrape: '2026-12-23T10:00:00.123456789Z' },
+      { labels: { project: 'fomia', instance: 'fomia:9464' }, health: 'down', lastScrape: '0001-01-01T00:00:00Z' },
+      { labels: { job: 'prometheus' }, health: 'up' },
+    ] } })
+    routes['/api/v1/query'] = (url) => {
+      const query = url.searchParams.get('query')!
+      queries.push(query)
+      return { status: 'success', data: { resultType: 'vector', result: query.startsWith('max') ? [{ metric: {}, value: [1, '0'] }] : [{ metric: { operation: 'tasks.list.read', outcome: 'ok' }, value: [1, '12.4'] }] } }
+    }
+    const reader = prometheusReader('http://prometheus:9090/')
+    expect(await reader.targets()).toEqual([
+      { project: 'opex', environment: 'production', instance: 'opex:9464', up: true, lastScrapeAt: '2026-12-23T10:00:00.123Z' },
+      { project: 'fomia', environment: null, instance: 'fomia:9464', up: false, lastScrapeAt: null },
+    ])
+    expect(await reader.collectionEnabled('opex')).toBe(false)
+    expect(await reader.operations('opex', 24)).toEqual([{ operation: 'tasks.list.read', outcome: 'ok', count: 12.4 }])
+    expect(queries[1]).toBe('sum by (operation, outcome) (increase(app_operation_duration_seconds_count{project="opex"}[24h]))')
+    await expect(reader.operations('opex"} or up{', 1)).rejects.toMatchObject({ kind: 'unconfigured' })
+  })
+
+  it('separa falta de endereço, recusa e falha de transporte', async () => {
+    await expect(prometheusReader('').targets()).rejects.toMatchObject({ kind: 'unconfigured' })
+    routes['/api/v1/targets'] = () => json({}, 403)
+    await expect(prometheusReader('http://p').targets()).rejects.toMatchObject({ kind: 'denied' })
+    routes['/api/v1/targets'] = () => new Response('<html>', { status: 200 })
+    await expect(prometheusReader('http://p').targets()).rejects.toMatchObject({ kind: 'transport' })
+    vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('getaddrinfo ENOTFOUND interno')))
+    await expect(prometheusReader('http://p').targets()).rejects.toMatchObject({ kind: 'transport', message: expect.not.stringContaining('interno') })
+  })
+})
+
+describe('Umami', () => {
+  it('a chave de API vale no lugar da senha e não abre sessão', async () => {
+    sitesRoutes()
+    await umamiReader({ url: 'https://u', apiKey: 'umami_x', username: 'a', password: 'b' }).websites()
+    expect(calls.every((call) => call.auth === 'Bearer umami_x')).toBe(true)
+    expect(calls.map((call) => call.path)).not.toContain('/api/auth/login')
+  })
+
+  it('chave recusada cita a versão mínima e não cai para a senha', async () => {
+    routes['/api/me/websites'] = () => json({}, 401)
+    await expect(umamiReader({ url: 'https://u', apiKey: 'umami_x', username: 'a', password: 'b' }).websites()).rejects.toMatchObject({ kind: 'denied', message: expect.stringContaining('3.4.0') })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('com senha, entra uma vez, reaproveita a sessão e entra de novo quando ela expira', async () => {
+    sitesRoutes()
+    let logins = 0
+    routes['/api/auth/login'] = () => ({ token: `t${++logins}` })
+    const access = { url: 'https://sessao', username: 'leitor', password: 'segredo' }
+    await umamiReader(access).websites()
+    expect(logins).toBe(1)
+    routes['/api/me/websites'] = (_url, init) => (new Headers(init.headers).get('authorization') === 'Bearer t2' ? { data: [site] } : json({}, 401))
+    expect(await umamiReader(access).websites()).toEqual([site])
+    expect(logins).toBe(2)
+  })
+
+  it('senha errada e verificação em duas etapas são acesso negado com orientação', async () => {
+    routes['/api/auth/login'] = () => json({}, 401)
+    const access = { url: 'https://duas-etapas', username: 'a', password: 'b' }
+    await expect(umamiReader(access).websites()).rejects.toMatchObject({ kind: 'denied', message: 'O Umami recusou o usuário ou a senha' })
+    routes['/api/auth/login'] = () => ({ requiresTwoFactor: true, partialToken: 'x' })
+    await expect(umamiReader(access).websites()).rejects.toMatchObject({ kind: 'denied', message: expect.stringContaining('chave de API') })
+    await expect(umamiReader({ url: 'https://u' }).websites()).rejects.toMatchObject({ kind: 'unconfigured' })
+  })
+
+  it('junta os sites das equipes e lê páginas e eventos nas duas formas de resposta', async () => {
+    routes['/api/me/websites'] = () => ({ data: [] })
+    routes['/api/me/teams'] = () => ({ data: [{ id: 'e1' }] })
+    routes['/api/teams/e1/websites'] = () => ({ data: [site] })
+    routes['/api/websites/s1/stats'] = () => ({ pageviews: 7 })
+    routes['/api/websites/s1/metrics'] = (url) => (url.searchParams.get('type') === 'event' ? [{ x: 'task_filter_apply', y: 3 }, { x: null, y: 1 }] : [])
+    const reader = umamiReader({ url: 'https://u', apiKey: 'umami_x' })
+    expect(await reader.websites()).toEqual([site])
+    expect(await reader.pageviews('s1', 1, 2)).toBe(7)
+    routes['/api/websites/s1/stats'] = () => ({ pageviews: { value: 9 } })
+    expect(await reader.pageviews('s1', 1, 2)).toBe(9)
+    expect(await reader.events('s1', 1, 2)).toEqual([{ name: 'task_filter_apply', count: 3 }])
+  })
+})
+
+describe('teste de conexão', () => {
+  const context = () => ({ id: 'telemetria', emit: vi.fn(), signal: new AbortController().signal })
+
+  it('passa com as duas fontes, avisa sem credencial do Umami e falha com recusa, sem expor segredo', async () => {
+    sitesRoutes()
+    routes['/api/v1/targets'] = () => ({ status: 'success', data: { activeTargets: [] } })
+    mocks.values = { prometheusUrl: 'http://p', umamiUrl: 'https://u', umamiApiKey: 'umami_segredo' }
+    await expect(testTelemetria(context())).resolves.toBe('Prometheus e Umami acessíveis')
+    mocks.values = { prometheusUrl: 'http://p', umamiUrl: 'https://u' }
+    await expect(testTelemetria(context())).resolves.toMatchObject({ status: 'warn' })
+    routes['/api/me/websites'] = () => json({}, 401)
+    mocks.values = { prometheusUrl: 'http://p', umamiUrl: 'https://u', umamiApiKey: 'umami_segredo' }
+    const ctx = context()
+    await expect(testTelemetria(ctx)).rejects.toThrow('recusou a chave')
+    expect(JSON.stringify(ctx.emit.mock.calls)).not.toContain('umami_segredo')
+  })
+})

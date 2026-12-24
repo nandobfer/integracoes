@@ -1,0 +1,233 @@
+import { TELEMETRY_BUCKETS, TELEMETRY_OPERATION_METRIC, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOutcome } from "./catalog"
+import { isTelemetryCancellation, telemetryErrorType, telemetryErrorTypeOfStatus } from "./errors"
+import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS, type TelemetryIngestReply, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol"
+import { telemetryBatchSchema } from "./schema"
+import { allowBatch, createIngestState, isSameOrigin, readLimitedBody, registerBatch, REJECTION_STATUS, type IngestState, type TelemetryRejection } from "./runtime/ingest"
+import { createMetricsState, incrementCounter, metricFamily, observeHistogram, renderMetricFamilies, type MetricLabels, type MetricsState } from "./runtime/registry"
+import { addRollup, addTransport, createRollupsState, drainRollups, hourOf, restoreRollups, type RollupsState, type TelemetryDrain } from "./runtime/rollups"
+
+/**
+ * Servidor da telemetria, sem banco e sem a central: mede operações do catálogo, valida os lotes do navegador, monta o
+ * texto do Prometheus e entrega os resumos por hora para o app gravar onde quiser (`drain`/`restore`).
+ */
+
+export { metricsRequestHandler, startMetricsEndpoint, type MetricsEndpointOptions } from "./runtime/endpoint"
+export { isSameOrigin, type TelemetryRejection } from "./runtime/ingest"
+export type { MetricLabels } from "./runtime/registry"
+export type { TelemetryDrain, TelemetryRollup, TelemetryTransport } from "./runtime/rollups"
+
+interface SharedState {
+    settings: TelemetrySettings
+    metrics: MetricsState
+    rollups: RollupsState
+    ingest: IngestState
+    lastBatchAt: number | null
+    lastSignalAt: number | null
+}
+
+export interface TelemetryServerOptions<Name extends string> extends Partial<TelemetrySettings> {
+    catalog: TelemetryCatalog<Name>
+    /**
+     * Identifica o estado no processo. O mesmo `key` em bundles diferentes (instrumentação e rotas do Next) soma nos
+     * mesmos contadores.
+     */
+    key?: string
+    /** Release deste processo, gravada nos resumos das operações do servidor. */
+    release?: Partial<TelemetryReleaseRef>
+    now?: () => number
+    random?: () => number
+}
+
+export interface TelemetryServerInteraction {
+    ok(): void
+    /** Status HTTP ou erro capturado; cancelamentos viram `cancelled`. */
+    error(error: unknown): void
+    cancel(): void
+}
+
+export interface TelemetryIngestOptions {
+    /** Identifica a sessão autorizada pelo app (nunca é gravada). `null` = sem acesso. */
+    session: string | null
+    /** Confere se a release informada existe; a desconhecida é gravada como nula. */
+    knownRelease?: (release: TelemetryReleaseRef) => boolean | Promise<boolean>
+    /** Padrão: exige a origem do próprio app. Troque só para clientes que não são navegador. */
+    allowOrigin?: (request: Request) => boolean
+}
+
+export type TelemetryIngestResult = { status: 200; reply: TelemetryIngestReply } | { status: number; rejection: TelemetryRejection }
+
+export interface TelemetryServer<Name extends string = string> {
+    start(operation: Name): TelemetryServerInteraction
+    /** Mede `run` e devolve o resultado (ou relança o erro) sem alteração. */
+    measure<T>(operation: Name, run: () => Promise<T>): Promise<T>
+    ingest(request: Request, options: TelemetryIngestOptions): Promise<TelemetryIngestResult>
+    /** Métricas próprias do app, no mesmo exportador. Labels com valores fechados. */
+    counter(name: string, help?: string): (labels: MetricLabels, amount?: number) => void
+    histogram(name: string, options?: { help?: string; limits?: readonly number[] }): (labels: MetricLabels, seconds: number) => void
+    /** Texto do Prometheus. Desligada, só `telemetry_collection_enabled 0`. */
+    render(extra?: () => readonly string[]): string
+    configure(settings: Partial<TelemetrySettings>): void
+    settings(): TelemetrySettings
+    drain(): TelemetryDrain
+    restore(drain: TelemetryDrain): void
+    status(): { lastBatchAt: number | null; lastSignalAt: number | null; series: number }
+}
+
+const NOOP: TelemetryServerInteraction = { ok: () => {}, error: () => {}, cancel: () => {} }
+
+export function createTelemetryServer<Name extends string>(options: TelemetryServerOptions<Name>): TelemetryServer<Name> {
+    const { catalog, now = Date.now, random = Math.random } = options
+    const release: TelemetryReleaseRef = { version: options.release?.version ?? null, buildId: options.release?.buildId ?? null }
+    const symbol = Symbol.for(`@nandobfer/integracoes/telemetria/${options.key ?? "default"}`)
+    const shared = globalThis as typeof globalThis & Record<symbol, SharedState | undefined>
+    const state = (shared[symbol] ??= {
+        settings: { enabled: options.enabled ?? false, sampleRate: normalizeSampleRate(options.sampleRate ?? 1) },
+        metrics: createMetricsState(),
+        rollups: createRollupsState(),
+        ingest: createIngestState(),
+        lastBatchAt: null,
+        lastSignalAt: null,
+    })
+    const schema = telemetryBatchSchema(catalog)
+
+    const operations = metricFamily(state.metrics, TELEMETRY_OPERATION_METRIC, { type: "histogram", help: "Duração das operações do catálogo, em segundos (medições amostradas)", limits: TELEMETRY_BUCKETS })
+    const lost = metricFamily(state.metrics, "telemetry_client_lost_total", { type: "counter", help: "Sinais perdidos no navegador, por motivo" })
+    const sendSeconds = metricFamily(state.metrics, "telemetry_client_send_seconds_total", { type: "counter", help: "Tempo gasto pelo navegador no envio dos lotes" })
+    const batches = metricFamily(state.metrics, "telemetry_batches_total", { type: "counter", help: "Lotes recebidos do navegador, por resultado" })
+
+    function add(name: string, outcome: TelemetryOutcome, errorType: TelemetryErrorType | null, durationMs: number, sampleRate: number, from: TelemetryReleaseRef) {
+        const operation = catalog.get(name)
+        if (!operation) return
+        const at = now()
+        state.lastSignalAt = at
+        observeHistogram(state.metrics, operations, { feature: operation.feature, operation: name, side: operation.side, outcome, error_type: errorType ?? "none" }, durationMs / 1000)
+        addRollup(state.rollups, at, { operation, outcome, errorType, durationMs, sampleRate, release: from })
+    }
+
+    function start(operation: Name): TelemetryServerInteraction {
+        const { enabled, sampleRate } = state.settings
+        if (!enabled || sampleRate <= 0 || random() >= sampleRate) return NOOP
+        const startedAt = performance.now()
+        let done = false
+        const end = (outcome: TelemetryOutcome, errorType: TelemetryErrorType | null = null) => {
+            if (done || !state.settings.enabled) return
+            done = true
+            try {
+                add(operation, outcome, errorType, clampDuration(performance.now() - startedAt), sampleRate, release)
+            } catch {
+                // A coleta nunca interrompe a operação medida.
+            }
+        }
+        return {
+            ok: () => end("ok"),
+            error: (error) => {
+                if (isTelemetryCancellation(error)) return end("cancelled")
+                end("error", typeof error === "number" ? telemetryErrorTypeOfStatus(error) : serverErrorType(error))
+            },
+            cancel: () => end("cancelled"),
+        }
+    }
+
+    function reject(rejection: TelemetryRejection): TelemetryIngestResult {
+        incrementCounter(state.metrics, batches, { result: rejection })
+        addTransport(state.rollups, hourOf(now()), { rejected: 1 })
+        return { status: REJECTION_STATUS[rejection], rejection }
+    }
+
+    const replyWith = (accepted: number): TelemetryIngestResult => ({ status: 200, reply: { ...state.settings, accepted } })
+
+    return {
+        start,
+        async measure(operation, run) {
+            const interaction = start(operation)
+            try {
+                const result = await run()
+                interaction.ok()
+                return result
+            } catch (error) {
+                interaction.error(error)
+                throw error
+            }
+        },
+        async ingest(request, { session, knownRelease, allowOrigin = isSameOrigin }) {
+            if (!session) return reject("unauthorized")
+            if (!allowOrigin(request)) return reject("origin")
+            // A resposta avisa o navegador que a coleta foi desligada; ele para de enviar.
+            if (!state.settings.enabled) return replyWith(0)
+            if (!allowBatch(state.ingest, session, now())) return reject("rate")
+            if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return reject("type")
+            const body = await readLimitedBody(request)
+            if (body === null) return reject("size")
+            let raw: unknown
+            try {
+                raw = JSON.parse(body)
+            } catch {
+                return reject("schema")
+            }
+            const parsed = schema.safeParse(raw)
+            if (!parsed.success) return reject("schema")
+            const batch = parsed.data
+            const known = (batch.release.version !== null || batch.release.buildId !== null) && (!knownRelease || (await knownRelease(batch.release)))
+            if (!registerBatch(state.ingest, batch.id)) return replyWith(0)
+            const from = known ? batch.release : { version: null, buildId: null }
+            state.lastBatchAt = now()
+            incrementCounter(state.metrics, batches, { result: "accepted" })
+            incrementCounter(state.metrics, lost, { reason: "queue_full" }, batch.loss.dropped)
+            incrementCounter(state.metrics, lost, { reason: "send_failed" }, batch.loss.failed)
+            incrementCounter(state.metrics, sendSeconds, {}, batch.loss.sendMs / 1000)
+            addTransport(state.rollups, hourOf(now()), { batches: 1, ...batch.loss })
+            for (const signal of batch.signals) add(signal.operation, signal.outcome, signal.errorType ?? null, signal.durationMs, signal.sampleRate, from)
+            return replyWith(batch.signals.length)
+        },
+        counter(name, help) {
+            const family = metricFamily(state.metrics, name, { type: "counter", help })
+            return (labels, amount) => {
+                if (state.settings.enabled) incrementCounter(state.metrics, family, labels, amount)
+            }
+        },
+        histogram(name, { help, limits = TELEMETRY_BUCKETS } = {}) {
+            const family = metricFamily(state.metrics, name, { type: "histogram", help, limits })
+            return (labels, seconds) => {
+                if (state.settings.enabled) observeHistogram(state.metrics, family, labels, seconds)
+            }
+        },
+        render(extra) {
+            const enabled = ["# HELP telemetry_collection_enabled Coleta ligada (1) ou desligada (0) na aplicação", "# TYPE telemetry_collection_enabled gauge", `telemetry_collection_enabled ${state.settings.enabled ? 1 : 0}`]
+            if (!state.settings.enabled) return [...enabled, ""].join("\n")
+            const own = ["# TYPE telemetry_sample_ratio gauge", `telemetry_sample_ratio ${state.settings.sampleRate}`, "# TYPE telemetry_series_limited_total counter", `telemetry_series_limited_total ${state.metrics.limited}`]
+            return [...enabled, ...own, ...renderMetricFamilies(state.metrics), ...(extra?.() ?? []), ""].join("\n")
+        },
+        configure(next) {
+            state.settings = {
+                enabled: next.enabled ?? state.settings.enabled,
+                sampleRate: next.sampleRate === undefined ? state.settings.sampleRate : normalizeSampleRate(next.sampleRate),
+            }
+        },
+        settings: () => state.settings,
+        drain: () => drainRollups(state.rollups),
+        restore: (drain) => restoreRollups(state.rollups, drain),
+        status: () => ({ lastBatchAt: state.lastBatchAt, lastSignalAt: state.lastSignalAt, series: state.metrics.seriesCount }),
+    }
+}
+
+/** No servidor, um erro sem status nem código de rede é falha interna. */
+function serverErrorType(error: unknown): TelemetryErrorType {
+    const type = telemetryErrorType(error)
+    return type === "unknown" ? "server" : type
+}
+
+/** Métricas básicas do processo Node, para o `extra` de `render`. */
+export function processMetrics(): string[] {
+    const memory = process.memoryUsage()
+    const cpu = process.cpuUsage()
+    return [
+        "# TYPE process_cpu_seconds_total counter",
+        `process_cpu_seconds_total ${(cpu.user + cpu.system) / 1e6}`,
+        "# TYPE process_resident_memory_bytes gauge",
+        `process_resident_memory_bytes ${memory.rss}`,
+        "# TYPE nodejs_heap_size_used_bytes gauge",
+        `nodejs_heap_size_used_bytes ${memory.heapUsed}`,
+    ]
+}
+
+export const TELEMETRY_FLUSH_MS = TELEMETRY_SERVER_LIMITS.flushMs

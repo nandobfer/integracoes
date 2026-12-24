@@ -106,8 +106,8 @@ export function createTelemetryClient(options) {
                 guard(() => listener(definition.event, operation));
         }
     }
-    function abandon(batch) {
-        loss.failed += batch.signals.length;
+    function abandon(batch, reason) {
+        loss[reason] += batch.signals.length;
         pending = null;
         attempts = 0;
     }
@@ -126,6 +126,7 @@ export function createTelemetryClient(options) {
         const timeout = setTimeout(() => abort.abort(), LIMITS.timeoutMs);
         sending = true;
         let delivery = "retry";
+        let refused = false;
         let reply = null;
         try {
             const response = await (options.fetch ?? fetch)(options.endpoint, {
@@ -137,6 +138,7 @@ export function createTelemetryClient(options) {
                 signal: abort.signal,
             });
             delivery = deliveryOf(response.status);
+            refused = response.status >= 400 && response.status < 500;
             if (delivery === "accepted")
                 reply = (await response.json().catch(() => null));
         }
@@ -155,22 +157,23 @@ export function createTelemetryClient(options) {
         }
         if (delivery === "accepted") {
             // Só o que este lote informou sai da conta; o que se perdeu durante o envio fica para o próximo.
-            loss = { dropped: loss.dropped - batch.loss.dropped, failed: loss.failed - batch.loss.failed, sends: loss.sends - batch.loss.sends, sendMs: loss.sendMs - batch.loss.sendMs };
+            loss = { dropped: loss.dropped - batch.loss.dropped, failed: loss.failed - batch.loss.failed, refused: loss.refused - batch.loss.refused, sends: loss.sends - batch.loss.sends, sendMs: loss.sendMs - batch.loss.sendMs };
             pending = null;
             attempts = 0;
         }
         loss.sends++;
         loss.sendMs = Math.round(loss.sendMs + (now() - startedAt));
+        const reason = refused ? "refused" : "failed";
         if (delivery === "refused")
-            abandon(batch);
+            abandon(batch, reason);
         if (delivery === "blocked") {
-            abandon(batch);
+            abandon(batch, reason);
             resumeAt = now() + LIMITS.pauseMs;
         }
         if (delivery === "retry") {
             attempts++;
             if (attempts >= LIMITS.attempts) {
-                abandon(batch);
+                abandon(batch, reason);
                 resumeAt = now() + LIMITS.pauseMs;
             }
             else {

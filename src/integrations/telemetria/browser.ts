@@ -169,8 +169,8 @@ export function createTelemetryClient<Name extends string>(options: TelemetryCli
         }
     }
 
-    function abandon(batch: TelemetryBatch) {
-        loss.failed += batch.signals.length
+    function abandon(batch: TelemetryBatch, reason: "failed" | "refused") {
+        loss[reason] += batch.signals.length
         pending = null
         attempts = 0
     }
@@ -188,6 +188,7 @@ export function createTelemetryClient<Name extends string>(options: TelemetryCli
         const timeout = setTimeout(() => abort.abort(), LIMITS.timeoutMs)
         sending = true
         let delivery: Delivery = "retry"
+        let refused = false
         let reply: Partial<TelemetryIngestReply> | null = null
         try {
             const response = await (options.fetch ?? fetch)(options.endpoint, {
@@ -199,6 +200,7 @@ export function createTelemetryClient<Name extends string>(options: TelemetryCli
                 signal: abort.signal,
             })
             delivery = deliveryOf(response.status)
+            refused = response.status >= 400 && response.status < 500
             if (delivery === "accepted") reply = (await response.json().catch(() => null)) as Partial<TelemetryIngestReply> | null
         } catch {
             delivery = "retry"
@@ -214,22 +216,23 @@ export function createTelemetryClient<Name extends string>(options: TelemetryCli
 
         if (delivery === "accepted") {
             // Só o que este lote informou sai da conta; o que se perdeu durante o envio fica para o próximo.
-            loss = { dropped: loss.dropped - batch.loss.dropped, failed: loss.failed - batch.loss.failed, sends: loss.sends - batch.loss.sends, sendMs: loss.sendMs - batch.loss.sendMs }
+            loss = { dropped: loss.dropped - batch.loss.dropped, failed: loss.failed - batch.loss.failed, refused: loss.refused - batch.loss.refused, sends: loss.sends - batch.loss.sends, sendMs: loss.sendMs - batch.loss.sendMs }
             pending = null
             attempts = 0
         }
         loss.sends++
         loss.sendMs = Math.round(loss.sendMs + (now() - startedAt))
 
-        if (delivery === "refused") abandon(batch)
+        const reason = refused ? "refused" : "failed"
+        if (delivery === "refused") abandon(batch, reason)
         if (delivery === "blocked") {
-            abandon(batch)
+            abandon(batch, reason)
             resumeAt = now() + LIMITS.pauseMs
         }
         if (delivery === "retry") {
             attempts++
             if (attempts >= LIMITS.attempts) {
-                abandon(batch)
+                abandon(batch, reason)
                 resumeAt = now() + LIMITS.pauseMs
             } else {
                 schedule(LIMITS.retryMs[attempts - 1])

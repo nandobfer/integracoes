@@ -26,6 +26,9 @@ export declare const TELEMETRY_SERVER_LIMITS: {
 };
 /** Maior duração aceita (10 min): acima disso, vale o teto. */
 export declare const TELEMETRY_MAX_DURATION_MS = 600000;
+/** Motivos fixos de recusa de um lote: sessão, origem, frequência, formato, tamanho e conteúdo. */
+export declare const TELEMETRY_REJECTIONS: readonly ["unauthorized", "origin", "rate", "type", "size", "schema"];
+export type TelemetryRejection = (typeof TELEMETRY_REJECTIONS)[number];
 export interface TelemetryReleaseRef {
     version: string | null;
     buildId: string | null;
@@ -43,8 +46,10 @@ export interface TelemetrySignal {
 export interface TelemetryLoss {
     /** Sinais descartados por fila cheia. */
     dropped: number;
-    /** Sinais abandonados por falha ou recusa do envio. */
+    /** Sinais abandonados por falha de transporte: rede, prazo ou erro 5xx. */
     failed: number;
+    /** Sinais abandonados porque o backend recusou o envio (4xx). */
+    refused: number;
     /** Envios feitos e tempo gasto neles. */
     sends: number;
     sendMs: number;

@@ -1,9 +1,6 @@
-import { TELEMETRY_SERVER_LIMITS as LIMITS } from "../protocol"
+import { TELEMETRY_SERVER_LIMITS as LIMITS, type TelemetryRejection } from "../protocol"
 
 /** Barreiras do lote antes da validação do conteúdo. */
-
-export const TELEMETRY_REJECTIONS = ["unauthorized", "origin", "rate", "type", "size", "schema"] as const
-export type TelemetryRejection = (typeof TELEMETRY_REJECTIONS)[number]
 
 export const REJECTION_STATUS: Record<TelemetryRejection, number> = { unauthorized: 401, origin: 403, rate: 429, type: 415, size: 413, schema: 400 }
 

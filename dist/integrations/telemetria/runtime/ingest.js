@@ -1,6 +1,5 @@
 import { TELEMETRY_SERVER_LIMITS as LIMITS } from "../protocol.js";
 /** Barreiras do lote antes da validação do conteúdo. */
-export const TELEMETRY_REJECTIONS = ["unauthorized", "origin", "rate", "type", "size", "schema"];
 export const REJECTION_STATUS = { unauthorized: 401, origin: 403, rate: 429, type: 415, size: 413, schema: 400 };
 /** Origem igual à do app. O navegador sempre envia `Origin` em POST; sem ele, o lote não veio de uma página. */
 export function isSameOrigin(request) {

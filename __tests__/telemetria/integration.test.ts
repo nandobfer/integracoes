@@ -49,8 +49,11 @@ describe('definição e configuração', () => {
 })
 
 describe('Prometheus', () => {
+  const production = { project: 'opex', environment: 'production' } as const
+
   it('lê alvos, indicador e operações com consultas fixas', async () => {
     const queries: string[] = []
+    const times: (string | null)[] = []
     routes['/api/v1/targets'] = () => ({ status: 'success', data: { activeTargets: [
       { labels: { project: 'opex', environment: 'production', instance: 'opex:9464' }, health: 'up', lastScrape: '2026-12-23T10:00:00.123456789Z' },
       { labels: { project: 'fomia', instance: 'fomia:9464' }, health: 'down', lastScrape: '0001-01-01T00:00:00Z' },
@@ -59,6 +62,7 @@ describe('Prometheus', () => {
     routes['/api/v1/query'] = (url) => {
       const query = url.searchParams.get('query')!
       queries.push(query)
+      times.push(url.searchParams.get('time'))
       return { status: 'success', data: { resultType: 'vector', result: query.startsWith('max') ? [{ metric: {}, value: [1, '0'] }] : [{ metric: { operation: 'tasks.list.read', outcome: 'ok' }, value: [1, '12.4'] }] } }
     }
     const reader = prometheusReader('http://prometheus:9090/')
@@ -66,10 +70,34 @@ describe('Prometheus', () => {
       { project: 'opex', environment: 'production', instance: 'opex:9464', up: true, lastScrapeAt: '2026-12-23T10:00:00.123Z' },
       { project: 'fomia', environment: null, instance: 'fomia:9464', up: false, lastScrapeAt: null },
     ])
-    expect(await reader.collectionEnabled('opex')).toBe(false)
-    expect(await reader.operations('opex', 24)).toEqual([{ operation: 'tasks.list.read', outcome: 'ok', count: 12.4 }])
-    expect(queries[1]).toBe('sum by (operation, outcome) (increase(app_operation_duration_seconds_count{project="opex"}[24h]))')
-    await expect(reader.operations('opex"} or up{', 1)).rejects.toMatchObject({ kind: 'unconfigured' })
+    expect(await reader.collectionEnabled(production)).toBe(false)
+    expect(await reader.operations(production, { startAt: 0, endAt: 86_400_000 })).toEqual([{ operation: 'tasks.list.read', outcome: 'ok', count: 12.4 }])
+    expect(queries[1]).toBe('sum by (operation, outcome) (increase(app_operation_duration_seconds_count{project="opex",environment="production"}[86400s]))')
+    expect(times).toEqual([null, '86400'])
+    await expect(reader.operations({ ...production, project: 'opex"} or up{' }, { startAt: 0, endAt: 1 })).rejects.toMatchObject({ kind: 'unconfigured' })
+    await expect(reader.collectionEnabled({ ...production, environment: 'x"} or up{' as 'production' })).rejects.toMatchObject({ kind: 'unconfigured' })
+  })
+
+  it('dois alvos do mesmo projeto: cada ambiente tem os próprios números e interruptor', async () => {
+    const series = [
+      { environment: 'production', enabled: '0', count: '3' },
+      { environment: 'preview', enabled: '1', count: '40' },
+    ]
+    // Aplica os filtros de label da consulta, como o Prometheus.
+    routes['/api/v1/query'] = (url) => {
+      const query = url.searchParams.get('query')!
+      const environment = /environment="(\w+)"/.exec(query)?.[1]
+      const found = series.filter((item) => !environment || item.environment === environment)
+      const value = (key: 'enabled' | 'count') => found.map((item) => Number(item[key]))
+      const total = query.startsWith('max') ? Math.max(...value('enabled')) : value('count').reduce((sum, item) => sum + item, 0)
+      return { status: 'success', data: { resultType: 'vector', result: [{ metric: { operation: 'tasks.list.read', outcome: 'ok' }, value: [1, String(total)] }] } }
+    }
+    const reader = prometheusReader('http://prometheus:9090')
+    const range = { startAt: 0, endAt: 3_600_000 }
+    expect(await reader.collectionEnabled(production)).toBe(false)
+    expect(await reader.operations(production, range)).toEqual([expect.objectContaining({ count: 3 })])
+    expect(await reader.collectionEnabled({ ...production, environment: 'preview' })).toBe(true)
+    expect(await reader.operations({ ...production, environment: 'preview' }, range)).toEqual([expect.objectContaining({ count: 40 })])
   })
 
   it('separa falta de endereço, recusa e falha de transporte', async () => {

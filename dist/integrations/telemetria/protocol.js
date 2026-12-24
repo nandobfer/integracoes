@@ -25,7 +25,9 @@ export const TELEMETRY_SERVER_LIMITS = {
 };
 /** Maior duração aceita (10 min): acima disso, vale o teto. */
 export const TELEMETRY_MAX_DURATION_MS = 600_000;
-export const emptyTelemetryLoss = () => ({ dropped: 0, failed: 0, sends: 0, sendMs: 0 });
+/** Motivos fixos de recusa de um lote: sessão, origem, frequência, formato, tamanho e conteúdo. */
+export const TELEMETRY_REJECTIONS = ["unauthorized", "origin", "rate", "type", "size", "schema"];
+export const emptyTelemetryLoss = () => ({ dropped: 0, failed: 0, refused: 0, sends: 0, sendMs: 0 });
 export function normalizeSampleRate(value) {
     const rate = Number(value);
     return Number.isFinite(rate) ? Math.round(Math.min(1, Math.max(0, rate)) * 100) / 100 : 1;

@@ -68,7 +68,7 @@ export function createTelemetryServer(options) {
     }
     function reject(rejection) {
         incrementCounter(state.metrics, batches, { result: rejection });
-        addTransport(state.rollups, hourOf(now()), { rejected: 1 });
+        addTransport(state.rollups, hourOf(now()), { rejected: 1, rejectedBy: { [rejection]: 1 } });
         return { status: REJECTION_STATUS[rejection], rejection };
     }
     const replyWith = (accepted) => ({ status: 200, reply: { ...state.settings, accepted } });
@@ -120,6 +120,7 @@ export function createTelemetryServer(options) {
             incrementCounter(state.metrics, batches, { result: "accepted" });
             incrementCounter(state.metrics, lost, { reason: "queue_full" }, batch.loss.dropped);
             incrementCounter(state.metrics, lost, { reason: "send_failed" }, batch.loss.failed);
+            incrementCounter(state.metrics, lost, { reason: "send_refused" }, batch.loss.refused);
             incrementCounter(state.metrics, sendSeconds, {}, batch.loss.sendMs / 1000);
             addTransport(state.rollups, hourOf(now()), { batches: 1, ...batch.loss });
             for (const signal of batch.signals)

@@ -1,5 +1,5 @@
 import { type TelemetryErrorType, type TelemetryOperationDef, type TelemetryOutcome, type TelemetrySide } from "../catalog";
-import { type TelemetryReleaseRef } from "../protocol";
+import { type TelemetryRejection, type TelemetryReleaseRef } from "../protocol";
 export interface TelemetryRollup {
     /** Início da hora (epoch em ms). */
     hour: number;
@@ -22,10 +22,13 @@ export interface TelemetryTransport {
     batches: number;
     dropped: number;
     failed: number;
+    refused: number;
     sends: number;
     sendMs: number;
     /** Lotes recusados na validação. */
     rejected: number;
+    /** Os mesmos lotes, por motivo. */
+    rejectedBy: Partial<Record<TelemetryRejection, number>>;
     /** Medições sem espaço por causa do limite de séries. */
     limited: number;
 }

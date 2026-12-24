@@ -26,7 +26,7 @@ export function telemetryBatchSchema(catalog) {
         v: z.literal(TELEMETRY_PROTOCOL_VERSION),
         id: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
         release: z.strictObject({ version: releasePart, buildId: releasePart }),
-        loss: z.strictObject({ dropped: counter, failed: counter, sends: counter, sendMs: z.number().min(0).max(3_600_000) }),
+        loss: z.strictObject({ dropped: counter, failed: counter, refused: counter.default(0), sends: counter, sendMs: z.number().min(0).max(3_600_000) }),
         signals: z.array(signal).min(1).max(TELEMETRY_CLIENT_LIMITS.batch),
     });
 }

@@ -1,5 +1,5 @@
 import { bucketIndex, TELEMETRY_BUCKETS, type TelemetryErrorType, type TelemetryOperationDef, type TelemetryOutcome, type TelemetrySide } from "../catalog"
-import { TELEMETRY_SERVER_LIMITS, type TelemetryReleaseRef } from "../protocol"
+import { TELEMETRY_REJECTIONS, TELEMETRY_SERVER_LIMITS, type TelemetryRejection, type TelemetryReleaseRef } from "../protocol"
 
 /** Resumos por hora esperando gravação. A chave é sempre fechada: operação, resultado, erro e release conhecida. */
 
@@ -28,10 +28,13 @@ export interface TelemetryTransport {
     batches: number
     dropped: number
     failed: number
+    refused: number
     sends: number
     sendMs: number
     /** Lotes recusados na validação. */
     rejected: number
+    /** Os mesmos lotes, por motivo. */
+    rejectedBy: Partial<Record<TelemetryRejection, number>>
     /** Medições sem espaço por causa do limite de séries. */
     limited: number
 }
@@ -53,7 +56,7 @@ export const hourOf = (now: number) => Math.floor(now / HOUR_MS) * HOUR_MS
 const rollupKey = (row: Omit<TelemetryRollup, "count" | "estimated" | "totalMs" | "buckets">) =>
     [row.hour, row.release.version, row.release.buildId, row.operation, row.outcome, row.errorType].join("|")
 
-const COUNTERS = ["batches", "dropped", "failed", "sends", "sendMs", "rejected", "limited"] as const
+const COUNTERS = ["batches", "dropped", "failed", "refused", "sends", "sendMs", "rejected", "limited"] as const
 
 /** Horas de transporte guardadas quando a gravação está parada (2 dias). */
 const MAX_TRANSPORT_HOURS = 48
@@ -62,9 +65,13 @@ export function addTransport(state: RollupsState, hour: number, values: Partial<
     let row = state.transport.get(hour)
     if (!row) {
         if (state.transport.size >= MAX_TRANSPORT_HOURS) state.transport.delete(Math.min(...state.transport.keys()))
-        state.transport.set(hour, (row = { hour, batches: 0, dropped: 0, failed: 0, sends: 0, sendMs: 0, rejected: 0, limited: 0 }))
+        state.transport.set(hour, (row = { hour, batches: 0, dropped: 0, failed: 0, refused: 0, sends: 0, sendMs: 0, rejected: 0, rejectedBy: {}, limited: 0 }))
     }
     for (const field of COUNTERS) row[field] += values[field] ?? 0
+    for (const reason of TELEMETRY_REJECTIONS) {
+        const count = values.rejectedBy?.[reason]
+        if (count) row.rejectedBy[reason] = (row.rejectedBy[reason] ?? 0) + count
+    }
 }
 
 function merge(state: RollupsState, row: TelemetryRollup): void {

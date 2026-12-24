@@ -1,11 +1,12 @@
 import { z } from "zod"
-import { TELEMETRY_OPERATION_METRIC } from "../catalog"
+import { TELEMETRY_ENVIRONMENTS, TELEMETRY_OPERATION_METRIC, type TelemetryEnvironment } from "../catalog"
 import { fetchSource, readJson, TelemetrySourceError } from "./source-error"
 
 /** Leitor do Prometheus. Só consultas fixas: não existe caminho para uma expressão vinda da tela. */
 
 const SOURCE = "o Prometheus"
 const PROJECT = /^[a-z0-9-]{1,60}$/
+const MAX_RANGE_SECONDS = 15 * 86_400
 
 export interface PrometheusTarget {
     project: string
@@ -15,6 +16,19 @@ export interface PrometheusTarget {
     up: boolean
     /** Última tentativa de coleta (ISO); `null` se ainda não houve. */
     lastScrapeAt: string | null
+}
+
+/** Séries de um projeto num ambiente: o mesmo Prometheus pode coletar a produção e um teste do mesmo projeto. */
+export interface PrometheusScope {
+    project: string
+    /** Label `environment` do alvo. */
+    environment: TelemetryEnvironment
+}
+
+/** Intervalo consultado, em epoch (ms). */
+export interface PrometheusRange {
+    startAt: number
+    endAt: number
 }
 
 export interface PrometheusOperation {
@@ -36,9 +50,9 @@ const vectorSchema = z.object({
 export interface PrometheusReader {
     /** Alvos com a etiqueta `project`. */
     targets(signal?: AbortSignal): Promise<PrometheusTarget[]>
-    /** `null` quando o projeto ainda não publica a métrica do SDK. */
-    collectionEnabled(project: string, signal?: AbortSignal): Promise<boolean | null>
-    operations(project: string, hours: number, signal?: AbortSignal): Promise<PrometheusOperation[]>
+    /** `null` quando o projeto ainda não publica a métrica do SDK nesse ambiente. */
+    collectionEnabled(scope: PrometheusScope, signal?: AbortSignal): Promise<boolean | null>
+    operations(scope: PrometheusScope, range: PrometheusRange, signal?: AbortSignal): Promise<PrometheusOperation[]>
 }
 
 export function prometheusReader(baseUrl: string | undefined): PrometheusReader {
@@ -54,13 +68,14 @@ export function prometheusReader(baseUrl: string | undefined): PrometheusReader 
         return parsed.data
     }
 
-    async function vector(query: string, signal?: AbortSignal) {
-        return (await get(`/api/v1/query?query=${encodeURIComponent(query)}`, vectorSchema, signal)).data.result
+    async function vector(query: string, signal?: AbortSignal, at?: number) {
+        const time = at === undefined ? "" : `&time=${at / 1000}`
+        return (await get(`/api/v1/query?query=${encodeURIComponent(query)}${time}`, vectorSchema, signal)).data.result
     }
 
-    const assertProject = (project: string) => {
-        if (!PROJECT.test(project)) throw new TelemetrySourceError("unconfigured", "Projeto inválido para a consulta")
-        return project
+    const selector = ({ project, environment }: PrometheusScope) => {
+        if (!PROJECT.test(project) || !TELEMETRY_ENVIRONMENTS.includes(environment)) throw new TelemetrySourceError("unconfigured", "Projeto ou ambiente inválido para a consulta")
+        return `project="${project}",environment="${environment}"`
     }
 
     return {
@@ -74,13 +89,13 @@ export function prometheusReader(baseUrl: string | undefined): PrometheusReader 
                     return { project: labels.project, environment: labels.environment ?? null, instance: labels.instance ?? "", up: health === "up", lastScrapeAt: at > 0 ? new Date(at).toISOString() : null }
                 })
         },
-        async collectionEnabled(project, signal) {
-            const [row] = await vector(`max(telemetry_collection_enabled{project="${assertProject(project)}"})`, signal)
+        async collectionEnabled(scope, signal) {
+            const [row] = await vector(`max(telemetry_collection_enabled{${selector(scope)}})`, signal)
             return row ? Number(row.value[1]) === 1 : null
         },
-        async operations(project, hours, signal) {
-            const range = Math.min(24 * 15, Math.max(1, Math.round(hours)))
-            const rows = await vector(`sum by (operation, outcome) (increase(${TELEMETRY_OPERATION_METRIC}_count{project="${assertProject(project)}"}[${range}h]))`, signal)
+        async operations(scope, { startAt, endAt }, signal) {
+            const seconds = Math.min(MAX_RANGE_SECONDS, Math.max(1, Math.round((endAt - startAt) / 1000)))
+            const rows = await vector(`sum by (operation, outcome) (increase(${TELEMETRY_OPERATION_METRIC}_count{${selector(scope)}}[${seconds}s]))`, signal, endAt)
             return rows.map(({ metric, value }) => ({ operation: metric.operation ?? "", outcome: metric.outcome ?? "", count: Number(value[1]) })).filter((row) => row.operation && Number.isFinite(row.count))
         },
     }

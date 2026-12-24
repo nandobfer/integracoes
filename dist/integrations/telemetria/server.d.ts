@@ -1,6 +1,5 @@
 import { type TelemetryCatalog } from "./catalog";
-import { type TelemetryIngestReply, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol";
-import { type TelemetryRejection } from "./runtime/ingest";
+import { type TelemetryIngestReply, type TelemetryRejection, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol";
 import { type MetricLabels } from "./runtime/registry";
 import { type TelemetryDrain } from "./runtime/rollups";
 /**
@@ -8,7 +7,8 @@ import { type TelemetryDrain } from "./runtime/rollups";
  * texto do Prometheus e entrega os resumos por hora para o app gravar onde quiser (`drain`/`restore`).
  */
 export { metricsRequestHandler, startMetricsEndpoint, type MetricsEndpointOptions } from "./runtime/endpoint";
-export { isSameOrigin, type TelemetryRejection } from "./runtime/ingest";
+export { isSameOrigin } from "./runtime/ingest";
+export type { TelemetryRejection } from "./protocol";
 export type { MetricLabels } from "./runtime/registry";
 export type { TelemetryDrain, TelemetryRollup, TelemetryTransport } from "./runtime/rollups";
 export interface TelemetryServerOptions<Name extends string> extends Partial<TelemetrySettings> {

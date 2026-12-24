@@ -1,8 +1,8 @@
 import { TELEMETRY_BUCKETS, TELEMETRY_OPERATION_METRIC, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOutcome } from "./catalog"
 import { isTelemetryCancellation, telemetryErrorType, telemetryErrorTypeOfStatus } from "./errors"
-import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS, type TelemetryIngestReply, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol"
+import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS, type TelemetryIngestReply, type TelemetryRejection, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol"
 import { telemetryBatchSchema } from "./schema"
-import { allowBatch, createIngestState, isSameOrigin, readLimitedBody, registerBatch, REJECTION_STATUS, type IngestState, type TelemetryRejection } from "./runtime/ingest"
+import { allowBatch, createIngestState, isSameOrigin, readLimitedBody, registerBatch, REJECTION_STATUS, type IngestState } from "./runtime/ingest"
 import { createMetricsState, incrementCounter, metricFamily, observeHistogram, renderMetricFamilies, type MetricLabels, type MetricsState } from "./runtime/registry"
 import { addRollup, addTransport, createRollupsState, drainRollups, hourOf, restoreRollups, type RollupsState, type TelemetryDrain } from "./runtime/rollups"
 
@@ -12,7 +12,8 @@ import { addRollup, addTransport, createRollupsState, drainRollups, hourOf, rest
  */
 
 export { metricsRequestHandler, startMetricsEndpoint, type MetricsEndpointOptions } from "./runtime/endpoint"
-export { isSameOrigin, type TelemetryRejection } from "./runtime/ingest"
+export { isSameOrigin } from "./runtime/ingest"
+export type { TelemetryRejection } from "./protocol"
 export type { MetricLabels } from "./runtime/registry"
 export type { TelemetryDrain, TelemetryRollup, TelemetryTransport } from "./runtime/rollups"
 
@@ -130,7 +131,7 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
 
     function reject(rejection: TelemetryRejection): TelemetryIngestResult {
         incrementCounter(state.metrics, batches, { result: rejection })
-        addTransport(state.rollups, hourOf(now()), { rejected: 1 })
+        addTransport(state.rollups, hourOf(now()), { rejected: 1, rejectedBy: { [rejection]: 1 } })
         return { status: REJECTION_STATUS[rejection], rejection }
     }
 
@@ -174,6 +175,7 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
             incrementCounter(state.metrics, batches, { result: "accepted" })
             incrementCounter(state.metrics, lost, { reason: "queue_full" }, batch.loss.dropped)
             incrementCounter(state.metrics, lost, { reason: "send_failed" }, batch.loss.failed)
+            incrementCounter(state.metrics, lost, { reason: "send_refused" }, batch.loss.refused)
             incrementCounter(state.metrics, sendSeconds, {}, batch.loss.sendMs / 1000)
             addTransport(state.rollups, hourOf(now()), { batches: 1, ...batch.loss })
             for (const signal of batch.signals) add(signal.operation, signal.outcome, signal.errorType ?? null, signal.durationMs, signal.sampleRate, from)

@@ -97,12 +97,13 @@ describe('medição no servidor', () => {
 describe('ingestão', () => {
   it('aceita o lote, atribui à release do navegador e soma as perdas informadas', async () => {
     const telemetry = create()
-    const result = await telemetry.ingest(post(batch({ loss: { dropped: 2, failed: 3, sends: 4, sendMs: 80 } })), session)
+    const result = await telemetry.ingest(post(batch({ loss: { dropped: 2, failed: 3, refused: 1, sends: 4, sendMs: 80 } })), session)
     expect(result).toEqual({ status: 200, reply: { enabled: true, sampleRate: 1, accepted: 1 } })
     const drain = telemetry.drain()
     expect(drain.rollups).toEqual([expect.objectContaining({ hour: clock, operation: 'tasks.list.open', side: 'browser', release: { version: '1.0.0', buildId: 'b1' }, count: 1, totalMs: 300 })])
-    expect(drain.transport).toEqual([{ hour: clock, batches: 1, dropped: 2, failed: 3, sends: 4, sendMs: 80, rejected: 0, limited: 0 }])
+    expect(drain.transport).toEqual([{ hour: clock, batches: 1, dropped: 2, failed: 3, refused: 1, sends: 4, sendMs: 80, rejected: 0, rejectedBy: {}, limited: 0 }])
     expect(telemetry.render()).toContain('telemetry_client_lost_total{reason="send_failed"} 3')
+    expect(telemetry.render()).toContain('telemetry_client_lost_total{reason="send_refused"} 1')
   })
 
   it('o lote repetido não conta de novo e a release desconhecida fica sem atribuição', async () => {
@@ -134,6 +135,16 @@ describe('ingestão', () => {
     const drain = telemetry.drain()
     expect(drain.rollups).toEqual([])
     expect(drain.transport).toEqual([expect.objectContaining({ rejected: 1, batches: 0 })])
+  })
+
+  it('guarda o motivo de cada recusa, inclusive depois de uma gravação que falhou', async () => {
+    const telemetry = create()
+    await telemetry.ingest(post(batch(), { origin: 'https://outro.test' }), session)
+    await telemetry.ingest(post(batch()), { session: null })
+    const drain = telemetry.drain()
+    await telemetry.ingest(post(batch(), { origin: 'https://outro.test' }), session)
+    telemetry.restore(drain)
+    expect(telemetry.drain().transport).toEqual([expect.objectContaining({ rejected: 3, rejectedBy: { origin: 2, unauthorized: 1 } })])
   })
 
   it('atrás do proxy, compara com o host encaminhado', async () => {

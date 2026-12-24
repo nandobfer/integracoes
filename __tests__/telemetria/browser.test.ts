@@ -133,7 +133,7 @@ describe('cliente de telemetria', () => {
     await vi.advanceTimersByTimeAsync(TELEMETRY_CLIENT_LIMITS.flushMs + 5_000 + 15_000)
     expect(sent).toHaveLength(3)
     expect(new Set(sent.map((batch) => batch.id)).size).toBe(1)
-    expect(client.stats()).toMatchObject({ paused: true, queued: 0, loss: { failed: 1, sends: 3 } })
+    expect(client.stats()).toMatchObject({ paused: true, queued: 0, loss: { failed: 1, refused: 0, sends: 3 } })
 
     respond = async () => accepted()
     client.start('tasks.list.filter').ok()
@@ -165,7 +165,7 @@ describe('cliente de telemetria', () => {
     client.start('tasks.list.open').ok()
     await vi.advanceTimersByTimeAsync(60_000)
     expect(sent).toHaveLength(1)
-    expect(client.stats()).toMatchObject({ paused: true, loss: { failed: 1 } })
+    expect(client.stats()).toMatchObject({ paused: true, loss: { failed: 0, refused: 1 } })
   })
 
   it('fila limitada a 100: descarta o mais antigo e conta; envia em lotes de 20', async () => {

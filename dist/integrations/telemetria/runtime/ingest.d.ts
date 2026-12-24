@@ -1,6 +1,5 @@
+import { type TelemetryRejection } from "../protocol";
 /** Barreiras do lote antes da validação do conteúdo. */
-export declare const TELEMETRY_REJECTIONS: readonly ["unauthorized", "origin", "rate", "type", "size", "schema"];
-export type TelemetryRejection = (typeof TELEMETRY_REJECTIONS)[number];
 export declare const REJECTION_STATUS: Record<TelemetryRejection, number>;
 /** Origem igual à do app. O navegador sempre envia `Origin` em POST; sem ele, o lote não veio de uma página. */
 export declare function isSameOrigin(request: Request): boolean;

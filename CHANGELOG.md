@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.30.1
+
+- **Telemetria, leitura por ambiente (OPE-275):** `collectionEnabled` e `operations` do `prometheusReader` recebem
+  `{ project, environment }` e filtram as duas labels; antes, dois ambientes do mesmo projeto se somavam. `operations` recebe
+  o intervalo `{ startAt, endAt }` no lugar das horas.
+- **Telemetria, motivo das perdas:** o lote separa `failed` (transporte) de `refused` (recusa do backend; opcional no
+  contrato), e os resumos trazem `rejectedBy`, com os lotes recusados por motivo. Série nova
+  `telemetry_client_lost_total{reason="send_refused"}`.
+
 ## 0.30.0
 
 - **Módulo Telemetria (OPE-275):** SDK de medição de uso, erros e tempo, independente da central (`docs/telemetria.md`).

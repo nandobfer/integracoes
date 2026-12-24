@@ -32,6 +32,10 @@ export const TELEMETRY_SERVER_LIMITS = {
 /** Maior duração aceita (10 min): acima disso, vale o teto. */
 export const TELEMETRY_MAX_DURATION_MS = 600_000
 
+/** Motivos fixos de recusa de um lote: sessão, origem, frequência, formato, tamanho e conteúdo. */
+export const TELEMETRY_REJECTIONS = ["unauthorized", "origin", "rate", "type", "size", "schema"] as const
+export type TelemetryRejection = (typeof TELEMETRY_REJECTIONS)[number]
+
 export interface TelemetryReleaseRef {
     version: string | null
     buildId: string | null
@@ -51,8 +55,10 @@ export interface TelemetrySignal {
 export interface TelemetryLoss {
     /** Sinais descartados por fila cheia. */
     dropped: number
-    /** Sinais abandonados por falha ou recusa do envio. */
+    /** Sinais abandonados por falha de transporte: rede, prazo ou erro 5xx. */
     failed: number
+    /** Sinais abandonados porque o backend recusou o envio (4xx). */
+    refused: number
     /** Envios feitos e tempo gasto neles. */
     sends: number
     sendMs: number
@@ -80,7 +86,7 @@ export interface TelemetrySettings {
     sampleRate: number
 }
 
-export const emptyTelemetryLoss = (): TelemetryLoss => ({ dropped: 0, failed: 0, sends: 0, sendMs: 0 })
+export const emptyTelemetryLoss = (): TelemetryLoss => ({ dropped: 0, failed: 0, refused: 0, sends: 0, sendMs: 0 })
 
 export function normalizeSampleRate(value: unknown): number {
     const rate = Number(value)

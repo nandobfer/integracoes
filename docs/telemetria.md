@@ -99,7 +99,9 @@ load().then(() => interaction.ok(), (error) => interaction.error(error))
 | Navegador | 100 sinais na fila, lotes de 20 a cada 10 s, prazo de 5 s, 3 tentativas (5 s e 15 s de espera) e pausa de 5 min |
 | Servidor | 16 KB por lote, 30 lotes por minuto por sessão, 500 séries por processo |
 
-A coleta nunca mede a si mesma como sinal. Perdas, envios e tempo de envio seguem no campo `loss` do próximo lote.
+A coleta nunca mede a si mesma como sinal. Perdas, envios e tempo de envio seguem no campo `loss` do próximo lote:
+`dropped` (fila cheia), `failed` (rede, prazo ou 5xx) e `refused` (o backend recusou, 4xx). No servidor, `drain()` traz em
+`rejectedBy` os lotes recusados por motivo: `unauthorized`, `origin`, `rate`, `type`, `size` ou `schema`.
 
 ## 5. Outras linguagens
 
@@ -115,7 +117,7 @@ O contrato é HTTP e texto do Prometheus; não é preciso usar este pacote.
     "v": 1,
     "id": "0f1c6a52-6a0d-4f0c-9d8e-0a4f3b1c2d3e",
     "release": { "version": "1.4.0", "buildId": "a1b2c3" },
-    "loss": { "dropped": 0, "failed": 0, "sends": 1, "sendMs": 42 },
+    "loss": { "dropped": 0, "failed": 0, "refused": 0, "sends": 1, "sendMs": 42 },
     "signals": [{ "operation": "tasks.list.open", "outcome": "ok", "durationMs": 312, "sampleRate": 1 }]
 }
 ```
@@ -134,7 +136,8 @@ telemetriaServer()
 
 - Interruptores separados para produção, prévia e desenvolvimento (só produção nasce ligada) e amostragem em porcentagem.
   `telemetrySettingsOf(values, environment)` devolve a configuração em vigor.
-- `prometheusReader(url)`: alvos, indicador da coleta e contagem por operação. As consultas são fixas.
+- `prometheusReader(url)`: alvos, indicador da coleta e contagem por operação num intervalo. As consultas são fixas e sempre
+  filtram o projeto e o ambiente (labels `project` e `environment` do alvo).
 - `umamiReader(access)`: sites (do usuário e das equipes), páginas e eventos. A chave de API exige o Umami 3.4.0 ou mais
   recente e vale no lugar do usuário e da senha. Chave recusada é erro; o leitor não troca de credencial sozinho.
 - Falhas chegam como `TelemetrySourceError`, com `kind` `unconfigured`, `denied` ou `transport`.

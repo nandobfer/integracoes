@@ -74,6 +74,16 @@ describe('Prometheus', () => {
     expect(await reader.operations(production, { startAt: 0, endAt: 86_400_000 })).toEqual([{ operation: 'tasks.list.read', outcome: 'ok', count: 12.4 }])
     expect(queries[1]).toBe('sum by (operation, outcome) (increase(app_operation_duration_seconds_count{project="opex",environment="production"}[86400s]))')
     expect(times).toEqual([null, '86400'])
+    routes['/api/v1/query'] = (url) => {
+      queries.push(url.searchParams.get('query')!)
+      const row = (age: string, value: string) => ({ metric: { operation: 'tasks.list.open', outcome: 'ok', release_age: age }, value: [1, value] })
+      return { status: 'success', data: { resultType: 'vector', result: [row('1', '3'), row('other', '2')] } }
+    }
+    expect(await reader.operationsByReleaseAge(production, { startAt: 0, endAt: 60_000 })).toEqual([
+      { operation: 'tasks.list.open', outcome: 'ok', count: 3, age: 1 },
+      { operation: 'tasks.list.open', outcome: 'ok', count: 2, age: null },
+    ])
+    expect(queries.at(-1)).toBe('sum by (operation, outcome, release_age) (increase(app_operation_release_total{project="opex",environment="production"}[60s]))')
     await expect(reader.operations({ ...production, project: 'opex"} or up{' }, { startAt: 0, endAt: 1 })).rejects.toMatchObject({ kind: 'unconfigured' })
     await expect(reader.collectionEnabled({ ...production, environment: 'x"} or up{' as 'production' })).rejects.toMatchObject({ kind: 'unconfigured' })
   })
@@ -158,6 +168,9 @@ describe('Umami', () => {
     routes['/api/websites/s1/stats'] = () => ({ pageviews: { value: 9 } })
     expect(await reader.pageviews('s1', 1, 2)).toBe(9)
     expect(await reader.events('s1', 1, 2)).toEqual([{ name: 'task_filter_apply', count: 3 }])
+    routes['/api/websites/s1/metrics'] = (url) => (url.searchParams.get('tag') === 'eq.1.2.3-abc' ? [{ x: 'task_filter_apply', y: 2 }] : [])
+    expect(await reader.eventsByTag('s1', '1.2.3-abc', 1, 2)).toEqual([{ name: 'task_filter_apply', count: 2 }])
+    await expect(reader.eventsByTag('s1', 'a,b', 1, 2)).rejects.toMatchObject({ kind: 'unconfigured' })
   })
 })
 

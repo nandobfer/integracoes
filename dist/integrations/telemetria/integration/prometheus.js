@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TELEMETRY_ENVIRONMENTS, TELEMETRY_OPERATION_METRIC } from "../catalog.js";
+import { TELEMETRY_ENVIRONMENTS, TELEMETRY_OPERATION_METRIC, TELEMETRY_RELEASE_METRIC } from "../catalog.js";
 import { fetchSource, readJson, TelemetrySourceError } from "./source-error.js";
 /** Leitor do Prometheus. Só consultas fixas: não existe caminho para uma expressão vinda da tela. */
 const SOURCE = "o Prometheus";
@@ -37,6 +37,11 @@ export function prometheusReader(baseUrl) {
             throw new TelemetrySourceError("unconfigured", "Projeto ou ambiente inválido para a consulta");
         return `project="${project}",environment="${environment}"`;
     };
+    async function increases(metric, by, scope, { startAt, endAt }, signal) {
+        const seconds = Math.min(MAX_RANGE_SECONDS, Math.max(1, Math.round((endAt - startAt) / 1000)));
+        const rows = await vector(`sum by (${by}) (increase(${metric}{${selector(scope)}}[${seconds}s]))`, signal, endAt);
+        return rows.map(({ metric: labels, value }) => ({ labels, operation: labels.operation ?? "", outcome: labels.outcome ?? "", count: Number(value[1]) })).filter((row) => row.operation && Number.isFinite(row.count));
+    }
     return {
         async targets(signal) {
             const { data } = await get("/api/v1/targets?state=active", targetsSchema, signal);
@@ -52,10 +57,13 @@ export function prometheusReader(baseUrl) {
             const [row] = await vector(`max(telemetry_collection_enabled{${selector(scope)}})`, signal);
             return row ? Number(row.value[1]) === 1 : null;
         },
-        async operations(scope, { startAt, endAt }, signal) {
-            const seconds = Math.min(MAX_RANGE_SECONDS, Math.max(1, Math.round((endAt - startAt) / 1000)));
-            const rows = await vector(`sum by (operation, outcome) (increase(${TELEMETRY_OPERATION_METRIC}_count{${selector(scope)}}[${seconds}s]))`, signal, endAt);
-            return rows.map(({ metric, value }) => ({ operation: metric.operation ?? "", outcome: metric.outcome ?? "", count: Number(value[1]) })).filter((row) => row.operation && Number.isFinite(row.count));
+        async operations(scope, range, signal) {
+            const rows = await increases(`${TELEMETRY_OPERATION_METRIC}_count`, "operation, outcome", scope, range, signal);
+            return rows.map(({ operation, outcome, count }) => ({ operation, outcome, count }));
+        },
+        async operationsByReleaseAge(scope, range, signal) {
+            const rows = await increases(TELEMETRY_RELEASE_METRIC, "operation, outcome, release_age", scope, range, signal);
+            return rows.map(({ labels, operation, outcome, count }) => ({ operation, outcome, count, age: /^\d$/.test(labels.release_age ?? "") ? Number(labels.release_age) : null }));
         },
     };
 }

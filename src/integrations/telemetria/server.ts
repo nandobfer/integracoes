@@ -1,4 +1,4 @@
-import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOperationDef, type TelemetryOutcome } from "./catalog"
+import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC, TELEMETRY_OUTCOMES, TELEMETRY_RELEASE_AGES, TELEMETRY_RELEASE_METRIC, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOperationDef, type TelemetryOutcome } from "./catalog"
 import { isTelemetryCancellation, telemetryErrorType, telemetryErrorTypeOfStatus } from "./errors"
 import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS, type TelemetryIngestReply, type TelemetryRejection, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol"
 import { telemetryBatchSchema } from "./schema"
@@ -51,6 +51,16 @@ export interface TelemetryIngestOptions {
     session: string | null
     /** Confere se a release informada existe; a desconhecida é gravada como nula. */
     knownRelease?: (release: TelemetryReleaseRef) => boolean | Promise<boolean>
+    /**
+     * Quantas versões a página está atrás do servidor (0 = a mesma); `null` = não dá para dizer. Padrão: só reconhece o
+     * build deste processo.
+     */
+    releaseAge?: (release: TelemetryReleaseRef) => number | null | Promise<number | null>
+    /**
+     * Sem `session`: identifica a sessão anterior que o app **comprovou** (ex.: cookie assinado e vencido). Só com ela a
+     * recusa entra na conta, dentro do limite de lotes; um pedido anônimo é recusado sem deixar rastro.
+     */
+    previousSession?: string | null
     /** Padrão: exige a origem do próprio app. Troque só para clientes que não são navegador. */
     allowOrigin?: (request: Request) => boolean
 }
@@ -98,6 +108,12 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
         for (const outcome of ["ok", "cancelled"] as const) initSeries(state.metrics, operations, labelsOf(operation, outcome, null))
         for (const errorType of TELEMETRY_ERROR_TYPES) initSeries(state.metrics, operations, labelsOf(operation, "error", errorType))
     }
+    const releases = metricFamily(state.metrics, TELEMETRY_RELEASE_METRIC, { type: "counter", help: "Operações do navegador, pela idade da versão da página em relação à do servidor" })
+    const ageLabels = (operation: string, outcome: TelemetryOutcome, age: number | null) => ({ operation, outcome, release_age: age !== null && Number.isInteger(age) && age >= 0 && age <= TELEMETRY_RELEASE_AGES ? String(age) : "other" })
+    for (const { name, side } of catalog.operations) {
+        if (side !== "browser") continue
+        for (const outcome of TELEMETRY_OUTCOMES) for (let age = 0; age <= TELEMETRY_RELEASE_AGES + 1; age++) initSeries(state.metrics, releases, ageLabels(name, outcome, age))
+    }
     const lost = metricFamily(state.metrics, "telemetry_client_lost_total", { type: "counter", help: "Sinais perdidos no navegador, por motivo" })
     const sendSeconds = metricFamily(state.metrics, "telemetry_client_send_seconds_total", { type: "counter", help: "Tempo gasto pelo navegador no envio dos lotes" })
     const batches = metricFamily(state.metrics, "telemetry_batches_total", { type: "counter", help: "Lotes recebidos do navegador, por resultado" })
@@ -141,6 +157,12 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
         return { status: REJECTION_STATUS[rejection], rejection }
     }
 
+    /** Sem sessão, qualquer um chega aqui: só conta a recusa de quem comprova que já teve acesso. */
+    function refuseAccess(request: Request, previousSession: string | null | undefined, allowOrigin: (request: Request) => boolean): TelemetryIngestResult {
+        const counted = previousSession && state.settings.enabled && allowOrigin(request) && allowBatch(state.ingest, `anterior:${previousSession}`, now())
+        return counted ? reject("unauthorized") : { status: REJECTION_STATUS.unauthorized, rejection: "unauthorized" }
+    }
+
     const replyWith = (accepted: number): TelemetryIngestResult => ({ status: 200, reply: { ...state.settings, accepted } })
 
     return {
@@ -156,8 +178,8 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
                 throw error
             }
         },
-        async ingest(request, { session, knownRelease, allowOrigin = isSameOrigin }) {
-            if (!session) return reject("unauthorized")
+        async ingest(request, { session, previousSession, knownRelease, releaseAge = ({ buildId }) => (buildId !== null && buildId === release.buildId ? 0 : null), allowOrigin = isSameOrigin }) {
+            if (!session) return refuseAccess(request, previousSession, allowOrigin)
             if (!allowOrigin(request)) return reject("origin")
             // A resposta avisa o navegador que a coleta foi desligada; ele para de enviar.
             if (!state.settings.enabled) return replyWith(0)
@@ -175,6 +197,7 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
             if (!parsed.success) return reject("schema")
             const batch = parsed.data
             const known = (batch.release.version !== null || batch.release.buildId !== null) && (!knownRelease || (await knownRelease(batch.release)))
+            const age = known ? await releaseAge(batch.release) : null
             if (!registerBatch(state.ingest, batch.id)) return replyWith(0)
             const from = known ? batch.release : { version: null, buildId: null }
             state.lastBatchAt = now()
@@ -184,7 +207,10 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
             incrementCounter(state.metrics, lost, { reason: "send_refused" }, batch.loss.refused)
             incrementCounter(state.metrics, sendSeconds, {}, batch.loss.sendMs / 1000)
             addTransport(state.rollups, hourOf(now()), { batches: 1, ...batch.loss })
-            for (const signal of batch.signals) add(signal.operation, signal.outcome, signal.errorType ?? null, signal.durationMs, signal.sampleRate, from)
+            for (const signal of batch.signals) {
+                add(signal.operation, signal.outcome, signal.errorType ?? null, signal.durationMs, signal.sampleRate, from)
+                incrementCounter(state.metrics, releases, ageLabels(signal.operation, signal.outcome, age))
+            }
             return replyWith(batch.signals.length)
         },
         counter(name, help) {

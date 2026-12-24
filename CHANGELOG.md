@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.30.3
+
+- **Telemetria, versão da página nas fontes externas (OPE-275):** série nova `app_operation_release_total`, com a label fechada
+  `release_age` (`0` a `5` ou `other`), a opção `releaseAge` de `ingest`, `operationsByReleaseAge` no `prometheusReader` e
+  `eventsByTag` no `umamiReader`.
+- **Telemetria, recusa sem sessão:** um pedido sem sessão responde 401 sem alterar contador. Só entra em `rejectedBy` com
+  `previousSession`, a sessão anterior que o app comprovou, e dentro do limite de lotes.
+
 ## 0.30.2
 
 - **Telemetria, séries em zero (OPE-275):** as séries de `app_operation_duration_seconds` nascem em zero para cada operação

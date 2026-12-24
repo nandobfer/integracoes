@@ -1,4 +1,4 @@
-import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC } from "./catalog.js";
+import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC, TELEMETRY_OUTCOMES, TELEMETRY_RELEASE_AGES, TELEMETRY_RELEASE_METRIC } from "./catalog.js";
 import { isTelemetryCancellation, telemetryErrorType, telemetryErrorTypeOfStatus } from "./errors.js";
 import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS } from "./protocol.js";
 import { telemetryBatchSchema } from "./schema.js";
@@ -34,6 +34,15 @@ export function createTelemetryServer(options) {
             initSeries(state.metrics, operations, labelsOf(operation, outcome, null));
         for (const errorType of TELEMETRY_ERROR_TYPES)
             initSeries(state.metrics, operations, labelsOf(operation, "error", errorType));
+    }
+    const releases = metricFamily(state.metrics, TELEMETRY_RELEASE_METRIC, { type: "counter", help: "Operações do navegador, pela idade da versão da página em relação à do servidor" });
+    const ageLabels = (operation, outcome, age) => ({ operation, outcome, release_age: age !== null && Number.isInteger(age) && age >= 0 && age <= TELEMETRY_RELEASE_AGES ? String(age) : "other" });
+    for (const { name, side } of catalog.operations) {
+        if (side !== "browser")
+            continue;
+        for (const outcome of TELEMETRY_OUTCOMES)
+            for (let age = 0; age <= TELEMETRY_RELEASE_AGES + 1; age++)
+                initSeries(state.metrics, releases, ageLabels(name, outcome, age));
     }
     const lost = metricFamily(state.metrics, "telemetry_client_lost_total", { type: "counter", help: "Sinais perdidos no navegador, por motivo" });
     const sendSeconds = metricFamily(state.metrics, "telemetry_client_send_seconds_total", { type: "counter", help: "Tempo gasto pelo navegador no envio dos lotes" });
@@ -79,6 +88,11 @@ export function createTelemetryServer(options) {
         addTransport(state.rollups, hourOf(now()), { rejected: 1, rejectedBy: { [rejection]: 1 } });
         return { status: REJECTION_STATUS[rejection], rejection };
     }
+    /** Sem sessão, qualquer um chega aqui: só conta a recusa de quem comprova que já teve acesso. */
+    function refuseAccess(request, previousSession, allowOrigin) {
+        const counted = previousSession && state.settings.enabled && allowOrigin(request) && allowBatch(state.ingest, `anterior:${previousSession}`, now());
+        return counted ? reject("unauthorized") : { status: REJECTION_STATUS.unauthorized, rejection: "unauthorized" };
+    }
     const replyWith = (accepted) => ({ status: 200, reply: { ...state.settings, accepted } });
     return {
         start,
@@ -94,9 +108,9 @@ export function createTelemetryServer(options) {
                 throw error;
             }
         },
-        async ingest(request, { session, knownRelease, allowOrigin = isSameOrigin }) {
+        async ingest(request, { session, previousSession, knownRelease, releaseAge = ({ buildId }) => (buildId !== null && buildId === release.buildId ? 0 : null), allowOrigin = isSameOrigin }) {
             if (!session)
-                return reject("unauthorized");
+                return refuseAccess(request, previousSession, allowOrigin);
             if (!allowOrigin(request))
                 return reject("origin");
             // A resposta avisa o navegador que a coleta foi desligada; ele para de enviar.
@@ -121,6 +135,7 @@ export function createTelemetryServer(options) {
                 return reject("schema");
             const batch = parsed.data;
             const known = (batch.release.version !== null || batch.release.buildId !== null) && (!knownRelease || (await knownRelease(batch.release)));
+            const age = known ? await releaseAge(batch.release) : null;
             if (!registerBatch(state.ingest, batch.id))
                 return replyWith(0);
             const from = known ? batch.release : { version: null, buildId: null };
@@ -131,8 +146,10 @@ export function createTelemetryServer(options) {
             incrementCounter(state.metrics, lost, { reason: "send_refused" }, batch.loss.refused);
             incrementCounter(state.metrics, sendSeconds, {}, batch.loss.sendMs / 1000);
             addTransport(state.rollups, hourOf(now()), { batches: 1, ...batch.loss });
-            for (const signal of batch.signals)
+            for (const signal of batch.signals) {
                 add(signal.operation, signal.outcome, signal.errorType ?? null, signal.durationMs, signal.sampleRate, from);
+                incrementCounter(state.metrics, releases, ageLabels(signal.operation, signal.outcome, age));
+            }
             return replyWith(batch.signals.length);
         },
         counter(name, help) {

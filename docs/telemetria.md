@@ -50,8 +50,14 @@ return "reply" in result ? Response.json(result.reply) : new Response(null, { st
 - `key`: a instrumentação e as rotas do Next podem ficar em bundles diferentes; a mesma chave soma no mesmo estado.
 - `measure` devolve o resultado ou relança o erro original. Uma falha da coleta não chega à operação.
 - `session`: identifique a sessão **autorizada pelo app**; `null` recusa. Ela só limita a frequência e não é gravada.
+- `previousSession`: sem `session`, um pedido é recusado (401) sem alterar contador, porque qualquer um pode enviá-lo. Informe
+  aqui a sessão anterior que o app **comprovou** (ex.: cookie assinado e vencido) para a recusa entrar em `rejectedBy`, dentro
+  do limite de lotes. Ela nunca autoriza a ingestão. Os cabeçalhos de origem não servem de prova.
+- `releaseAge`: quantas versões a página está atrás do servidor (0 = a mesma), pelo histórico de deploys do app. Vira a label
+  `release_age` (`0` a `5` ou `other`) de `app_operation_release_total`, que permite atribuir a contagem do Prometheus à versão
+  da página sem usar build ou commit como label. Sem a função, só o build do próprio processo é reconhecido.
 - `counter` e `histogram` criam métricas próprias no mesmo exportador. Use labels de valores fechados.
-- As séries de cada operação nascem em zero (11 por operação, dentro do limite por processo): sem isso, o `increase` do
+- As séries de cada operação nascem em zero (11 por operação, mais 21 nas do navegador, dentro do limite por processo): sem isso, o `increase` do
   Prometheus perderia a primeira medição depois de um deploy.
 - Desligada, `render` responde só `telemetry_collection_enabled 0`: a coleta segue de pé e não parece falha.
 
@@ -139,7 +145,9 @@ telemetriaServer()
 - Interruptores separados para produção, prévia e desenvolvimento (só produção nasce ligada) e amostragem em porcentagem.
   `telemetrySettingsOf(values, environment)` devolve a configuração em vigor.
 - `prometheusReader(url)`: alvos, indicador da coleta e contagem por operação num intervalo. As consultas são fixas e sempre
-  filtram o projeto e o ambiente (labels `project` e `environment` do alvo).
-- `umamiReader(access)`: sites (do usuário e das equipes), páginas e eventos. A chave de API exige o Umami 3.4.0 ou mais
+  filtram o projeto e o ambiente (labels `project` e `environment` do alvo). `operationsByReleaseAge` separa as operações do
+  navegador pela idade da versão da página; consulte um intervalo com um só build no servidor, porque a idade é relativa a ele.
+- `umamiReader(access)`: sites (do usuário e das equipes), páginas e eventos, no total ou por `tag` (`eventsByTag`; envie o
+  build da página como `tag`, até 50 caracteres). A chave de API exige o Umami 3.4.0 ou mais
   recente e vale no lugar do usuário e da senha. Chave recusada é erro; o leitor não troca de credencial sozinho.
 - Falhas chegam como `TelemetrySourceError`, com `kind` `unconfigured`, `denied` ou `transport`.

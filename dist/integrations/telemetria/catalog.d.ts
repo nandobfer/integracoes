@@ -14,6 +14,12 @@ export type TelemetryEnvironment = (typeof TELEMETRY_ENVIRONMENTS)[number];
 export declare const TELEMETRY_BUCKETS: readonly [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 /** Histograma comum das operações do catálogo (a contagem dele dá o total). */
 export declare const TELEMETRY_OPERATION_METRIC = "app_operation_duration_seconds";
+/**
+ * Operações do navegador pela idade da versão da página (`release_age`): `0` é a do servidor, `1` a anterior a ela, até
+ * `TELEMETRY_RELEASE_AGES`; o resto é `other`. O histórico de deploys do app traduz a idade em build, que não vira label.
+ */
+export declare const TELEMETRY_RELEASE_METRIC = "app_operation_release_total";
+export declare const TELEMETRY_RELEASE_AGES = 5;
 export interface TelemetryOperationDef {
     /** Ex.: `tasks.list.filter` (minúsculas, segmentos separados por ponto). */
     readonly name: string;

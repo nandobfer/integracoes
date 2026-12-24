@@ -17,5 +17,10 @@ export interface UmamiReader {
         name: string;
         count: number;
     }[]>;
+    /** Os mesmos eventos, só os enviados com esta `tag` (ex.: o build da página). */
+    eventsByTag(websiteId: string, tag: string, startAt: number, endAt: number, signal?: AbortSignal): Promise<{
+        name: string;
+        count: number;
+    }[]>;
 }
 export declare function umamiReader(access: UmamiAccess): UmamiReader;

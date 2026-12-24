@@ -34,6 +34,16 @@ export interface TelemetryIngestOptions {
     session: string | null;
     /** Confere se a release informada existe; a desconhecida é gravada como nula. */
     knownRelease?: (release: TelemetryReleaseRef) => boolean | Promise<boolean>;
+    /**
+     * Quantas versões a página está atrás do servidor (0 = a mesma); `null` = não dá para dizer. Padrão: só reconhece o
+     * build deste processo.
+     */
+    releaseAge?: (release: TelemetryReleaseRef) => number | null | Promise<number | null>;
+    /**
+     * Sem `session`: identifica a sessão anterior que o app **comprovou** (ex.: cookie assinado e vencido). Só com ela a
+     * recusa entra na conta, dentro do limite de lotes; um pedido anônimo é recusado sem deixar rastro.
+     */
+    previousSession?: string | null;
     /** Padrão: exige a origem do próprio app. Troque só para clientes que não são navegador. */
     allowOrigin?: (request: Request) => boolean;
 }

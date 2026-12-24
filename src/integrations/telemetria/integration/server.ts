@@ -8,7 +8,7 @@ import { TELEMETRIA_INTEGRATION_ID, type TelemetriaValues } from "./index"
 
 /** Servidor do adaptador da central: leitores das fontes e teste de conexão. */
 
-export { prometheusReader, type PrometheusOperation, type PrometheusRange, type PrometheusReader, type PrometheusScope, type PrometheusTarget } from "./prometheus"
+export { prometheusReader, type PrometheusOperation, type PrometheusRange, type PrometheusReader, type PrometheusReleaseOperation, type PrometheusScope, type PrometheusTarget } from "./prometheus"
 export { TelemetrySourceError, type TelemetrySourceFailure } from "./source-error"
 export { umamiReader, type UmamiAccess, type UmamiReader, type UmamiWebsite } from "./umami"
 

@@ -10,6 +10,12 @@ export const TELEMETRY_ENVIRONMENTS = ["production", "preview", "development"];
 export const TELEMETRY_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 /** Histograma comum das operações do catálogo (a contagem dele dá o total). */
 export const TELEMETRY_OPERATION_METRIC = "app_operation_duration_seconds";
+/**
+ * Operações do navegador pela idade da versão da página (`release_age`): `0` é a do servidor, `1` a anterior a ela, até
+ * `TELEMETRY_RELEASE_AGES`; o resto é `other`. O histórico de deploys do app traduz a idade em build, que não vira label.
+ */
+export const TELEMETRY_RELEASE_METRIC = "app_operation_release_total";
+export const TELEMETRY_RELEASE_AGES = 5;
 const OPERATION_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$/;
 const SLUG = /^[a-z][a-z0-9_]{0,49}$/;
 const MAX_OPERATIONS = 100;

@@ -87,11 +87,13 @@ describe('medição no servidor', () => {
     const count = (outcome: string, errorType = 'none') => `app_operation_duration_seconds_count{feature="tasks",operation="tasks.list.read",side="server",outcome="${outcome}",error_type="${errorType}"}`
     const before = telemetry.render()
     for (const series of [count('ok'), count('cancelled'), count('error', 'timeout')]) expect(before).toContain(`${series} 0`)
-    expect(telemetry.status().series).toBe(2 * 11)
+    // 11 por operação e, nas do navegador, 3 resultados em 7 idades da versão.
+    const series = 2 * 11 + 3 * 7
+    expect(telemetry.status().series).toBe(series)
     await telemetry.measure('tasks.list.read', async () => 1)
     const lines = telemetry.render().split('\n').filter((line) => line.startsWith(`${count('ok')} `))
     expect(lines).toEqual([`${count('ok')} 1`])
-    expect(telemetry.status().series).toBe(2 * 11)
+    expect(telemetry.status().series).toBe(series)
   })
 
   it('para de criar séries no limite, conta as perdas e segue medindo as existentes', () => {
@@ -129,7 +131,6 @@ describe('ingestão', () => {
   })
 
   it.each([
-    ['sem sessão', post(batch()), { session: null }, 401],
     ['outra origem', post(batch(), { origin: 'https://outro.test' }), session, 403],
     ['sem Origin', new Request('http://app.test/api/telemetry', { method: 'POST', body: '{}' }), session, 403],
     ['pedido de outro site', post(batch(), { 'sec-fetch-site': 'cross-site' }), session, 403],
@@ -153,11 +154,43 @@ describe('ingestão', () => {
   it('guarda o motivo de cada recusa, inclusive depois de uma gravação que falhou', async () => {
     const telemetry = create()
     await telemetry.ingest(post(batch(), { origin: 'https://outro.test' }), session)
-    await telemetry.ingest(post(batch()), { session: null })
+    await telemetry.ingest(post(batch()), { session: null, previousSession: 'dono' })
     const drain = telemetry.drain()
     await telemetry.ingest(post(batch(), { origin: 'https://outro.test' }), session)
     telemetry.restore(drain)
     expect(telemetry.drain().transport).toEqual([expect.objectContaining({ rejected: 3, rejectedBy: { origin: 2, unauthorized: 1 } })])
+  })
+
+  it.each([
+    ['anônimo, mesmo com a origem do app', post(batch()), null],
+    ['sessão anterior comprovada, mas de outra origem', post(batch(), { origin: 'https://outro.test' }), 'dono'],
+  ])('sem sessão (%s): 401 sem alterar os contadores nem ler o corpo', async (_name, request, previousSession) => {
+    const telemetry = create()
+    const before = telemetry.render()
+    expect(await telemetry.ingest(request, { session: null, previousSession })).toEqual({ status: 401, rejection: 'unauthorized' })
+    expect(request.bodyUsed).toBe(false)
+    expect(telemetry.drain()).toEqual({ rollups: [], transport: [] })
+    expect(telemetry.render()).toBe(before)
+  })
+
+  it('a recusa de uma sessão anterior comprovada conta, dentro do limite de lotes', async () => {
+    const telemetry = create()
+    for (let index = 0; index < TELEMETRY_SERVER_LIMITS.batchesPerMinute + 5; index++) expect(await telemetry.ingest(post(batch()), { session: null, previousSession: 'dono' })).toEqual({ status: 401, rejection: 'unauthorized' })
+    expect(telemetry.drain().transport).toEqual([expect.objectContaining({ rejected: TELEMETRY_SERVER_LIMITS.batchesPerMinute, rejectedBy: { unauthorized: TELEMETRY_SERVER_LIMITS.batchesPerMinute } })])
+  })
+
+  it.each<[string, { version: string; buildId: string }, Partial<TelemetryIngestOptions>, string]>([
+    ['a mesma do servidor', { version: '2.0.0', buildId: 'b2' }, {}, '0'],
+    ['anterior, informada pelo app', { version: '1.0.0', buildId: 'b1' }, { releaseAge: () => 1 }, '1'],
+    ['anterior, sem o histórico', { version: '1.0.0', buildId: 'b1' }, {}, 'other'],
+    ['além do limite', { version: '1.0.0', buildId: 'b1' }, { releaseAge: () => 6 }, 'other'],
+    ['desconhecida', { version: '9.9.9', buildId: 'b9' }, { knownRelease: () => false, releaseAge: () => 0 }, 'other'],
+  ])('conta a operação pela idade da versão da página: %s', async (_name, release, options, age) => {
+    const telemetry = create()
+    await telemetry.ingest(post(batch({ release })), { ...session, ...options })
+    const counted = telemetry.render().split('\n').filter((line) => line.startsWith('app_operation_release_total{') && !line.endsWith(' 0'))
+    expect(counted).toEqual([`app_operation_release_total{operation="tasks.list.open",outcome="ok",release_age="${age}"} 1`])
+    expect(telemetry.render()).not.toContain(release.buildId)
   })
 
   it('atrás do proxy, compara com o host encaminhado', async () => {

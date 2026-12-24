@@ -15,6 +15,7 @@ const statsSchema = z.object({ pageviews: z.union([z.coerce.number(), z.object({
 const metricsSchema = z.array(z.object({ x: z.string().nullable(), y: z.coerce.number() }));
 const tokens = new Map();
 const sessionKey = (base, access) => createHash("sha256").update(JSON.stringify([base, access.username, access.password])).digest("hex");
+const TAG = /^[A-Za-z0-9._+-]{1,50}$/;
 const PAGE = "page=1&pageSize=100";
 export function umamiReader(access) {
     const base = access.url?.trim().replace(/\/+$/, "");
@@ -71,6 +72,10 @@ export function umamiReader(access) {
         return parsed.data;
     }
     const sitePath = (websiteId, path) => `/api/websites/${encodeURIComponent(websiteId)}/${path}`;
+    async function events(websiteId, filter, signal) {
+        const rows = await get(sitePath(websiteId, `metrics?type=event&${filter}&limit=100`), metricsSchema, signal);
+        return rows.flatMap(({ x, y }) => (x ? [{ name: x, count: y }] : []));
+    }
     return {
         // Sites do próprio usuário e os das equipes dele (um usuário só de leitura enxerga pela equipe).
         async websites(signal) {
@@ -83,9 +88,12 @@ export function umamiReader(access) {
         async pageviews(websiteId, startAt, endAt, signal) {
             return (await get(sitePath(websiteId, `stats?startAt=${startAt}&endAt=${endAt}`), statsSchema, signal)).pageviews;
         },
-        async events(websiteId, startAt, endAt, signal) {
-            const rows = await get(sitePath(websiteId, `metrics?type=event&startAt=${startAt}&endAt=${endAt}&limit=100`), metricsSchema, signal);
-            return rows.flatMap(({ x, y }) => (x ? [{ name: x, count: y }] : []));
+        events: (websiteId, startAt, endAt, signal) => events(websiteId, `startAt=${startAt}&endAt=${endAt}`, signal),
+        async eventsByTag(websiteId, tag, startAt, endAt, signal) {
+            // A vírgula separa valores no filtro do Umami, que guarda até 50 caracteres.
+            if (!TAG.test(tag))
+                throw new TelemetrySourceError("unconfigured", "Tag inválida para a consulta ao Umami");
+            return events(websiteId, `startAt=${startAt}&endAt=${endAt}&tag=eq.${encodeURIComponent(tag)}`, signal);
         },
     };
 }

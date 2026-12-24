@@ -147,6 +147,48 @@ describe('Prometheus', () => {
     expect(await reader.oldestSampleAt()).toBeNull()
   })
 
+  it('métricas do projeto: tipo, labels e faixas, sem os rótulos do alvo nem os medidores', async () => {
+    const seen: URL[] = []
+    const own = { project: 'opex', environment: 'production', job: 'applications', instance: 'opex:9464' }
+    routes['/api/v1/series'] = (url) => {
+      seen.push(url)
+      return { status: 'success', data: [
+        { ...own, __name__: 'shop_requests_total', route: 'home', result: 'ok' },
+        { ...own, __name__: 'shop_requests_total', route: 'cart', result: 'error' },
+        ...['+Inf', '1.0', '0.5', '10.0'].map((le) => ({ ...own, __name__: 'shop_duration_seconds_bucket', route: 'home', le })),
+        { ...own, __name__: 'shop_duration_seconds_sum', route: 'home' },
+        { ...own, __name__: 'shop_duration_seconds_count', route: 'home' },
+        { ...own, __name__: 'shop_items_count' },
+        ...Array.from({ length: 201 }, (_, index) => ({ ...own, __name__: 'shop_users_total', user: `u${index}` })),
+      ] }
+    }
+    routes['/api/v1/targets/metadata'] = (url) => {
+      seen.push(url)
+      return { status: 'success', data: [{ target: own, metric: 'shop_requests', type: 'counter', help: ' Pedidos ' }, { target: own, metric: 'shop_items_count', type: 'gauge', help: '' }] }
+    }
+    const { metrics, truncated } = await prometheusReader('http://p').metrics(production)
+    expect(truncated).toBe(false)
+    expect(metrics.map(({ name, type }) => [name, type])).toEqual([['shop_duration_seconds', 'histogram'], ['shop_duration_seconds_count', 'counter'], ['shop_duration_seconds_sum', 'sum'], ['shop_requests_total', 'counter'], ['shop_users_total', 'counter']])
+    expect(metrics[0]).toMatchObject({ limits: [0.5, 1, 10], labels: [{ name: 'route', values: ['home'], truncated: false }] })
+    expect(metrics[3]).toEqual({ name: 'shop_requests_total', type: 'counter', help: 'Pedidos', limits: null, labels: [{ name: 'result', values: ['error', 'ok'], truncated: false }, { name: 'route', values: ['cart', 'home'], truncated: false }] })
+    expect(metrics[4].labels[0]).toMatchObject({ truncated: true, values: { length: 200 } })
+    expect(seen[0].searchParams.get('match[]')).toBe('{project="opex",environment="production",__name__=~".+_(total|bucket|sum|count)"}')
+    expect(seen[1].searchParams.get('match_target')).toBe('{project="opex",environment="production"}')
+    await expect(prometheusReader('http://p').metrics({ ...production, project: '"} or up{' })).rejects.toMatchObject({ kind: 'unconfigured' })
+    routes['/api/v1/series'] = () => ({ status: 'success', data: Array.from({ length: 10_001 }, () => ({ ...own, __name__: 'shop_requests_total' })) })
+    expect((await prometheusReader('http://p').metrics(production)).truncated).toBe(true)
+  })
+
+  it('amostragem do SDK por janela, limitada a 100%', async () => {
+    let query = ''
+    routes['/api/v1/query_range'] = (url) => {
+      query = url.searchParams.get('query')!
+      return { status: 'success', data: { resultType: 'matrix', result: [{ metric: {}, values: [[3600, '0.25'], [7200, '1.2']] }] } }
+    }
+    expect(await prometheusReader('http://p').sampleRatio(production, { startAt: 0, endAt: 7_200_000, stepMs: 3_600_000 })).toEqual([{ endAt: 3_600_000, ratio: 0.25 }, { endAt: 7_200_000, ratio: 1 }])
+    expect(query).toBe('avg(avg_over_time(telemetry_sample_ratio{project="opex",environment="production"}[3600s]))')
+  })
+
   it('separa falta de endereço, recusa e falha de transporte', async () => {
     await expect(prometheusReader('').targets()).rejects.toMatchObject({ kind: 'unconfigured' })
     routes['/api/v1/targets'] = () => json({}, 403)

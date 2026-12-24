@@ -155,5 +155,8 @@ telemetriaServer()
 - `increase(scope, family, windows)` lê uma métrica própria declarada no código do app (`metric`, `by`, `match`), em até 400
   janelas iguais de até 15 dias. Janela sem amostra não aparece: ausência não é zero. O valor é estimado. `coverage` diz que
   fração de cada janela teve coleta, e `oldestSampleAt`, desde quando há dados (exige que o Prometheus colete a si mesmo).
+- `metrics(scope)` lista as métricas acumuladas que o projeto expôs nas últimas 24 h: `counter`, `sum` e `histogram` (nome-base e
+  faixas), cada uma com as labels e até 200 valores por label. Medidores ficam fora. `sampleRatio(scope, windows)` diz que fração
+  das medições do SDK foi gravada, para estimar o total quando a amostragem está abaixo de 100%.
 - `pageviewSeries` e `eventSeries` agrupam por hora (até 48 h) ou dia (até 180 dias) no fuso informado.
 - Falhas chegam como `TelemetrySourceError`, com `kind` `unconfigured`, `denied` ou `transport`.

@@ -66,6 +66,35 @@ export interface PrometheusSample {
     value: number
 }
 
+/** Rótulo de uma métrica, sem os do alvo (`project`, `environment`, `job` e `instance`) nem o `le` das faixas. */
+export interface PrometheusMetricLabel {
+    name: string
+    /** Em ordem alfabética, até `PROMETHEUS_LABEL_VALUES_LIMIT`. */
+    values: string[]
+    /** Há mais valores do que os devolvidos. */
+    truncated: boolean
+}
+
+/**
+ * Métrica acumulada que o projeto expõe. Um histograma aparece com o nome-base (as faixas em `limits`, em segundos), e também
+ * como contador (`_count`) e soma (`_sum`).
+ */
+export interface PrometheusMetric {
+    name: string
+    type: "counter" | "sum" | "histogram"
+    help: string | null
+    labels: PrometheusMetricLabel[]
+    limits: number[] | null
+}
+
+export interface PrometheusMetrics {
+    metrics: PrometheusMetric[]
+    /** O projeto expõe mais séries do que o limite da leitura: a lista está incompleta. */
+    truncated: boolean
+}
+
+export const PROMETHEUS_LABEL_VALUES_LIMIT = 200
+
 const targetsSchema = z.object({
     status: z.literal("success"),
     data: z.object({ activeTargets: z.array(z.object({ labels: z.record(z.string(), z.string()), health: z.string(), lastScrape: z.string().optional() })) }),
@@ -80,6 +109,9 @@ const matrixSchema = z.object({
     data: z.object({ resultType: z.literal("matrix"), result: z.array(z.object({ metric: z.record(z.string(), z.string()), values: z.array(z.tuple([z.number(), z.string()])) })) }),
 })
 
+const seriesSchema = z.object({ status: z.literal("success"), data: z.array(z.record(z.string(), z.string())) })
+const metadataSchema = z.object({ status: z.literal("success"), data: z.array(z.object({ metric: z.string(), type: z.string(), help: z.string().optional() })) })
+
 const METRIC = /^[a-zA-Z_:][a-zA-Z0-9_:]{0,120}$/
 const LABEL = /^[a-zA-Z_][a-zA-Z0-9_]{0,60}$/
 const LABEL_VALUE = /^[A-Za-z0-9 _.:/-]{1,120}$/
@@ -87,6 +119,39 @@ const MAX_LABELS = 6
 const MAX_WINDOWS = 400
 const MIN_WINDOW_MS = 1_000
 const COVERAGE_STEP_SECONDS = 60
+const MAX_SERIES = 10_000
+const SERIES_WINDOW_SECONDS = 86_400
+const TARGET_LABELS = new Set(["__name__", "project", "environment", "job", "instance", "le"])
+const SUFFIX = /_(total|bucket|sum|count)$/
+
+/** Agrupa as séries por métrica. O tipo vem do nome da série; a métrica que o alvo declara como medidor fica fora. */
+function metricsOf(series: readonly Record<string, string>[], metadata: readonly { metric: string; type: string; help?: string }[]): PrometheusMetric[] {
+    const declared = new Map(metadata.map((item) => [item.metric, item]))
+    const found = new Map<string, { type: PrometheusMetric["type"]; help: string | null; labels: Map<string, Set<string>>; limits: Set<number> }>()
+    for (const labels of series) {
+        const name = labels.__name__ ?? ""
+        const suffix = SUFFIX.exec(name)?.[1]
+        if (!suffix) continue
+        const base = name.slice(0, -suffix.length - 1)
+        // No formato OpenMetrics, a família do contador é declarada sem o `_total`.
+        const family = declared.get(name) ?? declared.get(base)
+        if (family?.type === "gauge") continue
+        const key = suffix === "bucket" ? base : name
+        let metric = found.get(key)
+        if (!metric) found.set(key, (metric = { type: suffix === "bucket" ? "histogram" : suffix === "sum" ? "sum" : "counter", help: family?.help?.trim() || null, labels: new Map(), limits: new Set() }))
+        if (suffix === "bucket" && Number.isFinite(Number(labels.le))) metric.limits.add(Number(labels.le))
+        for (const [label, value] of Object.entries(labels)) if (!TARGET_LABELS.has(label)) metric.labels.set(label, (metric.labels.get(label) ?? new Set()).add(value))
+    }
+    return [...found]
+        .map(([name, { type, help, labels, limits }]) => ({
+            name,
+            type,
+            help,
+            labels: [...labels].map(([label, values]) => ({ name: label, values: [...values].sort().slice(0, PROMETHEUS_LABEL_VALUES_LIMIT), truncated: values.size > PROMETHEUS_LABEL_VALUES_LIMIT })).sort((a, b) => a.name.localeCompare(b.name)),
+            limits: type === "histogram" ? [...limits].sort((a, b) => a - b) : null,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+}
 
 export interface PrometheusReader {
     /** Alvos com a etiqueta `project`. */
@@ -100,6 +165,10 @@ export interface PrometheusReader {
     increase(scope: PrometheusScope, family: PrometheusFamily, windows: PrometheusWindows, signal?: AbortSignal): Promise<PrometheusSample[]>
     /** Fração de cada janela em que o alvo respondeu à coleta (0 a 1). Janela sem resposta não aparece. */
     coverage(scope: PrometheusScope, windows: PrometheusWindows, signal?: AbortSignal): Promise<{ endAt: number; ratio: number }[]>
+    /** Métricas acumuladas que o projeto expôs nas últimas 24 h, com labels e faixas. Medidores ficam fora. */
+    metrics(scope: PrometheusScope, signal?: AbortSignal): Promise<PrometheusMetrics>
+    /** Fração das medições do SDK que foi gravada em cada janela (0 a 1). Janela sem a métrica não aparece. */
+    sampleRatio(scope: PrometheusScope, windows: PrometheusWindows, signal?: AbortSignal): Promise<{ endAt: number; ratio: number }[]>
     /** Início dos dados guardados; `null` se o Prometheus não coleta as próprias métricas. */
     oldestSampleAt(signal?: AbortSignal): Promise<number | null>
 }
@@ -180,6 +249,21 @@ export function prometheusReader(baseUrl: string | undefined): PrometheusReader 
             const expected = Math.max(1, (windows.stepMs ?? windows.endAt - windows.startAt) / 1000 / COVERAGE_STEP_SECONDS)
             const samples = await perWindow((seconds) => `count_over_time(${up}[${Math.max(seconds, COVERAGE_STEP_SECONDS)}s:${COVERAGE_STEP_SECONDS}s])`, windows, signal)
             return samples.map(({ endAt, value }) => ({ endAt, ratio: Math.min(1, value / expected) }))
+        },
+        async metrics(scope, signal) {
+            const filter = selector(scope)
+            const match = encodeURIComponent(`{${filter},__name__=~".+_(total|bucket|sum|count)"}`)
+            const start = Math.floor(Date.now() / 1000) - SERIES_WINDOW_SECONDS
+            const [series, metadata] = await Promise.all([
+                // Uma a mais do que o limite: é assim que se sabe que faltou.
+                get(`/api/v1/series?match[]=${match}&start=${start}&limit=${MAX_SERIES + 1}`, seriesSchema, signal),
+                get(`/api/v1/targets/metadata?match_target=${encodeURIComponent(`{${filter}}`)}`, metadataSchema, signal),
+            ])
+            return { metrics: metricsOf(series.data.slice(0, MAX_SERIES), metadata.data), truncated: series.data.length > MAX_SERIES }
+        },
+        async sampleRatio(scope, windows, signal) {
+            const samples = await perWindow((seconds) => `avg(avg_over_time(telemetry_sample_ratio{${selector(scope)}}[${seconds}s]))`, windows, signal)
+            return samples.map(({ endAt, value }) => ({ endAt, ratio: Math.min(1, Math.max(0, value)) }))
         },
         async oldestSampleAt(signal) {
             const [row] = await vector("min(prometheus_tsdb_lowest_timestamp_seconds)", signal)

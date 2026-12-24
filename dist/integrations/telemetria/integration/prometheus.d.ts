@@ -49,6 +49,31 @@ export interface PrometheusSample {
     endAt: number;
     value: number;
 }
+/** Rótulo de uma métrica, sem os do alvo (`project`, `environment`, `job` e `instance`) nem o `le` das faixas. */
+export interface PrometheusMetricLabel {
+    name: string;
+    /** Em ordem alfabética, até `PROMETHEUS_LABEL_VALUES_LIMIT`. */
+    values: string[];
+    /** Há mais valores do que os devolvidos. */
+    truncated: boolean;
+}
+/**
+ * Métrica acumulada que o projeto expõe. Um histograma aparece com o nome-base (as faixas em `limits`, em segundos), e também
+ * como contador (`_count`) e soma (`_sum`).
+ */
+export interface PrometheusMetric {
+    name: string;
+    type: "counter" | "sum" | "histogram";
+    help: string | null;
+    labels: PrometheusMetricLabel[];
+    limits: number[] | null;
+}
+export interface PrometheusMetrics {
+    metrics: PrometheusMetric[];
+    /** O projeto expõe mais séries do que o limite da leitura: a lista está incompleta. */
+    truncated: boolean;
+}
+export declare const PROMETHEUS_LABEL_VALUES_LIMIT = 200;
 export interface PrometheusReader {
     /** Alvos com a etiqueta `project`. */
     targets(signal?: AbortSignal): Promise<PrometheusTarget[]>;
@@ -61,6 +86,13 @@ export interface PrometheusReader {
     increase(scope: PrometheusScope, family: PrometheusFamily, windows: PrometheusWindows, signal?: AbortSignal): Promise<PrometheusSample[]>;
     /** Fração de cada janela em que o alvo respondeu à coleta (0 a 1). Janela sem resposta não aparece. */
     coverage(scope: PrometheusScope, windows: PrometheusWindows, signal?: AbortSignal): Promise<{
+        endAt: number;
+        ratio: number;
+    }[]>;
+    /** Métricas acumuladas que o projeto expôs nas últimas 24 h, com labels e faixas. Medidores ficam fora. */
+    metrics(scope: PrometheusScope, signal?: AbortSignal): Promise<PrometheusMetrics>;
+    /** Fração das medições do SDK que foi gravada em cada janela (0 a 1). Janela sem a métrica não aparece. */
+    sampleRatio(scope: PrometheusScope, windows: PrometheusWindows, signal?: AbortSignal): Promise<{
         endAt: number;
         ratio: number;
     }[]>;

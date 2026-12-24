@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0
+
+- **Telemetria, descoberta de métricas (OPE-283):** `prometheusReader` ganha `metrics(scope)`, com as métricas acumuladas que o
+  projeto expôs nas últimas 24 h (tipo, descrição, labels com valores e faixas do histograma), e `sampleRatio(scope, windows)`,
+  com a fração das medições do SDK gravada em cada janela. As consultas continuam fixas.
+
 ## 0.32.0
 
 - **`ProviderModelCard`:** `fallbacksForAnyProvider` mostra a lista de fallback com qualquer provedor (antes, só com o OpenCode),

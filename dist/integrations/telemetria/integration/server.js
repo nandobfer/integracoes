@@ -6,7 +6,7 @@ import { TelemetrySourceError } from "./source-error.js";
 import { umamiReader } from "./umami.js";
 import { TELEMETRIA_INTEGRATION_ID } from "./index.js";
 /** Servidor do adaptador da central: leitores das fontes e teste de conexão. */
-export { prometheusReader } from "./prometheus.js";
+export { PROMETHEUS_LABEL_VALUES_LIMIT, prometheusReader } from "./prometheus.js";
 export { TelemetrySourceError } from "./source-error.js";
 export { umamiReader } from "./umami.js";
 export const umamiAccessOf = (values) => ({ url: values.umamiUrl, apiKey: values.umamiApiKey, username: values.umamiUsername, password: values.umamiPassword });

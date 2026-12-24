@@ -32,6 +32,25 @@ export function opencodeGoMonthlyAllowances(list, product) {
     }
     return allowances;
 }
+/** Todos os números de uma tarifa, em qualquer profundidade. */
+function pricesIn(value) {
+    if (typeof value === "number")
+        return [value];
+    return value && typeof value === "object" ? Object.values(value).flatMap(pricesIn) : [];
+}
+/**
+ * Custo máximo de uma chamada (US$): a maior tarifa do catálogo (faixas de contexto, escrita de cache e horário de pico) sobre
+ * toda a entrada e a saída. `null` = o catálogo não informa o preço.
+ */
+export function opencodeGoWorstCostUsd(raw, inputTokens, outputTokens) {
+    const { input, output } = raw?.cost?.text ?? {};
+    if (price(input?.price) === null || price(output?.price) === null)
+        return null;
+    const rate = (value) => Math.max(...pricesIn([value.price, value.cache, (value.overrides ?? []).map((item) => [item.price, item.cache])]));
+    const factor = Math.max(1, ...pricesIn((raw?.cost?.multipliers ?? []).map((item) => item.factor)));
+    const total = ((rate(input) * inputTokens + rate(output) * outputTokens) / 1e6) * factor;
+    return Number.isFinite(total) ? total : null;
+}
 /** API e base de um modelo. Base fora do gateway do Go é ignorada: a chave nunca vai para outro host. */
 export function opencodeGoRoute(raw) {
     const api = OPENCODE_GO_APIS.find((candidate) => raw?.api?.[candidate]) ?? "chat-completions";

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.0
+
+- **Chamada dentro da cota do OpenCode Go (OPE-277):** `checkOpencodeGoStep` lê a conta da chave na hora e só libera com "Use
+  balance" desligado e o pior custo da chamada dentro do que resta nas três janelas. `prepareModel` ganha `apiKeyId`, que fixa a
+  chave do OpenCode Go na geração, sem rodízio nem troca em falha.
+
 ## 0.34.0
 
 - **Cobrança além da cota (OPE-277):** `getOpencodeGoExtraUsage` (opção "Use balance" do OpenCode Go) e

@@ -27,6 +27,13 @@ export function isOpencodeGoReasoningLevel(value: string): value is OpencodeGoRe
     return isAiSdkReasoningLevel(value)
 }
 
+interface OpencodeGoRate {
+    price?: number
+    /** Leitura e escrita; a escrita pode variar pela duração (`{ "5m": …, "1h": … }`). */
+    cache?: unknown
+    overrides?: { price?: number; cache?: unknown }[]
+}
+
 /** Modelo como o gateway devolve (só os campos usados). */
 export interface OpencodeGoRawModel {
     id: string
@@ -36,7 +43,8 @@ export interface OpencodeGoRawModel {
     modalities?: { input?: string[] }
     capabilities?: { reasoning?: { supported?: boolean; effort?: string[] } }
     limit?: { context?: number }
-    cost?: { text?: { input?: { price?: number }; output?: { price?: number } } }
+    /** US$ por 1M de tokens; `overrides` = faixas de contexto e `multipliers` = horários com preço maior. */
+    cost?: { text?: { input?: OpencodeGoRate; output?: OpencodeGoRate }; multipliers?: { factor?: number }[] }
     api?: Partial<Record<string, { base_url?: string }>>
     /** Cota mensal do modelo por plano (`go`, `go-plus`…), em US$ de custo real; `null` nos gratuitos. */
     go?: { monthly_usage?: Partial<Record<string, number>> | null }
@@ -54,6 +62,25 @@ export function opencodeGoMonthlyAllowances(list: readonly OpencodeGoRawModel[],
         allowances.set(raw.id, typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null)
     }
     return allowances
+}
+
+/** Todos os números de uma tarifa, em qualquer profundidade. */
+function pricesIn(value: unknown): number[] {
+    if (typeof value === "number") return [value]
+    return value && typeof value === "object" ? Object.values(value).flatMap(pricesIn) : []
+}
+
+/**
+ * Custo máximo de uma chamada (US$): a maior tarifa do catálogo (faixas de contexto, escrita de cache e horário de pico) sobre
+ * toda a entrada e a saída. `null` = o catálogo não informa o preço.
+ */
+export function opencodeGoWorstCostUsd(raw: OpencodeGoRawModel | undefined, inputTokens: number, outputTokens: number): number | null {
+    const { input, output } = raw?.cost?.text ?? {}
+    if (price(input?.price) === null || price(output?.price) === null) return null
+    const rate = (value: OpencodeGoRate) => Math.max(...pricesIn([value.price, value.cache, (value.overrides ?? []).map((item) => [item.price, item.cache])]))
+    const factor = Math.max(1, ...pricesIn((raw?.cost?.multipliers ?? []).map((item) => item.factor)))
+    const total = ((rate(input!) * inputTokens + rate(output!) * outputTokens) / 1e6) * factor
+    return Number.isFinite(total) ? total : null
 }
 
 export interface OpencodeGoRoute {

@@ -70,6 +70,10 @@ export async function listOpencodeGoModels(signal) {
 export async function opencodeGoAllowances(product, options = {}) {
     return opencodeGoMonthlyAllowances(await loadCatalog(options.signal, false, options.apiKey), product);
 }
+/** Modelo como está no catálogo agora, sem a cópia em memória. */
+export async function opencodeGoCatalogModel(modelId, options) {
+    return (await loadCatalog(options.signal, true, options.apiKey)).find((model) => model.id === modelId);
+}
 /**
  * Catálogo para a geração: respeita o cancelamento de quem pediu e um limite próprio de poucos
  * segundos. Falhou (lento, fora do ar): usa o último catálogo bom, mesmo vencido, com aviso no log;
@@ -165,10 +169,13 @@ function opencodeGoFetch(session, onCost) {
 }
 /**
  * Modelo pronto para a AI SDK. `session` é o id estável da conversa (`x-opencode-session`: roteamento
- * e cache de prompt do Go); sem ele, cada geração ganha um id novo.
+ * e cache de prompt do Go); sem ele, cada geração ganha um id novo. `apiKeyId` fixa a chave, sem rodízio.
  */
 export async function createOpencodeGoModel(modelId, options = {}) {
-    const order = await requireAiProviderKeyOrder("ai_opencode_go", LABEL);
+    const pool = await requireAiProviderKeyOrder("ai_opencode_go", LABEL);
+    const order = options.apiKeyId ? pool.filter(({ id }) => id === options.apiKeyId) : pool;
+    if (!order.length)
+        throw new AiProviderError(`A chave escolhida do ${LABEL} não está mais em uso`);
     const session = options.session?.trim() || `opex-${randomUUID()}`;
     let pending = null;
     const keys = createKeyFailoverFetch({

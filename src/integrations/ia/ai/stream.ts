@@ -103,7 +103,7 @@ const DIRECT_PROVIDERS = {
 } as const satisfies Partial<Record<AiProviderId, () => Promise<{ provider: (modelId: string) => LanguageModel; currentKeyId: () => string }>>>
 
 /** Modelo da AI SDK pronto para o provedor (exportado para o loop de ferramentas do Agente Opex). */
-export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal" | "endUser" | "consumption">): Promise<PreparedModel> {
+export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal" | "endUser" | "consumption"> & { /** OpenCode Go: usa só esta chave, sem rodízio nem troca em falha. */ apiKeyId?: string | null }): Promise<PreparedModel> {
     if (request.provider === "opencode") {
         const { createOpencodeProvider } = await import("./opencode")
         const { provider, directory } = await createOpencodeProvider()
@@ -134,7 +134,7 @@ export async function prepareModel(request: Pick<AiStreamRequest, "provider" | "
     }
     if (request.provider === "opencode-go") {
         const { createOpencodeGoModel } = await import("./opencode-go")
-        const { model, meter, currentKeyId } = await createOpencodeGoModel(request.model, { session: request.session, signal: request.signal })
+        const { model, meter, currentKeyId } = await createOpencodeGoModel(request.model, { session: request.session, signal: request.signal, apiKeyId: request.apiKeyId })
         return {
             model,
             get apiKeyId() {

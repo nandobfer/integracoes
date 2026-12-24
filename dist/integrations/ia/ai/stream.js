@@ -56,7 +56,7 @@ export async function prepareModel(request) {
     }
     if (request.provider === "opencode-go") {
         const { createOpencodeGoModel } = await import("./opencode-go.js");
-        const { model, meter, currentKeyId } = await createOpencodeGoModel(request.model, { session: request.session, signal: request.signal });
+        const { model, meter, currentKeyId } = await createOpencodeGoModel(request.model, { session: request.session, signal: request.signal, apiKeyId: request.apiKeyId });
         return {
             model,
             get apiKeyId() {

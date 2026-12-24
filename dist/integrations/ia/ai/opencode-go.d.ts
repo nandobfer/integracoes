@@ -2,6 +2,7 @@ import type { LanguageModel } from "ai";
 import { type AiProviderKey } from "./api-keys";
 import { opencodeGoStatusMessage } from "./opencode-go-errors";
 import { OPENCODE_GO_API_URL } from "./endpoints";
+import { type OpencodeGoRawModel } from "./opencode-go-models";
 import { type AiStepCost } from "./provider-cost";
 import type { AiModelDto } from "./providers";
 /**
@@ -25,6 +26,11 @@ export declare function opencodeGoAllowances(product: string, options?: {
     apiKey?: string;
     signal?: AbortSignal;
 }): Promise<Map<string, number | null>>;
+/** Modelo como está no catálogo agora, sem a cópia em memória. */
+export declare function opencodeGoCatalogModel(modelId: string, options: {
+    apiKey: string;
+    signal?: AbortSignal;
+}): Promise<OpencodeGoRawModel | undefined>;
 /** Tipos de entrada do modelo pelo catálogo (cache); `null` quando o catálogo não respondeu. */
 export declare function opencodeGoModelInputs(modelId: string, signal?: AbortSignal): Promise<string[] | null>;
 /**
@@ -46,9 +52,10 @@ export interface OpencodeGoModel {
 }
 /**
  * Modelo pronto para a AI SDK. `session` é o id estável da conversa (`x-opencode-session`: roteamento
- * e cache de prompt do Go); sem ele, cada geração ganha um id novo.
+ * e cache de prompt do Go); sem ele, cada geração ganha um id novo. `apiKeyId` fixa a chave, sem rodízio.
  */
 export declare function createOpencodeGoModel(modelId: string, options?: {
     session?: string | null;
     signal?: AbortSignal;
+    apiKeyId?: string | null;
 }): Promise<OpencodeGoModel>;

@@ -86,7 +86,9 @@ export interface PreparedModel {
     dispose: () => Promise<void>;
 }
 /** Modelo da AI SDK pronto para o provedor (exportado para o loop de ferramentas do Agente Opex). */
-export declare function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal" | "endUser" | "consumption">): Promise<PreparedModel>;
+export declare function prepareModel(request: Pick<AiStreamRequest, "provider" | "model" | "variant" | "agent" | "title" | "session" | "signal" | "endUser" | "consumption"> & {
+    apiKeyId?: string | null;
+}): Promise<PreparedModel>;
 /** Temperatura e máximo de tokens só nos provedores com amostragem. A Anthropic não aceita temperatura
  * com raciocínio ligado; nos modelos de raciocínio da OpenAI a AI SDK descarta o que não se aplica. */
 export declare function samplingOptions(request: Pick<AiStreamRequest, "provider" | "variant" | "temperature" | "maxOutputTokens">): Pick<StreamTextOptions, "temperature" | "maxOutputTokens">;

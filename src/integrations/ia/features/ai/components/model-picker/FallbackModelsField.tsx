@@ -21,7 +21,14 @@ interface FallbackModelsFieldProps {
     models: { data?: AiModelDto[]; isLoading: boolean }
     /** Modelo principal do papel (o fallback igual a ele é apontado como erro). */
     primary: { model: string | null; variant: string | null }
+    /** Texto de apoio (padrão: o do turno do OpenCode). */
+    description?: string
+    /** `false`: os itens não têm variante (quem executa usa o padrão de cada modelo). */
+    variants?: boolean
+    disabled?: boolean
 }
+
+const DEFAULT_DESCRIPTION = "Tentados em ordem, no mesmo turno, quando o modelo falha no provedor (limite de uso, cota, indisponível). O agente continua o mesmo."
 
 /** Problema de um item da lista (mesma regra do schema): igual ao principal ou repetido. */
 export function fallbackIssue(list: ModelChoice[], index: number, primary: { model: string | null; variant: string | null }): string | null {
@@ -36,11 +43,13 @@ export function describeFallbacks(list: ModelChoice[] | null | undefined, models
 }
 
 /**
- * Lista ordenada de modelos de fallback do OpenCode (até 5): tentados em ordem quando o modelo
+ * Lista ordenada de modelos de fallback (até 5): tentados em ordem quando o modelo
  * principal (ou o anterior da lista) falha no provedor. Ordem por arrastar (dnd-kit). Compartilhada
  * pelas mesas, agentes (Adversário, Arquiteto, Revisor, Refinador, Maddox) e rotineiros (OPE-181).
  */
-export function FallbackModelsField({ id, value, onChange, models, primary }: FallbackModelsFieldProps) {
+export function FallbackModelsField({ id, value, onChange, models, primary: primaryChoice, description = DEFAULT_DESCRIPTION, variants = true, disabled = false }: FallbackModelsFieldProps) {
+    // Sem variantes, o mesmo modelo é sempre conflito, qualquer que seja a variante do principal.
+    const primary = variants ? primaryChoice : { ...primaryChoice, variant: null }
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
     const ids = value.map((_, index) => `${id}-item-${index}`)
     const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -55,7 +64,7 @@ export function FallbackModelsField({ id, value, onChange, models, primary }: Fa
                 <p id={`${id}-label`} className="text-sm font-medium">
                     Modelos de fallback
                 </p>
-                <p className="text-xs text-muted-foreground">Tentados em ordem, no mesmo turno, quando o modelo falha no provedor (limite de uso, cota, indisponível). O agente continua o mesmo.</p>
+                <p className="text-xs text-muted-foreground">{description}</p>
             </div>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
                 <SortableContext items={ids} strategy={verticalListSortingStrategy}>
@@ -69,6 +78,8 @@ export function FallbackModelsField({ id, value, onChange, models, primary }: Fa
                                     index={index}
                                     item={item}
                                     models={models}
+                                    variants={variants}
+                                    disabled={disabled}
                                     issue={fallbackIssue(value, index, primary)}
                                     onPick={(model) => update(index, { model: model.id, variant: null })}
                                     onVariant={(variant) => update(index, { variant })}
@@ -82,7 +93,7 @@ export function FallbackModelsField({ id, value, onChange, models, primary }: Fa
             {value.length < MAX_MODEL_FALLBACKS ? (
                 <ModelSearchPicker
                     trigger={
-                        <Button type="button" variant="outline" size="sm" className="gap-1.5">
+                        <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={disabled}>
                             <Plus className="h-3.5 w-3.5" aria-hidden /> Adicionar fallback
                         </Button>
                     }
@@ -103,16 +114,19 @@ interface FallbackRowProps {
     index: number
     item: ModelChoice
     models: { data?: AiModelDto[]; isLoading: boolean }
+    variants: boolean
+    disabled: boolean
     issue: string | null
     onPick: (model: AiModelDto) => void
     onVariant: (variant: string | null) => void
     onRemove: () => void
 }
 
-function FallbackRow({ sortableId, rowId, index, item, models, issue, onPick, onVariant, onRemove }: FallbackRowProps) {
+function FallbackRow({ sortableId, rowId, index, item, models, variants, disabled, issue, onPick, onVariant, onRemove }: FallbackRowProps) {
     const reduced = useReducedMotion()
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: sortableId })
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: sortableId, disabled })
     const model = models.data?.find((entry) => entry.id === item.model)
+    const showVariants = variants && Boolean(model && model.variants.length > 0)
     return (
         <motion.li
             ref={setNodeRef}
@@ -129,11 +143,11 @@ function FallbackRow({ sortableId, rowId, index, item, models, issue, onPick, on
                 </button>
                 <span className="mt-2 w-4 shrink-0 text-xs text-muted-foreground">{index + 1}.</span>
                 <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
-                    <div className={model && model.variants.length > 0 ? "min-w-0" : "min-w-0 sm:col-span-2"}>
-                        <ModelSearchPicker trigger={<FieldTrigger id={`${rowId}-model`} placeholder="Escolha o modelo" value={model ? model.name : item.model} />} models={models} onPick={onPick} matchTriggerWidth />
+                    <div className={showVariants ? "min-w-0" : "min-w-0 sm:col-span-2"}>
+                        <ModelSearchPicker trigger={<FieldTrigger id={`${rowId}-model`} placeholder="Escolha o modelo" disabled={disabled} value={model ? model.name : item.model} />} models={models} onPick={onPick} matchTriggerWidth />
                     </div>
-                    {model && model.variants.length > 0 && (
-                        <Select value={item.variant ?? DEFAULT_OPTION} onValueChange={(next) => onVariant(next === DEFAULT_OPTION ? null : next)}>
+                    {showVariants && model && (
+                        <Select disabled={disabled} value={item.variant ?? DEFAULT_OPTION} onValueChange={(next) => onVariant(next === DEFAULT_OPTION ? null : next)}>
                             <SelectTrigger id={`${rowId}-variant`} className="w-full" aria-label={`Variante do fallback ${index + 1}`}>
                                 <SelectValue />
                             </SelectTrigger>
@@ -149,7 +163,7 @@ function FallbackRow({ sortableId, rowId, index, item, models, issue, onPick, on
                     )}
                     {issue && <p className="text-xs text-destructive sm:col-span-2">{issue}</p>}
                 </div>
-                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={`Remover o fallback ${index + 1}`} onClick={onRemove}>
+                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={disabled} aria-label={`Remover o fallback ${index + 1}`} onClick={onRemove}>
                     <Trash2 className="h-4 w-4" aria-hidden />
                 </Button>
             </div>

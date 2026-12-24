@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { type FieldValues, type UseFormReturn } from "react-hook-form";
 import { type AiModelModality, type AiProviderId, type AiProviderStatusDto } from "../../../../ai/providers";
 /** Campos de provedor compartilhados pelas features de IA. */
@@ -27,6 +28,19 @@ interface ProviderModelCardProps<T extends FieldValues> {
     /** Caminho da lista de modelos de fallback no formulário (só com o OpenCode; OPE-181). */
     fallbacksName?: string;
     /**
+     * Mostra a lista de fallback com qualquer provedor (padrão: só com o OpenCode), para quem tenta as reservas fora do
+     * OpenCode. Os itens são modelos do provedor escolhido.
+     */
+    fallbacksForAnyProvider?: boolean;
+    /** `false`: os modelos de fallback não têm variante (quem executa usa o padrão de cada um). */
+    fallbackVariants?: boolean;
+    fallbacksDescription?: string;
+    /** Descrição do card (padrão: só os provedores conectados podem ser escolhidos). */
+    description?: ReactNode;
+    disabled?: boolean;
+    /** Campos extras da feature, no fim do card (ex.: temperatura). */
+    children?: ReactNode;
+    /**
      * Modalidades oferecidas no campo Modelo (OPE-268): com `"decision"`, os modelos de decisão do provedor entram na
      * lista com o selo "Decisão" e a escolha grava a modalidade em `names.modality`. Ausente = só a lista de sempre.
      */
@@ -41,5 +55,5 @@ export interface ProviderModelNames {
     modality?: string;
 }
 /** Provedor (só os conectados), modelo, agente (OpenCode) e variante/raciocínio. */
-export declare function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names, hideAgent, idPrefix, fallbacksName, modalities }: ProviderModelCardProps<T>): import("react").JSX.Element;
+export declare function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names, hideAgent, idPrefix, fallbacksName, fallbacksForAnyProvider, fallbackVariants, fallbacksDescription, description, disabled, children, modalities }: ProviderModelCardProps<T>): import("react").JSX.Element;
 export {};

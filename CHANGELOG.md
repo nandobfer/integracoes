@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.0
+
+- **`ProviderModelCard`:** `fallbacksForAnyProvider` mostra a lista de fallback com qualquer provedor (antes, só com o OpenCode),
+  `fallbackVariants={false}` tira a variante dos itens, e `fallbacksDescription`, `description`, `disabled` e `children` ajustam os
+  textos, travam o card e acrescentam campos da feature. Sem as props novas, nada muda.
+- **`FallbackModelsField`:** `description`, `variants` e `disabled`.
+
 ## 0.31.0
 
 - **Telemetria, leitura histórica (OPE-276):** `prometheusReader` ganha `increase` (aumento de uma família declarada no app, por

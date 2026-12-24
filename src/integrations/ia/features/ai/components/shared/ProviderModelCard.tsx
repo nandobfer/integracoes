@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { Controller, useWatch, type FieldValues, type UseFormReturn } from "react-hook-form"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../../../../react/ui/card"
 import { Field } from "../../../../../../react/ui/field"
@@ -43,6 +44,19 @@ interface ProviderModelCardProps<T extends FieldValues> {
     /** Caminho da lista de modelos de fallback no formulário (só com o OpenCode; OPE-181). */
     fallbacksName?: string
     /**
+     * Mostra a lista de fallback com qualquer provedor (padrão: só com o OpenCode), para quem tenta as reservas fora do
+     * OpenCode. Os itens são modelos do provedor escolhido.
+     */
+    fallbacksForAnyProvider?: boolean
+    /** `false`: os modelos de fallback não têm variante (quem executa usa o padrão de cada um). */
+    fallbackVariants?: boolean
+    fallbacksDescription?: string
+    /** Descrição do card (padrão: só os provedores conectados podem ser escolhidos). */
+    description?: ReactNode
+    disabled?: boolean
+    /** Campos extras da feature, no fim do card (ex.: temperatura). */
+    children?: ReactNode
+    /**
      * Modalidades oferecidas no campo Modelo (OPE-268): com `"decision"`, os modelos de decisão do provedor entram na
      * lista com o selo "Decisão" e a escolha grava a modalidade em `names.modality`. Ausente = só a lista de sempre.
      */
@@ -67,7 +81,7 @@ function errorAt(errors: Record<string, unknown>, path: string): string | undefi
 }
 
 /** Provedor (só os conectados), modelo, agente (OpenCode) e variante/raciocínio. */
-export function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names = DEFAULT_NAMES, hideAgent = false, idPrefix = "ai", fallbacksName, modalities }: ProviderModelCardProps<T>) {
+export function ProviderModelCard<T extends FieldValues>({ form, providers, onProviderChange, fixedProvider, names = DEFAULT_NAMES, hideAgent = false, idPrefix = "ai", fallbacksName, fallbacksForAnyProvider = false, fallbackVariants = true, fallbacksDescription, description, disabled = false, children, modalities }: ProviderModelCardProps<T>) {
     const cardForm = form as unknown as UseFormReturn<Record<string, unknown>>
     const errors = cardForm.formState.errors as Record<string, unknown>
     const watchedProvider = useWatch({ control: cardForm.control, name: names.provider }) as AiProviderId | null | undefined
@@ -87,7 +101,7 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
         <Card>
             <CardHeader>
                 <CardTitle className="text-base">Provedor e modelo</CardTitle>
-                <CardDescription>Só os provedores conectados podem ser escolhidos. Configure e teste-os em Provedores de IA.</CardDescription>
+                <CardDescription>{description ?? "Só os provedores conectados podem ser escolhidos. Configure e teste-os em Provedores de IA."}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
                 {!fixedProvider && (
@@ -97,6 +111,7 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
                             providers={providers}
                             allowed={providers.map((item) => item.id)}
                             value={provider}
+                            disabled={disabled}
                             onChange={(next) => onProviderChange?.(next as AiProviderId)}
                             emptyText="Nenhum provedor conectado: configure e teste um provedor em Provedores de IA."
                         />
@@ -110,7 +125,7 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
                         models={models}
                         modelId={modelId}
                         error={errorAt(errors, names.model)}
-                        disabled={!provider}
+                        disabled={disabled || !provider}
                         placeholder={provider ? "Escolha o modelo" : "Escolha o provedor primeiro"}
                         modality={modality}
                         onPick={(item) => {
@@ -153,7 +168,7 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
                     )}
                 </div>
 
-                {fallbacksName && provider === "opencode" && (
+                {fallbacksName && (provider === "opencode" || (fallbacksForAnyProvider && provider)) && (
                     <Controller
                         control={cardForm.control}
                         name={fallbacksName}
@@ -164,10 +179,14 @@ export function ProviderModelCard<T extends FieldValues>({ form, providers, onPr
                                 onChange={(next) => cardForm.setValue(fallbacksName, next, { shouldDirty: true, shouldValidate: true })}
                                 models={models}
                                 primary={{ model: modelId || null, variant: variantId ?? null }}
+                                description={fallbacksDescription}
+                                variants={fallbackVariants}
+                                disabled={disabled}
                             />
                         )}
                     />
                 )}
+                {children}
             </CardContent>
         </Card>
     )

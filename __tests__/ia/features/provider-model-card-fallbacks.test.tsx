@@ -13,7 +13,7 @@ import { framerMotionMock } from '../../helpers/framer-motion'
  * lista aparece abaixo do modelo e grava no campo do formulário; sem a prop (ou fora do OpenCode), não.
  */
 
-const models = { data: [{ id: 'anthropic/claude', name: 'Claude', variants: [], group: 'Anthropic' }, { id: 'deepseek/flash', name: 'Flash', variants: [], group: 'DeepSeek' }], isLoading: false, isError: false, error: null }
+const models = { data: [{ id: 'anthropic/claude', name: 'Claude', variants: [], group: 'Anthropic' }, { id: 'deepseek/flash', name: 'Flash', variants: ['high'], group: 'DeepSeek' }], isLoading: false, isError: false, error: null }
 
 vi.mock('framer-motion', () => framerMotionMock())
 vi.mock('@nandobfer/integracoes/modules/integrations/ia/features/ai/hooks/useAi', () => ({ useAiModels: () => models, useAiModelsByModality: () => models, useAiAgents: () => ({ data: [], isError: false, error: null }) }))
@@ -66,6 +66,23 @@ describe('ProviderModelCard com modelos de fallback', () => {
   it('aponta o fallback igual ao modelo principal', () => {
     render(<Harness fallbacksName="fallbacks" />)
     fireEvent.click(screen.getByText('escolher Claude'))
+    expect(screen.getByText('Igual ao modelo principal')).toBeTruthy()
+  })
+
+  it('com fallbacksForAnyProvider, a lista aparece fora do OpenCode; sem variantes, o principal repetido é conflito', () => {
+    function AnyProvider() {
+      const form = useForm<Values>({ defaultValues: { provider: 'gemini', model: 'deepseek/flash', agent: null, variant: 'high', fallbacks: [] } })
+      return (
+        <ProviderModelCard form={form} providers={[]} fixedProvider="gemini" fallbacksName="fallbacks" fallbacksForAnyProvider fallbackVariants={false} fallbacksDescription="Texto da feature">
+          <p>campo extra</p>
+        </ProviderModelCard>
+      )
+    }
+    render(<AnyProvider />)
+    expect(screen.getByText('Texto da feature')).toBeTruthy()
+    expect(screen.getByText('campo extra')).toBeTruthy()
+    fireEvent.click(screen.getByText('escolher Flash'))
+    expect(screen.queryByLabelText('Variante do fallback 1')).toBeNull()
     expect(screen.getByText('Igual ao modelo principal')).toBeTruthy()
   })
 

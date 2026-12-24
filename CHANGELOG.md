@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.2
+
+- **Telemetria, séries em zero (OPE-275):** as séries de `app_operation_duration_seconds` nascem em zero para cada operação
+  do catálogo, resultado e categoria de erro (11 por operação). Antes, o `increase` do Prometheus perdia a primeira medição
+  de cada série depois de um deploy.
+
 ## 0.30.1
 
 - **Telemetria, leitura por ambiente (OPE-275):** `collectionEnabled` e `operations` do `prometheusReader` recebem

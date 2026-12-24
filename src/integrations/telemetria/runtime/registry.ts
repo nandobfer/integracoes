@@ -57,6 +57,11 @@ function seriesOf(state: MetricsState, family: MetricFamily, labels: MetricLabel
     return series
 }
 
+/** Publica a série em zero antes da primeira medição. */
+export function initSeries(state: MetricsState, family: MetricFamily, labels: MetricLabels): void {
+    seriesOf(state, family, labels)
+}
+
 export function incrementCounter(state: MetricsState, family: MetricFamily, labels: MetricLabels, amount = 1): void {
     const series = seriesOf(state, family, labels)
     if (series) series.value += amount

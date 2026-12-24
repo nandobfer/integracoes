@@ -1,9 +1,9 @@
-import { TELEMETRY_BUCKETS, TELEMETRY_OPERATION_METRIC, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOutcome } from "./catalog"
+import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOperationDef, type TelemetryOutcome } from "./catalog"
 import { isTelemetryCancellation, telemetryErrorType, telemetryErrorTypeOfStatus } from "./errors"
 import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS, type TelemetryIngestReply, type TelemetryRejection, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol"
 import { telemetryBatchSchema } from "./schema"
 import { allowBatch, createIngestState, isSameOrigin, readLimitedBody, registerBatch, REJECTION_STATUS, type IngestState } from "./runtime/ingest"
-import { createMetricsState, incrementCounter, metricFamily, observeHistogram, renderMetricFamilies, type MetricLabels, type MetricsState } from "./runtime/registry"
+import { createMetricsState, incrementCounter, initSeries, metricFamily, observeHistogram, renderMetricFamilies, type MetricLabels, type MetricsState } from "./runtime/registry"
 import { addRollup, addTransport, createRollupsState, drainRollups, hourOf, restoreRollups, type RollupsState, type TelemetryDrain } from "./runtime/rollups"
 
 /**
@@ -92,6 +92,12 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
     const schema = telemetryBatchSchema(catalog)
 
     const operations = metricFamily(state.metrics, TELEMETRY_OPERATION_METRIC, { type: "histogram", help: "Duração das operações do catálogo, em segundos (medições amostradas)", limits: TELEMETRY_BUCKETS })
+    const labelsOf = (operation: TelemetryOperationDef, outcome: TelemetryOutcome, errorType: TelemetryErrorType | null) => ({ feature: operation.feature, operation: operation.name, side: operation.side, outcome, error_type: errorType ?? "none" })
+    // As séries nascem em zero: sem isso, o Prometheus não vê a primeira medição depois de um deploy como aumento.
+    for (const operation of catalog.operations) {
+        for (const outcome of ["ok", "cancelled"] as const) initSeries(state.metrics, operations, labelsOf(operation, outcome, null))
+        for (const errorType of TELEMETRY_ERROR_TYPES) initSeries(state.metrics, operations, labelsOf(operation, "error", errorType))
+    }
     const lost = metricFamily(state.metrics, "telemetry_client_lost_total", { type: "counter", help: "Sinais perdidos no navegador, por motivo" })
     const sendSeconds = metricFamily(state.metrics, "telemetry_client_send_seconds_total", { type: "counter", help: "Tempo gasto pelo navegador no envio dos lotes" })
     const batches = metricFamily(state.metrics, "telemetry_batches_total", { type: "counter", help: "Lotes recebidos do navegador, por resultado" })
@@ -101,7 +107,7 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
         if (!operation) return
         const at = now()
         state.lastSignalAt = at
-        observeHistogram(state.metrics, operations, { feature: operation.feature, operation: name, side: operation.side, outcome, error_type: errorType ?? "none" }, durationMs / 1000)
+        observeHistogram(state.metrics, operations, labelsOf(operation, outcome, errorType), durationMs / 1000)
         addRollup(state.rollups, at, { operation, outcome, errorType, durationMs, sampleRate, release: from })
     }
 

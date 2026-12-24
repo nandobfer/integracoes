@@ -29,6 +29,10 @@ function seriesOf(state, family, labels) {
     state.seriesCount++;
     return series;
 }
+/** Publica a série em zero antes da primeira medição. */
+export function initSeries(state, family, labels) {
+    seriesOf(state, family, labels);
+}
 export function incrementCounter(state, family, labels, amount = 1) {
     const series = seriesOf(state, family, labels);
     if (series)

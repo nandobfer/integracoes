@@ -1,9 +1,9 @@
-import { TELEMETRY_BUCKETS, TELEMETRY_OPERATION_METRIC } from "./catalog.js";
+import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC } from "./catalog.js";
 import { isTelemetryCancellation, telemetryErrorType, telemetryErrorTypeOfStatus } from "./errors.js";
 import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS } from "./protocol.js";
 import { telemetryBatchSchema } from "./schema.js";
 import { allowBatch, createIngestState, isSameOrigin, readLimitedBody, registerBatch, REJECTION_STATUS } from "./runtime/ingest.js";
-import { createMetricsState, incrementCounter, metricFamily, observeHistogram, renderMetricFamilies } from "./runtime/registry.js";
+import { createMetricsState, incrementCounter, initSeries, metricFamily, observeHistogram, renderMetricFamilies } from "./runtime/registry.js";
 import { addRollup, addTransport, createRollupsState, drainRollups, hourOf, restoreRollups } from "./runtime/rollups.js";
 /**
  * Servidor da telemetria, sem banco e sem a central: mede operações do catálogo, valida os lotes do navegador, monta o
@@ -27,6 +27,14 @@ export function createTelemetryServer(options) {
     });
     const schema = telemetryBatchSchema(catalog);
     const operations = metricFamily(state.metrics, TELEMETRY_OPERATION_METRIC, { type: "histogram", help: "Duração das operações do catálogo, em segundos (medições amostradas)", limits: TELEMETRY_BUCKETS });
+    const labelsOf = (operation, outcome, errorType) => ({ feature: operation.feature, operation: operation.name, side: operation.side, outcome, error_type: errorType ?? "none" });
+    // As séries nascem em zero: sem isso, o Prometheus não vê a primeira medição depois de um deploy como aumento.
+    for (const operation of catalog.operations) {
+        for (const outcome of ["ok", "cancelled"])
+            initSeries(state.metrics, operations, labelsOf(operation, outcome, null));
+        for (const errorType of TELEMETRY_ERROR_TYPES)
+            initSeries(state.metrics, operations, labelsOf(operation, "error", errorType));
+    }
     const lost = metricFamily(state.metrics, "telemetry_client_lost_total", { type: "counter", help: "Sinais perdidos no navegador, por motivo" });
     const sendSeconds = metricFamily(state.metrics, "telemetry_client_send_seconds_total", { type: "counter", help: "Tempo gasto pelo navegador no envio dos lotes" });
     const batches = metricFamily(state.metrics, "telemetry_batches_total", { type: "counter", help: "Lotes recebidos do navegador, por resultado" });
@@ -36,7 +44,7 @@ export function createTelemetryServer(options) {
             return;
         const at = now();
         state.lastSignalAt = at;
-        observeHistogram(state.metrics, operations, { feature: operation.feature, operation: name, side: operation.side, outcome, error_type: errorType ?? "none" }, durationMs / 1000);
+        observeHistogram(state.metrics, operations, labelsOf(operation, outcome, errorType), durationMs / 1000);
         addRollup(state.rollups, at, { operation, outcome, errorType, durationMs, sampleRate, release: from });
     }
     function start(operation) {

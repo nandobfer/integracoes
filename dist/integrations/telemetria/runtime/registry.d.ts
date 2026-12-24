@@ -20,6 +20,8 @@ export interface MetricsState {
 }
 export declare const createMetricsState: () => MetricsState;
 export declare function metricFamily(state: MetricsState, name: string, definition: Pick<MetricFamily, "type" | "help" | "limits">): MetricFamily;
+/** Publica a série em zero antes da primeira medição. */
+export declare function initSeries(state: MetricsState, family: MetricFamily, labels: MetricLabels): void;
 export declare function incrementCounter(state: MetricsState, family: MetricFamily, labels: MetricLabels, amount?: number): void;
 export declare function observeHistogram(state: MetricsState, family: MetricFamily, labels: MetricLabels, seconds: number): void;
 export declare function renderMetricFamilies(state: MetricsState): string[];

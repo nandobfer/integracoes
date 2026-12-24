@@ -82,10 +82,23 @@ describe('medição no servidor', () => {
     expect(first.render()).toContain('app_total{operation="a"} 2')
   })
 
+  it('as séries das operações nascem em zero, uma por resultado e categoria de erro', async () => {
+    const telemetry = create()
+    const count = (outcome: string, errorType = 'none') => `app_operation_duration_seconds_count{feature="tasks",operation="tasks.list.read",side="server",outcome="${outcome}",error_type="${errorType}"}`
+    const before = telemetry.render()
+    for (const series of [count('ok'), count('cancelled'), count('error', 'timeout')]) expect(before).toContain(`${series} 0`)
+    expect(telemetry.status().series).toBe(2 * 11)
+    await telemetry.measure('tasks.list.read', async () => 1)
+    const lines = telemetry.render().split('\n').filter((line) => line.startsWith(`${count('ok')} `))
+    expect(lines).toEqual([`${count('ok')} 1`])
+    expect(telemetry.status().series).toBe(2 * 11)
+  })
+
   it('para de criar séries no limite, conta as perdas e segue medindo as existentes', () => {
     const telemetry = create()
     const count = telemetry.counter('app_total')
-    for (let index = 0; index < TELEMETRY_SERVER_LIMITS.series + 5; index++) count({ operation: `op_${index}` })
+    const free = TELEMETRY_SERVER_LIMITS.series - telemetry.status().series
+    for (let index = 0; index < free + 5; index++) count({ operation: `op_${index}` })
     count({ operation: 'op_0' })
     const text = telemetry.render()
     expect(telemetry.status().series).toBe(TELEMETRY_SERVER_LIMITS.series)

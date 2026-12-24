@@ -51,6 +51,8 @@ return "reply" in result ? Response.json(result.reply) : new Response(null, { st
 - `measure` devolve o resultado ou relança o erro original. Uma falha da coleta não chega à operação.
 - `session`: identifique a sessão **autorizada pelo app**; `null` recusa. Ela só limita a frequência e não é gravada.
 - `counter` e `histogram` criam métricas próprias no mesmo exportador. Use labels de valores fechados.
+- As séries de cada operação nascem em zero (11 por operação, dentro do limite por processo): sem isso, o `increase` do
+  Prometheus perderia a primeira medição depois de um deploy.
 - Desligada, `render` responde só `telemetry_collection_enabled 0`: a coleta segue de pé e não parece falha.
 
 ### Guardar histórico
@@ -109,7 +111,7 @@ O contrato é HTTP e texto do Prometheus; não é preciso usar este pacote.
 
 - **Servidor:** publique `/metrics` numa porta privada com o histograma `app_operation_duration_seconds` (labels `feature`,
   `operation`, `side`, `outcome` e `error_type`, que vale `none` sem erro; faixas `0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30`) e
-  `telemetry_collection_enabled` (1 ou 0).
+  `telemetry_collection_enabled` (1 ou 0). Publique as séries em zero antes da primeira medição.
 - **Cliente:** envie ao backend do app:
 
 ```json

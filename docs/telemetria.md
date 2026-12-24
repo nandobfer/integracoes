@@ -56,6 +56,8 @@ return "reply" in result ? Response.json(result.reply) : new Response(null, { st
 - `releaseAge`: quantas versões a página está atrás do servidor (0 = a mesma), pelo histórico de deploys do app. Vira a label
   `release_age` (`0` a `5` ou `other`) de `app_operation_release_total`, que permite atribuir a contagem do Prometheus à versão
   da página sem usar build ou commit como label. Sem a função, só o build do próprio processo é reconhecido.
+- `onMeasurement` recebe cada medição contada (operação, resultado, tipo de erro, duração, amostragem e release). É síncrono:
+  guarde em memória e grave depois. Uma falha nele não chega à operação.
 - `counter` e `histogram` criam métricas próprias no mesmo exportador. Use labels de valores fechados.
 - As séries de cada operação nascem em zero (11 por operação, mais 21 nas do navegador, dentro do limite por processo): sem isso, o `increase` do
   Prometheus perderia a primeira medição depois de um deploy.
@@ -150,4 +152,8 @@ telemetriaServer()
 - `umamiReader(access)`: sites (do usuário e das equipes), páginas e eventos, no total ou por `tag` (`eventsByTag`; envie o
   build da página como `tag`, até 50 caracteres). A chave de API exige o Umami 3.4.0 ou mais
   recente e vale no lugar do usuário e da senha. Chave recusada é erro; o leitor não troca de credencial sozinho.
+- `increase(scope, family, windows)` lê uma métrica própria declarada no código do app (`metric`, `by`, `match`), em até 400
+  janelas iguais de até 15 dias. Janela sem amostra não aparece: ausência não é zero. O valor é estimado. `coverage` diz que
+  fração de cada janela teve coleta, e `oldestSampleAt`, desde quando há dados (exige que o Prometheus colete a si mesmo).
+- `pageviewSeries` e `eventSeries` agrupam por hora (até 48 h) ou dia (até 180 dias) no fuso informado.
 - Falhas chegam como `TelemetrySourceError`, com `kind` `unconfigured`, `denied` ou `transport`.

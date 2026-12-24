@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.0
+
+- **Telemetria, leitura histórica (OPE-276):** `prometheusReader` ganha `increase` (aumento de uma família declarada no app, por
+  janela, com nomes e labels validados), `coverage` (fração de cada janela com coleta) e `oldestSampleAt` (início dos dados
+  guardados). `umamiReader` ganha `pageviewSeries` e `eventSeries`, por hora (até 48 h) ou por dia (até 180 dias).
+- **Telemetria, observador:** `onMeasurement` em `createTelemetryServer`, chamado a cada medição contada, só com valores do
+  catálogo, tempo e release.
+
 ## 0.30.3
 
 - **Telemetria, versão da página nas fontes externas (OPE-275):** série nova `app_operation_release_total`, com a label fechada

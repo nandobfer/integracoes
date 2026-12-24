@@ -55,6 +55,12 @@ export function createTelemetryServer(options) {
         state.lastSignalAt = at;
         observeHistogram(state.metrics, operations, labelsOf(operation, outcome, errorType), durationMs / 1000);
         addRollup(state.rollups, at, { operation, outcome, errorType, durationMs, sampleRate, release: from });
+        try {
+            options.onMeasurement?.({ operation: operation.name, feature: operation.feature, side: operation.side, outcome, errorType, durationMs, sampleRate, release: from, at });
+        }
+        catch {
+            // O observador nunca interrompe a medição.
+        }
     }
     function start(operation) {
         const { enabled, sampleRate } = state.settings;

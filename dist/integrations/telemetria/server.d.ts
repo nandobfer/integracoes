@@ -1,4 +1,4 @@
-import { type TelemetryCatalog } from "./catalog";
+import { type TelemetryCatalog, type TelemetryErrorType, type TelemetryOperationDef, type TelemetryOutcome } from "./catalog";
 import { type TelemetryIngestReply, type TelemetryRejection, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol";
 import { type MetricLabels } from "./runtime/registry";
 import { type TelemetryDrain } from "./runtime/rollups";
@@ -11,6 +11,19 @@ export { isSameOrigin } from "./runtime/ingest";
 export type { TelemetryRejection } from "./protocol";
 export type { MetricLabels } from "./runtime/registry";
 export type { TelemetryDrain, TelemetryRollup, TelemetryTransport } from "./runtime/rollups";
+/** Uma medição já contada, sem dado do usuário: só valores do catálogo, tempo e release. */
+export interface TelemetryMeasurement {
+    operation: string;
+    feature: string;
+    side: TelemetryOperationDef["side"];
+    outcome: TelemetryOutcome;
+    errorType: TelemetryErrorType | null;
+    durationMs: number;
+    sampleRate: number;
+    release: TelemetryReleaseRef;
+    /** Epoch (ms) do fim da operação ou da chegada do lote. */
+    at: number;
+}
 export interface TelemetryServerOptions<Name extends string> extends Partial<TelemetrySettings> {
     catalog: TelemetryCatalog<Name>;
     /**
@@ -20,6 +33,8 @@ export interface TelemetryServerOptions<Name extends string> extends Partial<Tel
     key?: string;
     /** Release deste processo, gravada nos resumos das operações do servidor. */
     release?: Partial<TelemetryReleaseRef>;
+    /** Chamado a cada medição contada (servidor e navegador). Síncrono e rápido; uma falha aqui é ignorada. */
+    onMeasurement?: (measurement: TelemetryMeasurement) => void;
     now?: () => number;
     random?: () => number;
 }

@@ -23,6 +23,21 @@ export interface UmamiWebsite {
     domain: string | null
 }
 
+/** Hora só até 48 h: acima disso, o Umami troca a unidade sem avisar. */
+export interface UmamiSeriesRange {
+    startAt: number
+    endAt: number
+    unit: "hour" | "day"
+    /** Fuso IANA dos grupos (ex.: `America/Sao_Paulo`). */
+    timezone: string
+}
+
+export interface UmamiSeriesPoint {
+    /** Início do grupo no fuso pedido: `AAAA-MM-DD` ou `AAAA-MM-DDTHH:00`. */
+    bucket: string
+    count: number
+}
+
 export interface UmamiReader {
     websites(signal?: AbortSignal): Promise<UmamiWebsite[]>
     pageviews(websiteId: string, startAt: number, endAt: number, signal?: AbortSignal): Promise<number>
@@ -30,6 +45,10 @@ export interface UmamiReader {
     events(websiteId: string, startAt: number, endAt: number, signal?: AbortSignal): Promise<{ name: string; count: number }[]>
     /** Os mesmos eventos, só os enviados com esta `tag` (ex.: o build da página). */
     eventsByTag(websiteId: string, tag: string, startAt: number, endAt: number, signal?: AbortSignal): Promise<{ name: string; count: number }[]>
+    /** Páginas vistas ao longo do tempo. Só grupos com visitas. */
+    pageviewSeries(websiteId: string, range: UmamiSeriesRange, signal?: AbortSignal): Promise<UmamiSeriesPoint[]>
+    /** Eventos personalizados ao longo do tempo. */
+    eventSeries(websiteId: string, range: UmamiSeriesRange, signal?: AbortSignal): Promise<(UmamiSeriesPoint & { name: string })[]>
 }
 
 const loginSchema = z.object({ token: z.string().min(1).optional(), requiresTwoFactor: z.boolean().optional() })
@@ -38,6 +57,26 @@ const teamsSchema = z.object({ data: z.array(z.object({ id: z.string() })) })
 // A v2 devolve `{ value }`; a v3, o número.
 const statsSchema = z.object({ pageviews: z.union([z.coerce.number(), z.object({ value: z.coerce.number() }).transform(({ value }) => value)]) })
 const metricsSchema = z.array(z.object({ x: z.string().nullable(), y: z.coerce.number() }))
+
+const pageviewSeriesSchema = z.object({ pageviews: z.array(z.object({ x: z.string(), y: z.coerce.number() })) })
+const eventSeriesSchema = z.array(z.object({ x: z.string(), t: z.string(), y: z.coerce.number() }))
+
+const MAX_HOUR_RANGE_MS = 48 * 3_600_000
+const MAX_DAY_RANGE_MS = 180 * 86_400_000
+const TIMEZONE = /^[A-Za-z0-9_+/-]{1,50}$/
+
+/** O Umami varia o separador, o sufixo e a precisão conforme o banco e o fuso. */
+function bucketOf(value: string, unit: UmamiSeriesRange["unit"]): string | null {
+    const match = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}))?/.exec(value)
+    if (!match) return null
+    return unit === "day" ? match[1] : `${match[1]}T${match[2] ?? "00"}:00`
+}
+
+function seriesQuery({ startAt, endAt, unit, timezone }: UmamiSeriesRange): string {
+    const max = unit === "hour" ? MAX_HOUR_RANGE_MS : MAX_DAY_RANGE_MS
+    if (!(endAt > startAt) || endAt - startAt > max || !TIMEZONE.test(timezone)) throw new TelemetrySourceError("unconfigured", "Intervalo inválido para a consulta ao Umami")
+    return `startAt=${startAt}&endAt=${endAt}&unit=${unit}&timezone=${encodeURIComponent(timezone)}`
+}
 
 const tokens = new Map<string, string>()
 const sessionKey = (base: string, access: UmamiAccess) => createHash("sha256").update(JSON.stringify([base, access.username, access.password])).digest("hex")
@@ -119,6 +158,20 @@ export function umamiReader(access: UmamiAccess): UmamiReader {
             // A vírgula separa valores no filtro do Umami, que guarda até 50 caracteres.
             if (!TAG.test(tag)) throw new TelemetrySourceError("unconfigured", "Tag inválida para a consulta ao Umami")
             return events(websiteId, `startAt=${startAt}&endAt=${endAt}&tag=eq.${encodeURIComponent(tag)}`, signal)
+        },
+        async pageviewSeries(websiteId, range, signal) {
+            const { pageviews } = await get(sitePath(websiteId, `pageviews?${seriesQuery(range)}`), pageviewSeriesSchema, signal)
+            return pageviews.flatMap(({ x, y }) => {
+                const bucket = bucketOf(x, range.unit)
+                return bucket ? [{ bucket, count: y }] : []
+            })
+        },
+        async eventSeries(websiteId, range, signal) {
+            const rows = await get(sitePath(websiteId, `events/series?${seriesQuery(range)}`), eventSeriesSchema, signal)
+            return rows.flatMap(({ x, t, y }) => {
+                const bucket = bucketOf(t, range.unit)
+                return bucket ? [{ bucket, name: x, count: y }] : []
+            })
         },
     }
 }

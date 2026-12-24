@@ -26,6 +26,20 @@ interface SharedState {
     lastSignalAt: number | null
 }
 
+/** Uma medição já contada, sem dado do usuário: só valores do catálogo, tempo e release. */
+export interface TelemetryMeasurement {
+    operation: string
+    feature: string
+    side: TelemetryOperationDef["side"]
+    outcome: TelemetryOutcome
+    errorType: TelemetryErrorType | null
+    durationMs: number
+    sampleRate: number
+    release: TelemetryReleaseRef
+    /** Epoch (ms) do fim da operação ou da chegada do lote. */
+    at: number
+}
+
 export interface TelemetryServerOptions<Name extends string> extends Partial<TelemetrySettings> {
     catalog: TelemetryCatalog<Name>
     /**
@@ -35,6 +49,8 @@ export interface TelemetryServerOptions<Name extends string> extends Partial<Tel
     key?: string
     /** Release deste processo, gravada nos resumos das operações do servidor. */
     release?: Partial<TelemetryReleaseRef>
+    /** Chamado a cada medição contada (servidor e navegador). Síncrono e rápido; uma falha aqui é ignorada. */
+    onMeasurement?: (measurement: TelemetryMeasurement) => void
     now?: () => number
     random?: () => number
 }
@@ -125,6 +141,11 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
         state.lastSignalAt = at
         observeHistogram(state.metrics, operations, labelsOf(operation, outcome, errorType), durationMs / 1000)
         addRollup(state.rollups, at, { operation, outcome, errorType, durationMs, sampleRate, release: from })
+        try {
+            options.onMeasurement?.({ operation: operation.name, feature: operation.feature, side: operation.side, outcome, errorType, durationMs, sampleRate, release: from, at })
+        } catch {
+            // O observador nunca interrompe a medição.
+        }
     }
 
     function start(operation: Name): TelemetryServerInteraction {

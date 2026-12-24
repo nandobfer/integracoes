@@ -55,6 +55,21 @@ describe('medição no servidor', () => {
     expect(text).not.toMatch(/Fulano|2\.0\.0|b2/)
   })
 
+  it('avisa cada medição contada; falha do observador não chega à operação', async () => {
+    const seen: unknown[] = []
+    const telemetry = createTelemetryServer({ catalog, key: `teste-${++key}`, enabled: true, release: { version: '2.0.0', buildId: 'b2' }, now: () => clock, onMeasurement: (item) => {
+      seen.push(item)
+      throw new Error('observador')
+    } })
+    await expect(telemetry.measure('tasks.list.read', async () => 1)).resolves.toBe(1)
+    await telemetry.ingest(post(batch()), session)
+    expect(seen).toEqual([
+      { operation: 'tasks.list.read', feature: 'tasks', side: 'server', outcome: 'ok', errorType: null, durationMs: expect.any(Number), sampleRate: 1, release: { version: '2.0.0', buildId: 'b2' }, at: clock },
+      { operation: 'tasks.list.open', feature: 'tasks', side: 'browser', outcome: 'ok', errorType: null, durationMs: 300, sampleRate: 1, release: { version: '1.0.0', buildId: 'b1' }, at: clock },
+    ])
+    expect(telemetry.drain().rollups).toHaveLength(2)
+  })
+
   it('desligada não mede e só publica o indicador; ligar retoma sem recriar', async () => {
     const telemetry = create({ enabled: false })
     await telemetry.measure('tasks.list.read', async () => 1)

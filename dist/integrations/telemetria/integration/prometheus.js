@@ -13,6 +13,17 @@ const vectorSchema = z.object({
     status: z.literal("success"),
     data: z.object({ resultType: z.literal("vector"), result: z.array(z.object({ metric: z.record(z.string(), z.string()), value: z.tuple([z.number(), z.string()]) })) }),
 });
+const matrixSchema = z.object({
+    status: z.literal("success"),
+    data: z.object({ resultType: z.literal("matrix"), result: z.array(z.object({ metric: z.record(z.string(), z.string()), values: z.array(z.tuple([z.number(), z.string()])) })) }),
+});
+const METRIC = /^[a-zA-Z_:][a-zA-Z0-9_:]{0,120}$/;
+const LABEL = /^[a-zA-Z_][a-zA-Z0-9_]{0,60}$/;
+const LABEL_VALUE = /^[A-Za-z0-9 _.:/-]{1,120}$/;
+const MAX_LABELS = 6;
+const MAX_WINDOWS = 400;
+const MIN_WINDOW_MS = 1_000;
+const COVERAGE_STEP_SECONDS = 60;
 export function prometheusReader(baseUrl) {
     const base = baseUrl?.trim().replace(/\/+$/, "");
     async function get(path, schema, signal) {
@@ -37,6 +48,17 @@ export function prometheusReader(baseUrl) {
             throw new TelemetrySourceError("unconfigured", "Projeto ou ambiente inválido para a consulta");
         return `project="${project}",environment="${environment}"`;
     };
+    /** Uma consulta por conjunto de janelas: instantânea para uma, `query_range` para várias. */
+    async function perWindow(build, { startAt, endAt, stepMs = endAt - startAt }, signal) {
+        const windows = (endAt - startAt) / stepMs;
+        if (!(stepMs >= MIN_WINDOW_MS) || stepMs > MAX_RANGE_SECONDS * 1000 || !Number.isInteger(windows) || windows < 1 || windows > MAX_WINDOWS)
+            throw new TelemetrySourceError("unconfigured", "Intervalo inválido para a consulta");
+        const query = build(Math.round(stepMs / 1000));
+        const samples = windows === 1
+            ? (await vector(query, signal, endAt)).map(({ metric, value }) => ({ labels: metric, values: [value] }))
+            : (await get(`/api/v1/query_range?query=${encodeURIComponent(query)}&start=${(startAt + stepMs) / 1000}&end=${endAt / 1000}&step=${stepMs / 1000}`, matrixSchema, signal)).data.result.map(({ metric, values }) => ({ labels: metric, values }));
+        return samples.flatMap(({ labels, values }) => values.map(([at, value]) => ({ labels, endAt: Math.round(at * 1000), value: Number(value) }))).filter(({ value }) => Number.isFinite(value));
+    }
     async function increases(metric, by, scope, { startAt, endAt }, signal) {
         const seconds = Math.min(MAX_RANGE_SECONDS, Math.max(1, Math.round((endAt - startAt) / 1000)));
         const rows = await vector(`sum by (${by}) (increase(${metric}{${selector(scope)}}[${seconds}s]))`, signal, endAt);
@@ -64,6 +86,25 @@ export function prometheusReader(baseUrl) {
         async operationsByReleaseAge(scope, range, signal) {
             const rows = await increases(TELEMETRY_RELEASE_METRIC, "operation, outcome, release_age", scope, range, signal);
             return rows.map(({ labels, operation, outcome, count }) => ({ operation, outcome, count, age: /^\d$/.test(labels.release_age ?? "") ? Number(labels.release_age) : null }));
+        },
+        async increase(scope, { metric, by = [], match = {} }, windows, signal) {
+            const filters = Object.entries(match);
+            const valid = METRIC.test(metric) && [...by, ...filters.map(([label]) => label)].every((label) => LABEL.test(label)) && filters.every(([, value]) => LABEL_VALUE.test(value));
+            if (!valid || by.length > MAX_LABELS || filters.length > MAX_LABELS)
+                throw new TelemetrySourceError("unconfigured", "Métrica inválida para a consulta");
+            const labels = [selector(scope), ...filters.map(([label, value]) => `${label}="${value}"`)].join(",");
+            return perWindow((seconds) => `sum by (${by.join(", ")}) (increase(${metric}{${labels}}[${seconds}s]))`, windows, signal);
+        },
+        async coverage(scope, windows, signal) {
+            const up = `(max(up{${selector(scope)}}) == 1)`;
+            const expected = Math.max(1, (windows.stepMs ?? windows.endAt - windows.startAt) / 1000 / COVERAGE_STEP_SECONDS);
+            const samples = await perWindow((seconds) => `count_over_time(${up}[${Math.max(seconds, COVERAGE_STEP_SECONDS)}s:${COVERAGE_STEP_SECONDS}s])`, windows, signal);
+            return samples.map(({ endAt, value }) => ({ endAt, ratio: Math.min(1, value / expected) }));
+        },
+        async oldestSampleAt(signal) {
+            const [row] = await vector("min(prometheus_tsdb_lowest_timestamp_seconds)", signal);
+            const seconds = Number(row?.value[1]);
+            return seconds > 0 ? Math.round(seconds * 1000) : null;
         },
     };
 }

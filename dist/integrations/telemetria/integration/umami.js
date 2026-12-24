@@ -13,6 +13,24 @@ const teamsSchema = z.object({ data: z.array(z.object({ id: z.string() })) });
 // A v2 devolve `{ value }`; a v3, o número.
 const statsSchema = z.object({ pageviews: z.union([z.coerce.number(), z.object({ value: z.coerce.number() }).transform(({ value }) => value)]) });
 const metricsSchema = z.array(z.object({ x: z.string().nullable(), y: z.coerce.number() }));
+const pageviewSeriesSchema = z.object({ pageviews: z.array(z.object({ x: z.string(), y: z.coerce.number() })) });
+const eventSeriesSchema = z.array(z.object({ x: z.string(), t: z.string(), y: z.coerce.number() }));
+const MAX_HOUR_RANGE_MS = 48 * 3_600_000;
+const MAX_DAY_RANGE_MS = 180 * 86_400_000;
+const TIMEZONE = /^[A-Za-z0-9_+/-]{1,50}$/;
+/** O Umami varia o separador, o sufixo e a precisão conforme o banco e o fuso. */
+function bucketOf(value, unit) {
+    const match = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}))?/.exec(value);
+    if (!match)
+        return null;
+    return unit === "day" ? match[1] : `${match[1]}T${match[2] ?? "00"}:00`;
+}
+function seriesQuery({ startAt, endAt, unit, timezone }) {
+    const max = unit === "hour" ? MAX_HOUR_RANGE_MS : MAX_DAY_RANGE_MS;
+    if (!(endAt > startAt) || endAt - startAt > max || !TIMEZONE.test(timezone))
+        throw new TelemetrySourceError("unconfigured", "Intervalo inválido para a consulta ao Umami");
+    return `startAt=${startAt}&endAt=${endAt}&unit=${unit}&timezone=${encodeURIComponent(timezone)}`;
+}
 const tokens = new Map();
 const sessionKey = (base, access) => createHash("sha256").update(JSON.stringify([base, access.username, access.password])).digest("hex");
 const TAG = /^[A-Za-z0-9._+-]{1,50}$/;
@@ -94,6 +112,20 @@ export function umamiReader(access) {
             if (!TAG.test(tag))
                 throw new TelemetrySourceError("unconfigured", "Tag inválida para a consulta ao Umami");
             return events(websiteId, `startAt=${startAt}&endAt=${endAt}&tag=eq.${encodeURIComponent(tag)}`, signal);
+        },
+        async pageviewSeries(websiteId, range, signal) {
+            const { pageviews } = await get(sitePath(websiteId, `pageviews?${seriesQuery(range)}`), pageviewSeriesSchema, signal);
+            return pageviews.flatMap(({ x, y }) => {
+                const bucket = bucketOf(x, range.unit);
+                return bucket ? [{ bucket, count: y }] : [];
+            });
+        },
+        async eventSeries(websiteId, range, signal) {
+            const rows = await get(sitePath(websiteId, `events/series?${seriesQuery(range)}`), eventSeriesSchema, signal);
+            return rows.flatMap(({ x, t, y }) => {
+                const bucket = bucketOf(t, range.unit);
+                return bucket ? [{ bucket, name: x, count: y }] : [];
+            });
         },
     };
 }

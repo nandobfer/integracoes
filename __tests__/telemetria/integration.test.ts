@@ -110,6 +110,43 @@ describe('Prometheus', () => {
     expect(await reader.operations({ ...production, environment: 'preview' }, range)).toEqual([expect.objectContaining({ count: 40 })])
   })
 
+  it('família declarada por janelas: consulta fixa, janelas com amostra e nomes validados', async () => {
+    const seen: URL[] = []
+    routes['/api/v1/query_range'] = (url) => {
+      seen.push(url)
+      return { status: 'success', data: { resultType: 'matrix', result: [{ metric: { operation: 'save' }, values: [[3600, '4'], [7200, 'NaN'], [10800, '6.5']] }] } }
+    }
+    routes['/api/v1/query'] = (url) => {
+      seen.push(url)
+      return { status: 'success', data: { resultType: 'vector', result: [{ metric: { operation: 'save' }, value: [600, '2'] }] } }
+    }
+    const reader = prometheusReader('http://p')
+    const family = { metric: 'fomia_operations_total', by: ['operation'], match: { result: 'error' } }
+    expect(await reader.increase(production, family, { startAt: 0, endAt: 10_800_000, stepMs: 3_600_000 })).toEqual([
+      { labels: { operation: 'save' }, endAt: 3_600_000, value: 4 },
+      { labels: { operation: 'save' }, endAt: 10_800_000, value: 6.5 },
+    ])
+    expect(Object.fromEntries(seen[0].searchParams)).toEqual({ query: 'sum by (operation) (increase(fomia_operations_total{project="opex",environment="production",result="error"}[3600s]))', start: '3600', end: '10800', step: '3600' })
+    expect(await reader.increase(production, family, { startAt: 0, endAt: 600_000 })).toEqual([{ labels: { operation: 'save' }, endAt: 600_000, value: 2 }])
+    const hour = { startAt: 0, endAt: 3_600_000 }
+    for (const bad of [{ metric: 'a} or up{' }, { metric: 'a', by: ['x) or (y'] }, { metric: 'a', match: { b: '"} or up{a="' } }]) await expect(reader.increase(production, bad, hour)).rejects.toMatchObject({ kind: 'unconfigured' })
+    for (const windows of [{ startAt: 0, endAt: 0 }, { ...hour, stepMs: 1_000 }, { ...hour, stepMs: 7_000_000 }]) await expect(reader.increase(production, family, windows)).rejects.toMatchObject({ kind: 'unconfigured' })
+  })
+
+  it('cobertura vira fração da janela, e a retenção vem do próprio Prometheus', async () => {
+    let query = ''
+    routes['/api/v1/query'] = (url) => {
+      query = url.searchParams.get('query')!
+      return { status: 'success', data: { resultType: 'vector', result: [{ metric: {}, value: [3600, query.startsWith('min') ? '1798059247' : '45'] }] } }
+    }
+    const reader = prometheusReader('http://p')
+    expect(await reader.coverage(production, { startAt: 0, endAt: 3_600_000 })).toEqual([{ endAt: 3_600_000, ratio: 0.75 }])
+    expect(query).toBe('count_over_time((max(up{project="opex",environment="production"}) == 1)[3600s:60s])')
+    expect(await reader.oldestSampleAt()).toBe(1_798_059_247_000)
+    routes['/api/v1/query'] = () => ({ status: 'success', data: { resultType: 'vector', result: [] } })
+    expect(await reader.oldestSampleAt()).toBeNull()
+  })
+
   it('separa falta de endereço, recusa e falha de transporte', async () => {
     await expect(prometheusReader('').targets()).rejects.toMatchObject({ kind: 'unconfigured' })
     routes['/api/v1/targets'] = () => json({}, 403)
@@ -171,6 +208,21 @@ describe('Umami', () => {
     routes['/api/websites/s1/metrics'] = (url) => (url.searchParams.get('tag') === 'eq.1.2.3-abc' ? [{ x: 'task_filter_apply', y: 2 }] : [])
     expect(await reader.eventsByTag('s1', '1.2.3-abc', 1, 2)).toEqual([{ name: 'task_filter_apply', count: 2 }])
     await expect(reader.eventsByTag('s1', 'a,b', 1, 2)).rejects.toMatchObject({ kind: 'unconfigured' })
+  })
+
+  it('séries de páginas e eventos normalizam os grupos e recusam a hora acima de 48 h', async () => {
+    let params: Record<string, string> = {}
+    routes['/api/websites/s1/pageviews'] = (url) => {
+      params = Object.fromEntries(url.searchParams)
+      return { pageviews: [{ x: '2026-12-24T00:00:00Z', y: '5' }], sessions: [] }
+    }
+    routes['/api/websites/s1/events/series'] = () => [{ x: 'task_filter_apply', t: '2026-12-24 10:00:00', y: 2 }]
+    const reader = umamiReader({ url: 'https://u', apiKey: 'umami_x' })
+    const day = 86_400_000
+    expect(await reader.pageviewSeries('s1', { startAt: 0, endAt: 7 * day, unit: 'day', timezone: 'America/Sao_Paulo' })).toEqual([{ bucket: '2026-12-24', count: 5 }])
+    expect(params).toEqual({ startAt: '0', endAt: String(7 * day), unit: 'day', timezone: 'America/Sao_Paulo' })
+    expect(await reader.eventSeries('s1', { startAt: 0, endAt: day, unit: 'hour', timezone: 'UTC' })).toEqual([{ bucket: '2026-12-24T10:00', name: 'task_filter_apply', count: 2 }])
+    await expect(reader.eventSeries('s1', { startAt: 0, endAt: 3 * day, unit: 'hour', timezone: 'UTC' })).rejects.toMatchObject({ kind: 'unconfigured' })
   })
 })
 

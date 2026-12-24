@@ -11,7 +11,7 @@ vi.mock('@nandobfer/integracoes/modules/server/debug', () => ({
   debugFetch: (_debug: unknown, _label: string, url: string, init: RequestInit) => mocks.fetch(url, init),
 }))
 
-import { getOpencodeGoUsage, refreshOpencodeGoUsage, resetGoUsageCacheForTests, runOpencodeGoUsageRefresh } from '@nandobfer/integracoes/modules/integrations/ia/features/opencode-quota/server/go-usage'
+import { getOpencodeGoExtraUsage, getOpencodeGoUsage, refreshOpencodeGoUsage, resetGoUsageCacheForTests, runOpencodeGoUsageRefresh } from '@nandobfer/integracoes/modules/integrations/ia/features/opencode-quota/server/go-usage'
 import { resetGoSeriesCacheForTests } from '@nandobfer/integracoes/modules/integrations/ia/features/opencode-quota/server/go-series'
 
 const NOW = Date.parse('2026-11-16T19:57:00.000Z')
@@ -478,5 +478,30 @@ describe('rotina opencode-go-usage-refresh', () => {
     mocks.active.mockResolvedValue(null)
     expect(await runOpencodeGoUsageRefresh()).toMatch(/Sem chave/)
     expect(mocks.fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('getOpencodeGoExtraUsage', () => {
+  it('só é "off" com a opção comprovadamente desligada em todas as chaves em uso', async () => {
+    mocks.pool.mockResolvedValue([KEY, KEY2])
+    otherStatus = status()
+    expect(await getOpencodeGoExtraUsage()).toEqual({ state: 'off', keys: [] })
+
+    resetGoUsageCacheForTests()
+    otherStatus = { ...status(), useBalance: true }
+    expect(await getOpencodeGoExtraUsage()).toEqual({ state: 'on', keys: ['Trabalho'] })
+
+    resetGoUsageCacheForTests()
+    otherStatus = { ...status(), useBalance: undefined }
+    expect(await getOpencodeGoExtraUsage()).toEqual({ state: 'unknown', keys: ['Trabalho'] })
+
+    resetGoUsageCacheForTests()
+    otherStatus = () => text('{"_tag":"Boom"}', 500)
+    expect(await getOpencodeGoExtraUsage()).toEqual({ state: 'unknown', keys: ['Trabalho'] })
+  })
+
+  it('sem chave em uso não afirma nada', async () => {
+    mocks.pool.mockResolvedValue([])
+    expect(await getOpencodeGoExtraUsage()).toEqual({ state: 'unknown', keys: [] })
   })
 })

@@ -2,6 +2,7 @@ import { getAiProviderKeyById, getAiProviderKeyPool, getPrimaryAiProviderKey, ty
 import { loggerFor } from "../../../../../server/services"
 import { publishAppEvent } from "../../../../../server/services"
 import { API_KEY_ID_PATTERN, USAGE_KEY_ALL } from "../../ai/usage-key-filter"
+import { extraUsageOf, type SubscriptionExtraUsage } from "../../ai/extra-usage"
 import type { UsageQuery } from "../../ai/provider-usage"
 import { DAY_MS, buildCycleChart, cycleDayKeys, cycleForecast, dayStartMs, meterPercent, meterRatio, utcDateKey } from "../../subscription-usage/cycle-logic"
 import { CC_MIN_REFRESH_MS, CC_READ_CACHE_MS, CC_READ_CONCURRENCY, COMMAND_CODE_USAGE_UPDATED_EVENT } from "../constants"
@@ -151,6 +152,20 @@ async function readKeys(keys: readonly AiProviderKey[], options: { force: boolea
     const changed = results.filter((item): item is KeyRead => "read" in item && item.changed)
     if (changed.length) await publishAppEvent(COMMAND_CODE_USAGE_UPDATED_EVENT, { checkedAt: new Date(Math.max(...changed.map((item) => item.at))).toISOString() }).catch(() => undefined)
     return results
+}
+
+/**
+ * Créditos comprados das contas das chaves em uso: com saldo, o Command Code gasta deles quando uma janela ou a cota do mês
+ * acaba. A recarga automática não aparece na API da CLI; quando ela compra créditos, a leitura seguinte já devolve `on`.
+ */
+export async function getCommandCodeExtraUsage(): Promise<SubscriptionExtraUsage> {
+    const reads = await readKeys(await getAiProviderKeyPool("ai_command_code"), { force: false, nowMs: Date.now() })
+    return extraUsageOf(
+        reads.map((item) => {
+            const purchased = "read" in item ? item.read.credits.credits.purchasedCredits : null
+            return { name: item.key.name, enabled: purchased == null ? null : purchased > 0 }
+        }),
+    )
 }
 
 const round1 = (value: number | null) => (value === null ? null : Math.round(value * 10) / 10)

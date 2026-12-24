@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0
+
+- **Cobrança além da cota (OPE-277):** `getOpencodeGoExtraUsage` (opção "Use balance" do OpenCode Go) e
+  `getCommandCodeExtraUsage` (créditos comprados do Command Code) informam se alguma chave em uso passa a cobrar quando a cota
+  da assinatura acaba: `off`, `on` ou `unknown`. O DTO do consumo não muda.
+
 ## 0.33.0
 
 - **Telemetria, descoberta de métricas (OPE-283):** `prometheusReader` ganha `metrics(scope)`, com as métricas acumuladas que o

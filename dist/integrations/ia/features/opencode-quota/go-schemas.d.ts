@@ -1,6 +1,7 @@
 import { z } from "zod";
 export declare const goStatusSchema: z.ZodObject<{
     product: z.ZodString;
+    useBalance: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
     access: z.ZodObject<{
         startsAt: z.ZodISODateTime;
         endsAt: z.ZodISODateTime;

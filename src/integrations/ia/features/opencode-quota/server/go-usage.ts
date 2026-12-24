@@ -3,6 +3,7 @@ import { opencodeGoAllowances } from "../../../ai/opencode-go"
 import { loggerFor } from "../../../../../server/services"
 import { publishAppEvent } from "../../../../../server/services"
 import { API_KEY_ID_PATTERN, USAGE_KEY_ALL } from "../../ai/usage-key-filter"
+import { extraUsageOf, type SubscriptionExtraUsage } from "../../ai/extra-usage"
 import type { UsageQuery } from "../../ai/provider-usage"
 import { GO_HISTORY_DAYS, GO_METER_IDS, GO_METER_LABELS, GO_MIN_REFRESH_MS, GO_STATUS_CACHE_MS, GO_STATUS_CONCURRENCY, OPENCODE_GO_USAGE_UPDATED_EVENT, GO_REQUEST_TIMEOUT_MS, type GoMeterId } from "../go-constants"
 import {
@@ -133,6 +134,12 @@ async function readStatuses(keys: readonly AiProviderKey[], options: { force: bo
         await publishAppEvent(OPENCODE_GO_USAGE_UPDATED_EVENT, { checkedAt: new Date(at).toISOString() }).catch(() => undefined)
     }
     return reads
+}
+
+/** "Use balance" das assinaturas das chaves em uso. Reaproveita a leitura recente do status (`GO_STATUS_CACHE_MS`). */
+export async function getOpencodeGoExtraUsage(): Promise<SubscriptionExtraUsage> {
+    const reads = await readStatuses(await getAiProviderKeyPool("ai_opencode_go"), { force: false, nowMs: Date.now() })
+    return extraUsageOf(reads.map((item) => ({ name: item.key.name, enabled: "read" in item ? (item.read.status.useBalance ?? null) : null })))
 }
 
 /**

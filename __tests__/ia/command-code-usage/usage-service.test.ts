@@ -13,7 +13,7 @@ vi.mock('@nandobfer/integracoes/modules/server/debug', () => ({
   debugFetch: (_debug: unknown, _label: string, url: string, init: RequestInit) => mocks.fetch(url, init),
 }))
 
-import { getCommandCodeUsage, refreshCommandCodeUsage, resetCcUsageCacheForTests, runCommandCodeUsageRefresh } from '@nandobfer/integracoes/modules/integrations/ia/features/command-code-usage/server/usage'
+import { getCommandCodeExtraUsage, getCommandCodeUsage, refreshCommandCodeUsage, resetCcUsageCacheForTests, runCommandCodeUsageRefresh } from '@nandobfer/integracoes/modules/integrations/ia/features/command-code-usage/server/usage'
 import { resetCcSeriesCacheForTests } from '@nandobfer/integracoes/modules/integrations/ia/features/command-code-usage/server/series'
 
 const NOW = Date.parse('2026-11-07T12:00:00.000Z')
@@ -258,5 +258,26 @@ describe('cache, botão e rotina', () => {
     mocks.fetch.mockClear()
     expect(await runCommandCodeUsageRefresh()).toBe('Sem chave do Command Code em uso')
     expect(mocks.fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('getCommandCodeExtraUsage', () => {
+  const credits = (extra: Record<string, unknown>) => ({ credits: { monthlyCredits: 60, freeCredits: 5, ...extra }, windowLimits: null })
+
+  it('créditos comprados significam cobrança além da cota; os gratuitos, não', async () => {
+    expect(await getCommandCodeExtraUsage()).toEqual({ state: 'on', keys: ['Pessoal'] })
+
+    resetCcUsageCacheForTests()
+    accounts[KEY.apiKey]!.credits = credits({ purchasedCredits: 0 })
+    expect(await getCommandCodeExtraUsage()).toEqual({ state: 'off', keys: [] })
+  })
+
+  it('sem o campo ou com a leitura falhando, não confirma', async () => {
+    accounts[KEY.apiKey]!.credits = credits({})
+    expect(await getCommandCodeExtraUsage()).toEqual({ state: 'unknown', keys: ['Pessoal'] })
+
+    resetCcUsageCacheForTests()
+    override = () => json({ error: 'x' }, 500)
+    expect(await getCommandCodeExtraUsage()).toEqual({ state: 'unknown', keys: ['Pessoal'] })
   })
 })

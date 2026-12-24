@@ -3,7 +3,7 @@ import { z } from "zod"
 /**
  * Respostas da API do Console do OpenCode Go (interna, não documentada): só os campos usados. O `z.object`
  * descarta o resto — inclusive os dados de pagamento do `go/status` (`subscriberUserId`, `paymentMethodId`,
- * `paymentMethodKind`, `upgradePrice`, `teamsUpgradePrice`, `nextPeriodPaid`, `useBalance`…).
+ * `paymentMethodKind`, `upgradePrice`, `teamsUpgradePrice`, `nextPeriodPaid`…).
  * Os valores em micro-cents chegam como string.
  */
 
@@ -18,6 +18,8 @@ const meterSchema = z.object({
 
 export const goStatusSchema = z.object({
     product: z.string().min(1),
+    /** "Use balance": acima da cota, o Go cobra do saldo do workspace em vez de recusar o pedido. */
+    useBalance: z.boolean().nullish(),
     access: z.object({
         startsAt: instant,
         endsAt: instant,

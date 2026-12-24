@@ -3,6 +3,7 @@ import { opencodeGoAllowances } from "../../../ai/opencode-go.js";
 import { loggerFor } from "../../../../../server/services.js";
 import { publishAppEvent } from "../../../../../server/services.js";
 import { API_KEY_ID_PATTERN, USAGE_KEY_ALL } from "../../ai/usage-key-filter.js";
+import { extraUsageOf } from "../../ai/extra-usage.js";
 import { GO_HISTORY_DAYS, GO_METER_IDS, GO_METER_LABELS, GO_MIN_REFRESH_MS, GO_STATUS_CACHE_MS, GO_STATUS_CONCURRENCY, OPENCODE_GO_USAGE_UPDATED_EVENT, GO_REQUEST_TIMEOUT_MS } from "../go-constants.js";
 import { addDaysKey, buildGoChart, combineGoDays, cycleDayKeys, goCycleFor, goForecast, goPreCycleDayKeys, goPreCycleRatio, goReferenceIndex, groupGoSubscriptions, meterPercent, meterRatio, sumGoMeters, utcDateKey, } from "../go-logic.js";
 import { fetchGoStatus, GoConsoleError } from "./go-api.js";
@@ -85,6 +86,11 @@ async function readStatuses(keys, options) {
         await publishAppEvent(OPENCODE_GO_USAGE_UPDATED_EVENT, { checkedAt: new Date(at).toISOString() }).catch(() => undefined);
     }
     return reads;
+}
+/** "Use balance" das assinaturas das chaves em uso. Reaproveita a leitura recente do status (`GO_STATUS_CACHE_MS`). */
+export async function getOpencodeGoExtraUsage() {
+    const reads = await readStatuses(await getAiProviderKeyPool("ai_opencode_go"), { force: false, nowMs: Date.now() });
+    return extraUsageOf(reads.map((item) => ({ name: item.key.name, enabled: "read" in item ? (item.read.status.useBalance ?? null) : null })));
 }
 /**
  * Fim do período do filtro (padrão: agora). Ele escolhe o ciclo do gráfico (`goCycleFor`): o padrão "Último

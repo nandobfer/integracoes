@@ -39,7 +39,11 @@ export interface TelemetryOperationDef {
     readonly description?: string
     /** Evento de produto (ex.: Umami) emitido quando a operação termina com `ok`, na mesma amostra. */
     readonly event?: string
+    /** Resultados possíveis; padrão: todos. Declarar só os que existem reduz as séries. Um resultado de fora nunca é contado. */
+    readonly outcomes?: readonly TelemetryOutcome[]
 }
+
+export const telemetryOutcomesOf = (operation: Pick<TelemetryOperationDef, "outcomes">): readonly TelemetryOutcome[] => operation.outcomes ?? TELEMETRY_OUTCOMES
 
 export interface TelemetryCatalog<Name extends string = string> {
     readonly operations: readonly TelemetryOperationDef[]
@@ -59,6 +63,8 @@ export function defineTelemetryCatalog<const Ops extends readonly TelemetryOpera
         if (!OPERATION_NAME.test(operation.name) || operation.name.length > 80) throw new Error(`Catálogo de telemetria: nome inválido "${operation.name}"`)
         if (!SLUG.test(operation.feature)) throw new Error(`Catálogo de telemetria: área inválida em "${operation.name}"`)
         if (operation.event !== undefined && !SLUG.test(operation.event)) throw new Error(`Catálogo de telemetria: evento inválido em "${operation.name}"`)
+        const { outcomes } = operation
+        if (outcomes && (outcomes.length === 0 || new Set(outcomes).size !== outcomes.length || outcomes.some((outcome) => !TELEMETRY_OUTCOMES.includes(outcome)))) throw new Error(`Catálogo de telemetria: resultados inválidos em "${operation.name}"`)
         if (byName.has(operation.name)) throw new Error(`Catálogo de telemetria: operação repetida "${operation.name}"`)
         byName.set(operation.name, operation)
     }

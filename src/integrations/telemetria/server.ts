@@ -1,4 +1,4 @@
-import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC, TELEMETRY_OUTCOMES, TELEMETRY_RELEASE_AGES, TELEMETRY_RELEASE_METRIC, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOperationDef, type TelemetryOutcome } from "./catalog"
+import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC, TELEMETRY_RELEASE_AGES, TELEMETRY_RELEASE_METRIC, telemetryOutcomesOf, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOperationDef, type TelemetryOutcome } from "./catalog"
 import { isTelemetryCancellation, telemetryErrorType, telemetryErrorTypeOfStatus } from "./errors"
 import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS, type TelemetryIngestReply, type TelemetryRejection, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol"
 import { telemetryBatchSchema } from "./schema"
@@ -51,6 +51,11 @@ export interface TelemetryServerOptions<Name extends string> extends Partial<Tel
     release?: Partial<TelemetryReleaseRef>
     /** Chamado a cada medição contada (servidor e navegador). Síncrono e rápido; uma falha aqui é ignorada. */
     onMeasurement?: (measurement: TelemetryMeasurement) => void
+    /**
+     * Séries por processo (padrão 500, até 2.000). Com a mesma `key` em bundles diferentes, vale o maior valor pedido.
+     * Confira também as amostras: cada série de histograma publica uma linha por faixa, mais três.
+     */
+    maxSeries?: number
     now?: () => number
     random?: () => number
 }
@@ -107,28 +112,31 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
     const release: TelemetryReleaseRef = { version: options.release?.version ?? null, buildId: options.release?.buildId ?? null }
     const symbol = Symbol.for(`@nandobfer/integracoes/telemetria/${options.key ?? "default"}`)
     const shared = globalThis as typeof globalThis & Record<symbol, SharedState | undefined>
+    const maxSeries = seriesLimit(options.maxSeries)
     const state = (shared[symbol] ??= {
         settings: { enabled: options.enabled ?? false, sampleRate: normalizeSampleRate(options.sampleRate ?? 1) },
-        metrics: createMetricsState(),
+        metrics: createMetricsState(maxSeries),
         rollups: createRollupsState(),
         ingest: createIngestState(),
         lastBatchAt: null,
         lastSignalAt: null,
     })
+    state.metrics.maxSeries = Math.max(state.metrics.maxSeries, maxSeries)
     const schema = telemetryBatchSchema(catalog)
 
     const operations = metricFamily(state.metrics, TELEMETRY_OPERATION_METRIC, { type: "histogram", help: "Duração das operações do catálogo, em segundos (medições amostradas)", limits: TELEMETRY_BUCKETS })
     const labelsOf = (operation: TelemetryOperationDef, outcome: TelemetryOutcome, errorType: TelemetryErrorType | null) => ({ feature: operation.feature, operation: operation.name, side: operation.side, outcome, error_type: errorType ?? "none" })
     // As séries nascem em zero: sem isso, o Prometheus não vê a primeira medição depois de um deploy como aumento.
     for (const operation of catalog.operations) {
-        for (const outcome of ["ok", "cancelled"] as const) initSeries(state.metrics, operations, labelsOf(operation, outcome, null))
-        for (const errorType of TELEMETRY_ERROR_TYPES) initSeries(state.metrics, operations, labelsOf(operation, "error", errorType))
+        const outcomes = telemetryOutcomesOf(operation)
+        for (const outcome of ["ok", "cancelled"] as const) if (outcomes.includes(outcome)) initSeries(state.metrics, operations, labelsOf(operation, outcome, null))
+        if (outcomes.includes("error")) for (const errorType of TELEMETRY_ERROR_TYPES) initSeries(state.metrics, operations, labelsOf(operation, "error", errorType))
     }
     const releases = metricFamily(state.metrics, TELEMETRY_RELEASE_METRIC, { type: "counter", help: "Operações do navegador, pela idade da versão da página em relação à do servidor" })
     const ageLabels = (operation: string, outcome: TelemetryOutcome, age: number | null) => ({ operation, outcome, release_age: age !== null && Number.isInteger(age) && age >= 0 && age <= TELEMETRY_RELEASE_AGES ? String(age) : "other" })
-    for (const { name, side } of catalog.operations) {
-        if (side !== "browser") continue
-        for (const outcome of TELEMETRY_OUTCOMES) for (let age = 0; age <= TELEMETRY_RELEASE_AGES + 1; age++) initSeries(state.metrics, releases, ageLabels(name, outcome, age))
+    for (const operation of catalog.operations) {
+        if (operation.side !== "browser") continue
+        for (const outcome of telemetryOutcomesOf(operation)) for (let age = 0; age <= TELEMETRY_RELEASE_AGES + 1; age++) initSeries(state.metrics, releases, ageLabels(operation.name, outcome, age))
     }
     const lost = metricFamily(state.metrics, "telemetry_client_lost_total", { type: "counter", help: "Sinais perdidos no navegador, por motivo" })
     const sendSeconds = metricFamily(state.metrics, "telemetry_client_send_seconds_total", { type: "counter", help: "Tempo gasto pelo navegador no envio dos lotes" })
@@ -136,7 +144,7 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
 
     function add(name: string, outcome: TelemetryOutcome, errorType: TelemetryErrorType | null, durationMs: number, sampleRate: number, from: TelemetryReleaseRef) {
         const operation = catalog.get(name)
-        if (!operation) return
+        if (!operation || !telemetryOutcomesOf(operation).includes(outcome)) return
         const at = now()
         state.lastSignalAt = at
         observeHistogram(state.metrics, operations, labelsOf(operation, outcome, errorType), durationMs / 1000)
@@ -263,6 +271,11 @@ export function createTelemetryServer<Name extends string>(options: TelemetrySer
         restore: (drain) => restoreRollups(state.rollups, drain),
         status: () => ({ lastBatchAt: state.lastBatchAt, lastSignalAt: state.lastSignalAt, series: state.metrics.seriesCount }),
     }
+}
+
+function seriesLimit(value: number = TELEMETRY_SERVER_LIMITS.series): number {
+    if (!Number.isInteger(value) || value < 1 || value > TELEMETRY_SERVER_LIMITS.maxSeries) throw new Error(`Telemetria: maxSeries deve ser um inteiro de 1 a ${TELEMETRY_SERVER_LIMITS.maxSeries}`)
+    return value
 }
 
 /** No servidor, um erro sem status nem código de rede é falha interna. */

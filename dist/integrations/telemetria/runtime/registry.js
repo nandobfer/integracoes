@@ -1,5 +1,5 @@
-import { TELEMETRY_SERVER_LIMITS } from "../protocol.js";
-export const createMetricsState = () => ({ families: new Map(), seriesCount: 0, limited: 0 });
+/** Contadores e histogramas no formato texto do Prometheus, com o total de séries limitado por processo. */
+export const createMetricsState = (maxSeries) => ({ families: new Map(), seriesCount: 0, maxSeries, limited: 0 });
 const METRIC_NAME = /^[a-z][a-z0-9_]*$/;
 const keyOf = (labels) => JSON.stringify(Object.entries(labels));
 const escapeLabel = (value) => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
@@ -20,7 +20,7 @@ function seriesOf(state, family, labels) {
     const known = family.series.get(key);
     if (known)
         return known;
-    if (state.seriesCount >= TELEMETRY_SERVER_LIMITS.series) {
+    if (state.seriesCount >= state.maxSeries) {
         state.limited++;
         return null;
     }

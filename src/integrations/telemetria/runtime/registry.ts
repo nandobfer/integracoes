@@ -1,5 +1,3 @@
-import { TELEMETRY_SERVER_LIMITS } from "../protocol"
-
 /** Contadores e histogramas no formato texto do Prometheus, com o total de séries limitado por processo. */
 
 export type MetricLabels = Record<string, string>
@@ -21,11 +19,13 @@ export interface MetricFamily {
 export interface MetricsState {
     families: Map<string, MetricFamily>
     seriesCount: number
+    /** Séries aceitas neste processo. */
+    maxSeries: number
     /** Medições sem série por causa do limite. */
     limited: number
 }
 
-export const createMetricsState = (): MetricsState => ({ families: new Map(), seriesCount: 0, limited: 0 })
+export const createMetricsState = (maxSeries: number): MetricsState => ({ families: new Map(), seriesCount: 0, maxSeries, limited: 0 })
 
 const METRIC_NAME = /^[a-z][a-z0-9_]*$/
 const keyOf = (labels: MetricLabels) => JSON.stringify(Object.entries(labels))
@@ -47,7 +47,7 @@ function seriesOf(state: MetricsState, family: MetricFamily, labels: MetricLabel
     const key = keyOf(labels)
     const known = family.series.get(key)
     if (known) return known
-    if (state.seriesCount >= TELEMETRY_SERVER_LIMITS.series) {
+    if (state.seriesCount >= state.maxSeries) {
         state.limited++
         return null
     }

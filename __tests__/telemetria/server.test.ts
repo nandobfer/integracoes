@@ -124,6 +124,36 @@ describe('medição no servidor', () => {
   })
 })
 
+describe('limite de séries e resultados declarados', () => {
+  const narrow = defineTelemetryCatalog([{ name: 'tasks.list.scroll', feature: 'tasks', side: 'browser', label: 'Rolar', outcomes: ['ok'] }])
+
+  it('`maxSeries` amplia o limite, vale o maior valor pedido para a mesma chave e tem teto', () => {
+    const shared = `teste-${++key}`
+    createTelemetryServer({ catalog, key: shared, enabled: true, maxSeries: 700 })
+    const telemetry = createTelemetryServer({ catalog, key: shared, enabled: true })
+    const add = telemetry.counter('extra_total')
+    for (let index = 0; index < 800; index++) add({ item: String(index) })
+    expect(telemetry.status().series).toBe(700)
+    expect(telemetry.render()).not.toContain('telemetry_series_limited_total 0')
+    for (const maxSeries of [0, 1.5, Number.NaN, TELEMETRY_SERVER_LIMITS.maxSeries + 1]) expect(() => createTelemetryServer({ catalog, key: `teste-${++key}`, maxSeries })).toThrow(/maxSeries/)
+  })
+
+  it('publica só as séries dos resultados declarados: 8 em vez de 32', () => {
+    const telemetry = createTelemetryServer({ catalog: narrow, key: `teste-${++key}`, enabled: true })
+    expect(telemetry.status().series).toBe(8)
+    expect(telemetry.render()).not.toMatch(/outcome="(error|cancelled)"/)
+  })
+
+  it('recusa o lote com um resultado não declarado e não conta o do servidor', async () => {
+    const telemetry = createTelemetryServer({ catalog: narrow, key: `teste-${++key}`, enabled: true })
+    const signals = (outcome: string) => [{ operation: 'tasks.list.scroll', outcome, durationMs: 10, sampleRate: 1 }]
+    expect(await telemetry.ingest(post(batch({ signals: signals('cancelled') })), session)).toEqual({ status: 400, rejection: 'schema' })
+    expect(await telemetry.ingest(post(batch({ signals: signals('ok') })), session)).toMatchObject({ reply: { accepted: 1 } })
+    telemetry.start('tasks.list.scroll').cancel()
+    expect(telemetry.drain().rollups.map((row) => [row.outcome, row.count])).toEqual([['ok', 1]])
+  })
+})
+
 describe('ingestão', () => {
   it('aceita o lote, atribui à release do navegador e soma as perdas informadas', async () => {
     const telemetry = create()
@@ -273,6 +303,11 @@ describe('categorias de erro e catálogo', () => {
     expect(telemetryErrorType({ code: 'ECONNABORTED' })).toBe('timeout')
     expect(telemetryErrorType({ code: 'ERR_NETWORK' })).toBe('network')
     expect(telemetryErrorType('texto')).toBe('unknown')
+  })
+
+  it('recusa resultados vazios, repetidos ou desconhecidos', () => {
+    const base = { name: 'tasks.list.open', feature: 'tasks', side: 'browser', label: 'Abrir' } as const
+    for (const outcomes of [[], ['ok', 'ok'], ['talvez']]) expect(() => defineTelemetryCatalog([{ ...base, outcomes: outcomes as never }])).toThrow(/resultados inválidos/)
   })
 
   it('recusa nome repetido ou fora do formato', () => {

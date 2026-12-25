@@ -1,4 +1,4 @@
-import type { TelemetryCatalog, TelemetryErrorType, TelemetryOutcome } from "./catalog"
+import { telemetryOutcomesOf, type TelemetryCatalog, type TelemetryErrorType, type TelemetryOutcome } from "./catalog"
 import { clampDuration, emptyTelemetryLoss, normalizeSampleRate, TELEMETRY_CLIENT_LIMITS as LIMITS, TELEMETRY_PROTOCOL_VERSION, type TelemetryBatch, type TelemetryIngestReply, type TelemetryLoss, type TelemetryReleaseRef, type TelemetrySettings, type TelemetrySignal } from "./protocol"
 import { isTelemetryCancellation, telemetryErrorType } from "./errors"
 
@@ -156,7 +156,7 @@ export function createTelemetryClient<Name extends string>(options: TelemetryCli
 
     function finish(operation: Name, result: TelemetryResult) {
         const definition = options.catalog.get(operation)
-        if (!definition || definition.side !== "browser") return
+        if (!definition || definition.side !== "browser" || !telemetryOutcomesOf(definition).includes(result.outcome)) return
         enqueue({
             operation,
             outcome: result.outcome,

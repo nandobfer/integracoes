@@ -1,4 +1,4 @@
-import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC, TELEMETRY_OUTCOMES, TELEMETRY_RELEASE_AGES, TELEMETRY_RELEASE_METRIC } from "./catalog.js";
+import { TELEMETRY_BUCKETS, TELEMETRY_ERROR_TYPES, TELEMETRY_OPERATION_METRIC, TELEMETRY_RELEASE_AGES, TELEMETRY_RELEASE_METRIC, telemetryOutcomesOf } from "./catalog.js";
 import { isTelemetryCancellation, telemetryErrorType, telemetryErrorTypeOfStatus } from "./errors.js";
 import { clampDuration, normalizeSampleRate, TELEMETRY_SERVER_LIMITS } from "./protocol.js";
 import { telemetryBatchSchema } from "./schema.js";
@@ -17,39 +17,44 @@ export function createTelemetryServer(options) {
     const release = { version: options.release?.version ?? null, buildId: options.release?.buildId ?? null };
     const symbol = Symbol.for(`@nandobfer/integracoes/telemetria/${options.key ?? "default"}`);
     const shared = globalThis;
+    const maxSeries = seriesLimit(options.maxSeries);
     const state = (shared[symbol] ??= {
         settings: { enabled: options.enabled ?? false, sampleRate: normalizeSampleRate(options.sampleRate ?? 1) },
-        metrics: createMetricsState(),
+        metrics: createMetricsState(maxSeries),
         rollups: createRollupsState(),
         ingest: createIngestState(),
         lastBatchAt: null,
         lastSignalAt: null,
     });
+    state.metrics.maxSeries = Math.max(state.metrics.maxSeries, maxSeries);
     const schema = telemetryBatchSchema(catalog);
     const operations = metricFamily(state.metrics, TELEMETRY_OPERATION_METRIC, { type: "histogram", help: "Duração das operações do catálogo, em segundos (medições amostradas)", limits: TELEMETRY_BUCKETS });
     const labelsOf = (operation, outcome, errorType) => ({ feature: operation.feature, operation: operation.name, side: operation.side, outcome, error_type: errorType ?? "none" });
     // As séries nascem em zero: sem isso, o Prometheus não vê a primeira medição depois de um deploy como aumento.
     for (const operation of catalog.operations) {
+        const outcomes = telemetryOutcomesOf(operation);
         for (const outcome of ["ok", "cancelled"])
-            initSeries(state.metrics, operations, labelsOf(operation, outcome, null));
-        for (const errorType of TELEMETRY_ERROR_TYPES)
-            initSeries(state.metrics, operations, labelsOf(operation, "error", errorType));
+            if (outcomes.includes(outcome))
+                initSeries(state.metrics, operations, labelsOf(operation, outcome, null));
+        if (outcomes.includes("error"))
+            for (const errorType of TELEMETRY_ERROR_TYPES)
+                initSeries(state.metrics, operations, labelsOf(operation, "error", errorType));
     }
     const releases = metricFamily(state.metrics, TELEMETRY_RELEASE_METRIC, { type: "counter", help: "Operações do navegador, pela idade da versão da página em relação à do servidor" });
     const ageLabels = (operation, outcome, age) => ({ operation, outcome, release_age: age !== null && Number.isInteger(age) && age >= 0 && age <= TELEMETRY_RELEASE_AGES ? String(age) : "other" });
-    for (const { name, side } of catalog.operations) {
-        if (side !== "browser")
+    for (const operation of catalog.operations) {
+        if (operation.side !== "browser")
             continue;
-        for (const outcome of TELEMETRY_OUTCOMES)
+        for (const outcome of telemetryOutcomesOf(operation))
             for (let age = 0; age <= TELEMETRY_RELEASE_AGES + 1; age++)
-                initSeries(state.metrics, releases, ageLabels(name, outcome, age));
+                initSeries(state.metrics, releases, ageLabels(operation.name, outcome, age));
     }
     const lost = metricFamily(state.metrics, "telemetry_client_lost_total", { type: "counter", help: "Sinais perdidos no navegador, por motivo" });
     const sendSeconds = metricFamily(state.metrics, "telemetry_client_send_seconds_total", { type: "counter", help: "Tempo gasto pelo navegador no envio dos lotes" });
     const batches = metricFamily(state.metrics, "telemetry_batches_total", { type: "counter", help: "Lotes recebidos do navegador, por resultado" });
     function add(name, outcome, errorType, durationMs, sampleRate, from) {
         const operation = catalog.get(name);
-        if (!operation)
+        if (!operation || !telemetryOutcomesOf(operation).includes(outcome))
             return;
         const at = now();
         state.lastSignalAt = at;
@@ -190,6 +195,11 @@ export function createTelemetryServer(options) {
         restore: (drain) => restoreRollups(state.rollups, drain),
         status: () => ({ lastBatchAt: state.lastBatchAt, lastSignalAt: state.lastSignalAt, series: state.metrics.seriesCount }),
     };
+}
+function seriesLimit(value = TELEMETRY_SERVER_LIMITS.series) {
+    if (!Number.isInteger(value) || value < 1 || value > TELEMETRY_SERVER_LIMITS.maxSeries)
+        throw new Error(`Telemetria: maxSeries deve ser um inteiro de 1 a ${TELEMETRY_SERVER_LIMITS.maxSeries}`);
+    return value;
 }
 /** No servidor, um erro sem status nem código de rede é falha interna. */
 function serverErrorType(error) {

@@ -1,3 +1,4 @@
+import { telemetryOutcomesOf } from "./catalog.js";
 import { clampDuration, emptyTelemetryLoss, normalizeSampleRate, TELEMETRY_CLIENT_LIMITS as LIMITS, TELEMETRY_PROTOCOL_VERSION } from "./protocol.js";
 import { isTelemetryCancellation, telemetryErrorType } from "./errors.js";
 const NOOP_INTERACTION = { ok: () => { }, error: () => { }, cancel: () => { } };
@@ -92,7 +93,7 @@ export function createTelemetryClient(options) {
     }
     function finish(operation, result) {
         const definition = options.catalog.get(operation);
-        if (!definition || definition.side !== "browser")
+        if (!definition || definition.side !== "browser" || !telemetryOutcomesOf(definition).includes(result.outcome))
             return;
         enqueue({
             operation,

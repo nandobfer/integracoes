@@ -16,6 +16,7 @@ export const TELEMETRY_OPERATION_METRIC = "app_operation_duration_seconds";
  */
 export const TELEMETRY_RELEASE_METRIC = "app_operation_release_total";
 export const TELEMETRY_RELEASE_AGES = 5;
+export const telemetryOutcomesOf = (operation) => operation.outcomes ?? TELEMETRY_OUTCOMES;
 const OPERATION_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$/;
 const SLUG = /^[a-z][a-z0-9_]{0,49}$/;
 const MAX_OPERATIONS = 100;
@@ -31,6 +32,9 @@ export function defineTelemetryCatalog(operations) {
             throw new Error(`Catálogo de telemetria: área inválida em "${operation.name}"`);
         if (operation.event !== undefined && !SLUG.test(operation.event))
             throw new Error(`Catálogo de telemetria: evento inválido em "${operation.name}"`);
+        const { outcomes } = operation;
+        if (outcomes && (outcomes.length === 0 || new Set(outcomes).size !== outcomes.length || outcomes.some((outcome) => !TELEMETRY_OUTCOMES.includes(outcome))))
+            throw new Error(`Catálogo de telemetria: resultados inválidos em "${operation.name}"`);
         if (byName.has(operation.name))
             throw new Error(`Catálogo de telemetria: operação repetida "${operation.name}"`);
         byName.set(operation.name, operation);

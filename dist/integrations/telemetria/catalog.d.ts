@@ -31,7 +31,10 @@ export interface TelemetryOperationDef {
     readonly description?: string;
     /** Evento de produto (ex.: Umami) emitido quando a operação termina com `ok`, na mesma amostra. */
     readonly event?: string;
+    /** Resultados possíveis; padrão: todos. Declarar só os que existem reduz as séries. Um resultado de fora nunca é contado. */
+    readonly outcomes?: readonly TelemetryOutcome[];
 }
+export declare const telemetryOutcomesOf: (operation: Pick<TelemetryOperationDef, "outcomes">) => readonly TelemetryOutcome[];
 export interface TelemetryCatalog<Name extends string = string> {
     readonly operations: readonly TelemetryOperationDef[];
     readonly names: readonly Name[];

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.0
+
+- **Telemetria, mais espaço para séries (DND-147):** `createTelemetryServer` aceita `maxSeries` (padrão 500, até 2.000). A operação do
+  catálogo aceita `outcomes`, com os resultados que ela pode ter: só essas séries são publicadas, o navegador não envia os outros e o
+  backend recusa o lote que os traga. Sem as duas opções, nada muda.
+
 ## 0.36.0
 
 - **Mesma credencial na conferência e na chamada (OPE-277):** `checkOpencodeGoStep` devolve `credential`, a impressão do segredo

@@ -7,6 +7,7 @@ import { createTelemetryClient, type TelemetryClientOptions } from '@nandobfer/i
 const catalog = defineTelemetryCatalog([
   { name: 'tasks.list.open', feature: 'tasks', side: 'browser', label: 'Abrir' },
   { name: 'tasks.list.filter', feature: 'tasks', side: 'browser', label: 'Filtrar', event: 'task_filter_apply' },
+  { name: 'tasks.list.scroll', feature: 'tasks', side: 'browser', label: 'Rolar', outcomes: ['ok'] },
   { name: 'tasks.list.read', feature: 'tasks', side: 'server', label: 'Ler' },
 ])
 
@@ -114,6 +115,14 @@ describe('cliente de telemetria', () => {
     expect(events).toEqual(['task_filter_apply'])
     await vi.advanceTimersByTimeAsync(TELEMETRY_CLIENT_LIMITS.flushMs)
     expect(sent[0].signals).toHaveLength(2)
+  })
+
+  it('resultado não declarado não é enviado, para não derrubar o lote', async () => {
+    const client = create()
+    client.start('tasks.list.scroll').cancel()
+    client.start('tasks.list.scroll').ok()
+    await vi.advanceTimersByTimeAsync(TELEMETRY_CLIENT_LIMITS.flushMs)
+    expect(sent[0].signals.map((signal) => signal.outcome)).toEqual(['ok'])
   })
 
   it('operação do servidor ou desconhecida não é enviada pelo navegador', async () => {

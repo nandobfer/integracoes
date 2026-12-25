@@ -23,8 +23,10 @@ export const TELEMETRY_SERVER_LIMITS = {
     bodyBytes: 16 * 1024,
     /** Lotes por minuto por sessão. */
     batchesPerMinute: 30,
-    /** Séries por processo. */
+    /** Séries por processo, sem `maxSeries`. */
     series: 500,
+    /** Maior `maxSeries` aceito. O Prometheus costuma recusar a coleta inteira acima de 5.000 amostras. */
+    maxSeries: 2_000,
     /** Intervalo de gravação dos resumos e de releitura da configuração. */
     flushMs: 15_000,
 } as const

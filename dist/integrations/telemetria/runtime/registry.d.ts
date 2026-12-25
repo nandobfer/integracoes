@@ -15,10 +15,12 @@ export interface MetricFamily {
 export interface MetricsState {
     families: Map<string, MetricFamily>;
     seriesCount: number;
+    /** Séries aceitas neste processo. */
+    maxSeries: number;
     /** Medições sem série por causa do limite. */
     limited: number;
 }
-export declare const createMetricsState: () => MetricsState;
+export declare const createMetricsState: (maxSeries: number) => MetricsState;
 export declare function metricFamily(state: MetricsState, name: string, definition: Pick<MetricFamily, "type" | "help" | "limits">): MetricFamily;
 /** Publica a série em zero antes da primeira medição. */
 export declare function initSeries(state: MetricsState, family: MetricFamily, labels: MetricLabels): void;

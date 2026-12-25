@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { TELEMETRY_ERROR_TYPES, TELEMETRY_OUTCOMES, type TelemetryCatalog } from "./catalog"
+import { TELEMETRY_ERROR_TYPES, TELEMETRY_OUTCOMES, telemetryOutcomesOf, type TelemetryCatalog } from "./catalog"
 import { TELEMETRY_CLIENT_LIMITS, TELEMETRY_MAX_DURATION_MS, TELEMETRY_PROTOCOL_VERSION, type TelemetryBatch } from "./protocol"
 
 /** Versão e build: só letras, números e `. _ + -` (nunca texto livre). */
@@ -11,7 +11,7 @@ const counter = z.number().int().min(0).max(1_000_000)
 
 /**
  * Validação do lote contra o catálogo do app. Objetos estritos: qualquer campo fora do contrato (texto digitado, id,
- * URL) recusa o lote inteiro. Só operações do navegador são aceitas de fora.
+ * URL) recusa o lote inteiro. Só operações do navegador, com um resultado declarado, são aceitas de fora.
  */
 export function telemetryBatchSchema(catalog: TelemetryCatalog): z.ZodType<TelemetryBatch> {
     const browserOperations = new Set(catalog.operations.filter((operation) => operation.side === "browser").map((operation) => operation.name))
@@ -24,6 +24,10 @@ export function telemetryBatchSchema(catalog: TelemetryCatalog): z.ZodType<Telem
             sampleRate: z.number().gt(0).max(1),
         })
         .refine((value) => (value.outcome === "error") === (value.errorType !== undefined))
+        .refine((value) => {
+            const operation = catalog.get(value.operation)
+            return operation !== undefined && telemetryOutcomesOf(operation).includes(value.outcome)
+        })
     return z.strictObject({
         v: z.literal(TELEMETRY_PROTOCOL_VERSION),
         id: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),

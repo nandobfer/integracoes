@@ -35,6 +35,11 @@ export interface TelemetryServerOptions<Name extends string> extends Partial<Tel
     release?: Partial<TelemetryReleaseRef>;
     /** Chamado a cada medição contada (servidor e navegador). Síncrono e rápido; uma falha aqui é ignorada. */
     onMeasurement?: (measurement: TelemetryMeasurement) => void;
+    /**
+     * Séries por processo (padrão 500, até 2.000). Com a mesma `key` em bundles diferentes, vale o maior valor pedido.
+     * Confira também as amostras: cada série de histograma publica uma linha por faixa, mais três.
+     */
+    maxSeries?: number;
     now?: () => number;
     random?: () => number;
 }

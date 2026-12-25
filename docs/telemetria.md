@@ -28,6 +28,8 @@ export const catalog = defineTelemetryCatalog([
 - `name`: minúsculas, 2 a 4 segmentos separados por ponto. `event` é emitido quando a operação termina com `ok`.
 - Resultados: `ok`, `error` e `cancelled`. Erros: `validation`, `unauthorized`, `not_found`, `conflict`, `rate_limited`,
   `timeout`, `network`, `server` e `unknown`.
+- `outcomes` limita os resultados da operação (padrão: todos). Uma operação do navegador que só termina em `ok` publica 8 séries
+  em vez de 32. Um resultado de fora não é enviado nem contado, e o lote que o traga é recusado.
 - Nunca coloque texto digitado, id, URL, versão ou commit em nome ou label.
 
 ## 2. Servidor
@@ -59,7 +61,9 @@ return "reply" in result ? Response.json(result.reply) : new Response(null, { st
 - `onMeasurement` recebe cada medição contada (operação, resultado, tipo de erro, duração, amostragem e release). É síncrono:
   guarde em memória e grave depois. Uma falha nele não chega à operação.
 - `counter` e `histogram` criam métricas próprias no mesmo exportador. Use labels de valores fechados.
-- As séries de cada operação nascem em zero (11 por operação, mais 21 nas do navegador, dentro do limite por processo): sem isso, o `increase` do
+- `maxSeries` muda o limite de séries do processo (padrão 500, até 2.000). Some também as **amostras**: um histograma publica uma
+  linha por faixa e mais três, e o Prometheus costuma recusar a coleta inteira acima de 5.000.
+- As séries de cada operação nascem em zero (11 por operação, mais 21 nas do navegador; menos com `outcomes`, e dentro do limite por processo): sem isso, o `increase` do
   Prometheus perderia a primeira medição depois de um deploy.
 - Desligada, `render` responde só `telemetry_collection_enabled 0`: a coleta segue de pé e não parece falha.
 
@@ -107,7 +111,7 @@ load().then(() => interaction.ok(), (error) => interaction.error(error))
 | Onde | Limite |
 |---|---|
 | Navegador | 100 sinais na fila, lotes de 20 a cada 10 s, prazo de 5 s, 3 tentativas (5 s e 15 s de espera) e pausa de 5 min |
-| Servidor | 16 KB por lote, 30 lotes por minuto por sessão, 500 séries por processo |
+| Servidor | 16 KB por lote, 30 lotes por minuto por sessão, 500 séries por processo (até 2.000 com `maxSeries`) |
 
 A coleta nunca mede a si mesma como sinal. Perdas, envios e tempo de envio seguem no campo `loss` do próximo lote:
 `dropped` (fila cheia), `failed` (rede, prazo ou 5xx) e `refused` (o backend recusou, 4xx). No servidor, `drain()` traz em

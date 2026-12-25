@@ -1,4 +1,4 @@
-import type { TelemetryCatalog, TelemetryErrorType, TelemetryOutcome } from "./catalog";
+import { type TelemetryCatalog, type TelemetryErrorType, type TelemetryOutcome } from "./catalog";
 import { type TelemetryLoss, type TelemetryReleaseRef, type TelemetrySettings } from "./protocol";
 /**
  * Cliente do navegador (funciona sem React). Mede interações do catálogo e envia lotes ao backend da aplicação, nunca

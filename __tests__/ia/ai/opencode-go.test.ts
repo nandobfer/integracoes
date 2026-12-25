@@ -32,6 +32,7 @@ vi.mock('@nandobfer/integracoes/modules/server/debug', () => ({
 
 import { streamText } from 'ai'
 import { clearOpencodeGoCatalogCache, createOpencodeGoModel, listOpencodeGoModels, opencodeGoAllowances, verifyOpencodeGoKey } from '@nandobfer/integracoes/modules/integrations/ia/ai/opencode-go'
+import { credentialOf } from '@nandobfer/integracoes/modules/integrations/ia/ai/key-credential'
 import { opencodeGoUserAgent } from '@nandobfer/integracoes/modules/integrations/ia/ai/endpoints'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -259,4 +260,13 @@ describe('catálogo no caminho da geração (cancelamento, limite e último cat�
     expect(firstGenerationUrl()).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions')
     expect(mocks.warn).toHaveBeenCalledWith(expect.objectContaining({ model: 'claude-haiku-5-5', catalog: false }), expect.stringContaining('usando Chat Completions'))
   })
+})
+
+it('chave fixada: só cria o modelo com o segredo que foi conferido', async () => {
+  mocks.fetch.mockResolvedValue(json(catalog))
+  const pinned = { apiKeyId: 'key_go_1', credential: credentialOf(mocks.key!) }
+  expect((await createOpencodeGoModel('deepseek-v4.1-flash', pinned)).currentKeyId()).toBe('key_go_1')
+  mocks.key = { ...mocks.key!, apiKey: 'oc_sk_outra_conta' }
+  await expect(createOpencodeGoModel('deepseek-v4.1-flash', pinned)).rejects.toThrow('foi trocada depois da conferência')
+  await expect(createOpencodeGoModel('deepseek-v4.1-flash', { apiKeyId: 'fora-de-uso' })).rejects.toThrow('não está mais em uso')
 })

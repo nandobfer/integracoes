@@ -12,13 +12,17 @@ export interface GoStepRequest {
     recentUsd?: number;
     /** Confere só esta chave; sem ela, a primeira em uso que tiver espaço. */
     apiKeyId?: string | null;
+    /** Credencial da conferência anterior: com o segredo trocado, mesmo no mesmo `apiKeyId`, a chamada é negada. */
+    credential?: string | null;
     signal?: AbortSignal;
 }
+/** `credential` identifica o segredo conferido, sem revelá-lo: passe os dois a `prepareModel`, para a chamada usar a mesma conta. */
 export type GoStepRoom = {
     state: "ok";
     apiKeyId: string;
+    credential: string;
 } | {
-    state: "balance-on" | "no-room" | "unknown";
+    state: "balance-on" | "no-room" | "changed" | "unknown";
     keyName: string | null;
 };
 export declare function checkOpencodeGoStep(request: GoStepRequest): Promise<GoStepRoom>;

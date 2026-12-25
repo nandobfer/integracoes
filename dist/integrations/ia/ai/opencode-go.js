@@ -3,6 +3,7 @@ import { debugFetch, integrationDebug } from "../../../server/debug.js";
 import { loggerFor } from "../../../server/services.js";
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder } from "./api-keys.js";
 import { AiProviderError } from "./errors.js";
+import { credentialOf } from "./key-credential.js";
 import { opencodeGoStatusMessage } from "./opencode-go-errors.js";
 import { OPENCODE_GO_API_URL, opencodeGoUserAgent } from "./endpoints.js";
 import { opencodeGoMonthlyAllowances, opencodeGoRoute, toOpencodeGoModels } from "./opencode-go-models.js";
@@ -169,13 +170,16 @@ function opencodeGoFetch(session, onCost) {
 }
 /**
  * Modelo pronto para a AI SDK. `session` é o id estável da conversa (`x-opencode-session`: roteamento
- * e cache de prompt do Go); sem ele, cada geração ganha um id novo. `apiKeyId` fixa a chave, sem rodízio.
+ * e cache de prompt do Go); sem ele, cada geração ganha um id novo. `apiKeyId` fixa a chave, sem rodízio;
+ * `credential` exige também o mesmo segredo (o de `checkOpencodeGoStep`).
  */
 export async function createOpencodeGoModel(modelId, options = {}) {
     const pool = await requireAiProviderKeyOrder("ai_opencode_go", LABEL);
     const order = options.apiKeyId ? pool.filter(({ id }) => id === options.apiKeyId) : pool;
     if (!order.length)
         throw new AiProviderError(`A chave escolhida do ${LABEL} não está mais em uso`);
+    if (options.credential && order.some((key) => credentialOf(key) !== options.credential))
+        throw new AiProviderError(`A chave escolhida do ${LABEL} foi trocada depois da conferência`);
     const session = options.session?.trim() || `opex-${randomUUID()}`;
     let pending = null;
     const keys = createKeyFailoverFetch({

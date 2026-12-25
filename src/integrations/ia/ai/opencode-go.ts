@@ -4,6 +4,7 @@ import { debugFetch, integrationDebug } from "../../../server/debug"
 import { loggerFor } from "../../../server/services"
 import { createKeyFailoverFetch, fetchWithKeyFailover, requireAiProviderKeyOrder, type AiProviderKey } from "./api-keys"
 import { AiProviderError } from "./errors"
+import { credentialOf } from "./key-credential"
 import { opencodeGoStatusMessage } from "./opencode-go-errors"
 import { OPENCODE_GO_API_URL, opencodeGoUserAgent } from "./endpoints"
 import { opencodeGoMonthlyAllowances, opencodeGoRoute, toOpencodeGoModels, type OpencodeGoRawModel } from "./opencode-go-models"
@@ -197,12 +198,14 @@ export interface OpencodeGoModel {
 
 /**
  * Modelo pronto para a AI SDK. `session` é o id estável da conversa (`x-opencode-session`: roteamento
- * e cache de prompt do Go); sem ele, cada geração ganha um id novo. `apiKeyId` fixa a chave, sem rodízio.
+ * e cache de prompt do Go); sem ele, cada geração ganha um id novo. `apiKeyId` fixa a chave, sem rodízio;
+ * `credential` exige também o mesmo segredo (o de `checkOpencodeGoStep`).
  */
-export async function createOpencodeGoModel(modelId: string, options: { session?: string | null; signal?: AbortSignal; apiKeyId?: string | null } = {}): Promise<OpencodeGoModel> {
+export async function createOpencodeGoModel(modelId: string, options: { session?: string | null; signal?: AbortSignal; apiKeyId?: string | null; credential?: string | null } = {}): Promise<OpencodeGoModel> {
     const pool = await requireAiProviderKeyOrder("ai_opencode_go", LABEL)
     const order = options.apiKeyId ? pool.filter(({ id }) => id === options.apiKeyId) : pool
     if (!order.length) throw new AiProviderError(`A chave escolhida do ${LABEL} não está mais em uso`)
+    if (options.credential && order.some((key) => credentialOf(key) !== options.credential)) throw new AiProviderError(`A chave escolhida do ${LABEL} foi trocada depois da conferência`)
     const session = options.session?.trim() || `opex-${randomUUID()}`
     let pending: AiStepCost | null = null
     const keys = createKeyFailoverFetch({

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.0
+
+- **Mesma credencial na conferência e na chamada (OPE-277):** `checkOpencodeGoStep` devolve `credential`, a impressão do segredo
+  conferido, e nega com o estado novo `changed` quando o segredo foi trocado no mesmo cadastro. `prepareModel` aceita `credential`
+  junto de `apiKeyId` e recusa a geração se a chave em uso não for a conferida.
+
 ## 0.35.0
 
 - **Chamada dentro da cota do OpenCode Go (OPE-277):** `checkOpencodeGoStep` lê a conta da chave na hora e só libera com "Use

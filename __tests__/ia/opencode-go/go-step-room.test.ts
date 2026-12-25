@@ -7,6 +7,7 @@ vi.mock('@nandobfer/integracoes/modules/integrations/ia/ai/api-keys', () => ({ g
 vi.mock('@nandobfer/integracoes/modules/integrations/ia/ai/opencode-go', () => ({ opencodeGoCatalogModel: mocks.raw }))
 vi.mock('@nandobfer/integracoes/modules/integrations/ia/features/opencode-quota/server/go-api', () => ({ fetchGoStatus: mocks.status, GoConsoleError: class extends Error {} }))
 
+import { credentialOf } from '@nandobfer/integracoes/modules/integrations/ia/ai/key-credential'
 import { opencodeGoWorstCostUsd } from '@nandobfer/integracoes/modules/integrations/ia/ai/opencode-go-models'
 import { checkOpencodeGoStep } from '@nandobfer/integracoes/modules/integrations/ia/features/opencode-quota/server/go-step-room'
 
@@ -40,7 +41,7 @@ beforeEach(() => {
 describe('checkOpencodeGoStep', () => {
   it('libera só quando o pior caso cabe na janela mais apertada, contando o gasto recente', async () => {
     mocks.status.mockResolvedValue(status({ fiveHour: 6e8 }))
-    expect(await checkOpencodeGoStep(step)).toEqual({ state: 'ok', apiKeyId: 'k1' })
+    expect(await checkOpencodeGoStep(step)).toEqual({ state: 'ok', apiKeyId: 'k1', credential: credentialOf(KEY) })
     expect(await checkOpencodeGoStep({ ...step, recentUsd: 0.01 })).toEqual({ state: 'no-room', keyName: 'Principal' })
     mocks.status.mockResolvedValue(status({ fiveHour: 6e8 + 1 }))
     expect((await checkOpencodeGoStep(step)).state).toBe('no-room')
@@ -56,9 +57,20 @@ describe('checkOpencodeGoStep', () => {
   it('confere a chave pedida, sem recorrer a outra; sem chave pedida, usa a primeira com espaço', async () => {
     mocks.pool.mockResolvedValue([KEY, KEY2])
     mocks.status.mockImplementation(async (apiKey: string) => status({ useBalance: apiKey === KEY.apiKey }))
-    expect(await checkOpencodeGoStep(step)).toEqual({ state: 'ok', apiKeyId: 'k2' })
+    expect(await checkOpencodeGoStep(step)).toEqual({ state: 'ok', apiKeyId: 'k2', credential: credentialOf(KEY2) })
     expect(await checkOpencodeGoStep({ ...step, apiKeyId: 'k1' })).toEqual({ state: 'balance-on', keyName: 'Principal' })
     expect(await checkOpencodeGoStep({ ...step, apiKeyId: 'fora-de-uso' })).toEqual({ state: 'unknown', keyName: null })
+  })
+
+  it('segredo trocado no mesmo cadastro: nega sem consultar a conta nova', async () => {
+    const first = await checkOpencodeGoStep(step)
+    if (first.state !== 'ok') throw new Error('esperava espaço na cota')
+    expect(JSON.stringify(first)).not.toContain(KEY.apiKey)
+    expect((await checkOpencodeGoStep({ ...step, ...first })).state).toBe('ok')
+    mocks.pool.mockResolvedValue([{ ...KEY, apiKey: 'oc_sk_outra_conta' }])
+    mocks.status.mockClear()
+    expect(await checkOpencodeGoStep({ ...step, ...first })).toEqual({ state: 'changed', keyName: 'Principal' })
+    expect(mocks.status).not.toHaveBeenCalled()
   })
 
   it('o que não dá para provar bloqueia', async () => {

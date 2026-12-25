@@ -52,10 +52,12 @@ export interface OpencodeGoModel {
 }
 /**
  * Modelo pronto para a AI SDK. `session` é o id estável da conversa (`x-opencode-session`: roteamento
- * e cache de prompt do Go); sem ele, cada geração ganha um id novo. `apiKeyId` fixa a chave, sem rodízio.
+ * e cache de prompt do Go); sem ele, cada geração ganha um id novo. `apiKeyId` fixa a chave, sem rodízio;
+ * `credential` exige também o mesmo segredo (o de `checkOpencodeGoStep`).
  */
 export declare function createOpencodeGoModel(modelId: string, options?: {
     session?: string | null;
     signal?: AbortSignal;
     apiKeyId?: string | null;
+    credential?: string | null;
 }): Promise<OpencodeGoModel>;

@@ -1,11 +1,15 @@
 import { getAiProviderKeyPool } from "../../../ai/api-keys.js";
+import { credentialOf } from "../../../ai/key-credential.js";
 import { opencodeGoCatalogModel } from "../../../ai/opencode-go.js";
 import { opencodeGoMonthlyAllowances, opencodeGoWorstCostUsd } from "../../../ai/opencode-go-models.js";
 import { loggerFor } from "../../../../../server/services.js";
 import { GO_METER_IDS } from "../go-constants.js";
 import { fetchGoStatus, GoConsoleError } from "./go-api.js";
-async function roomOf(key, { model, inputTokens, outputTokens, recentUsd = 0, signal }) {
+async function roomOf(key, { model, inputTokens, outputTokens, recentUsd = 0, credential, signal }) {
     const denied = (state) => ({ state, keyName: key.name });
+    const current = credentialOf(key);
+    if (credential && credential !== current)
+        return denied("changed");
     try {
         const raw = await opencodeGoCatalogModel(model, { apiKey: key.apiKey, signal });
         // A conta por último: é a leitura que precisa estar mais perto da chamada.
@@ -22,7 +26,7 @@ async function roomOf(key, { model, inputTokens, outputTokens, recentUsd = 0, si
         // Os medidores descontam o custo na proporção da cota mensal do modelo.
         const needed = spentUsd > 0 ? (spentUsd / allowanceUsd) * access.meters.month.limitMicroCents : 0;
         const fits = GO_METER_IDS.every((id) => access.meters[id].usedMicroCents + needed <= access.meters[id].limitMicroCents);
-        return fits ? { state: "ok", apiKeyId: key.id } : denied("no-room");
+        return fits ? { state: "ok", apiKeyId: key.id, credential: current } : denied("no-room");
     }
     catch (error) {
         signal?.throwIfAborted();

@@ -19,14 +19,18 @@ export async function loadStoredIntegrations() {
     if (cache && Date.now() - cache.at < ttl)
         return cache.docs;
     if (!inflight) {
-        inflight = fetchAll()
+        const reading = fetchAll()
             .then((docs) => {
-            cache = { at: Date.now(), docs };
+            // Invalidada no meio, a leitura pode ser anterior à gravação: não entra no cache.
+            if (inflight === reading)
+                cache = { at: Date.now(), docs };
             return docs;
         })
             .finally(() => {
-            inflight = null;
+            if (inflight === reading)
+                inflight = null;
         });
+        inflight = reading;
     }
     return inflight;
 }
@@ -36,4 +40,5 @@ export async function loadStoredIntegration(id) {
 }
 export function invalidateStoredIntegrations() {
     cache = null;
+    inflight = null;
 }

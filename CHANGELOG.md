@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.1
+
+- **Configuração salva durante uma leitura:** `invalidateStoredIntegrations` descarta também a leitura em andamento. Antes, uma
+  leitura iniciada antes de salvar voltava para o cache e a configuração antiga valia por até 30 s.
+
 ## 0.37.0
 
 - **Telemetria, mais espaço para séries (DND-147):** `createTelemetryServer` aceita `maxSeries` (padrão 500, até 2.000). A operação do
